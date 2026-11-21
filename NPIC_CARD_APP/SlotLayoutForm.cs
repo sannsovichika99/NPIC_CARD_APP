@@ -254,8 +254,9 @@ namespace NPIC_CARD_APP
         private void ResetSlot(int slot)
         {
             _selected = slot;
-            _x[slot] = 0f;
-            _y[slot] = slot == 0 ? 0f : 60f;
+            PointF home = AppSettings.DefaultSlotPosition(slot);
+            _x[slot] = home.X;
+            _y[slot] = home.Y;
             SyncControls();
         }
 

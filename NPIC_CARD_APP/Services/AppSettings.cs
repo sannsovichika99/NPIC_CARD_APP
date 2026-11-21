@@ -230,7 +230,6 @@ namespace NPIC_CARD_APP.Services
         public const int MaxSlots = 4;
 
         // Card position on the page, in millimetres (calibrate with Test Print).
-        // Slots 3 and 4 start at 0, 0 (on top of slot 1), so Auto does not use them until they are set up.
         public float Slot1X { get; set; }
         public float Slot1Y { get; set; }
         public float Slot2X { get; set; }
@@ -249,6 +248,23 @@ namespace NPIC_CARD_APP.Services
                 case 1: return new PointF(Slot2X, Slot2Y);
                 case 2: return new PointF(Slot3X, Slot3Y);
                 case 3: return new PointF(Slot4X, Slot4Y);
+                default: throw new ArgumentOutOfRangeException("index");
+            }
+        }
+
+        /// <summary>
+        /// Factory top-left corner (mm) of slot <paramref name="index"/> (0 = slot 1 … 3 = slot 4): the 4-pocket PVC
+        /// card tray on an EPSON L8050, A4 portrait. Slots 1 / 2 are the top row (calibrated); 3 / 4 the bottom row,
+        /// 126 mm lower (measured from the tray — confirm with Test Print).
+        /// </summary>
+        public static PointF DefaultSlotPosition(int index)
+        {
+            switch (index)
+            {
+                case 0: return new PointF(10f, 40f);
+                case 1: return new PointF(85f, 40f);
+                case 2: return new PointF(10f, 166f);
+                case 3: return new PointF(85f, 166f);
                 default: throw new ArgumentOutOfRangeException("index");
             }
         }
@@ -407,14 +423,11 @@ namespace NPIC_CARD_APP.Services
             LastAutoBackup = DateTime.MinValue;
             BackupIncludePhotos = true;
             BackupIncludeCsv = true;
-            Slot1X = 0f;
-            Slot1Y = 0f;
-            Slot2X = 0f;
-            Slot2Y = 60f;
-            Slot3X = 0f;
-            Slot3Y = 0f;
-            Slot4X = 0f;
-            Slot4Y = 0f;
+            for (int i = 0; i < MaxSlots; i++)
+            {
+                PointF slot = DefaultSlotPosition(i);
+                SetSlotPosition(i, slot.X, slot.Y);
+            }
             SlotModeText = "";
             CardOrientation = CardOrientation.VerticalRight;
             CardText = new CardText();
