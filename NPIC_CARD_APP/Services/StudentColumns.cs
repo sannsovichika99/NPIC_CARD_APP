@@ -6,7 +6,8 @@ namespace NPIC_CARD_APP.Services
 {
     /// <summary>
     /// Column names of a student list (row 1 of a CSV / Excel sheet / Google Sheet, API field names, SQL column names).
-    /// <para>Header: student_id,name_kh,name_en,gender,dob,faculty,degree,gen_no,start_date,end_date</para>
+    /// <para>Header: student_id,name_kh,name_en,gender,dob,faculty,degree,gen_no,start_date,end_date,fee_status</para>
+    /// fee_status is never printed on the card: it only feeds the Student Gallery's "Show" filter (see <see cref="NPIC_CARD_APP.Services.FeeStatus"/>).
     /// Older lists that use the previous names (StudentId, NameKh, NameEn, Gender, DateOfBirth, Faculty, Level,
     /// Generation, ValidUntil) are still read: <see cref="Canonical"/> turns them into the new names.
     /// Case, '_', '-' and spaces are ignored when matching, so "Student ID" and "studentId" both mean student_id.
@@ -23,10 +24,14 @@ namespace NPIC_CARD_APP.Services
         public const string Generation = "gen_no";
         public const string StartDate = "start_date";
         public const string EndDate = "end_date";
+        public const string FeeStatus = "fee_status";
 
         /// <summary>The columns of a student list, in file order.</summary>
         public static readonly string[] All =
-            { StudentId, NameKh, NameEn, Gender, DateOfBirth, Faculty, Degree, Generation, StartDate, EndDate };
+            { StudentId, NameKh, NameEn, Gender, DateOfBirth, Faculty, Degree, Generation, StartDate, EndDate, FeeStatus };
+
+        /// <summary>Columns of <see cref="All"/> that never show on the card: a list without them lacks nothing on the card.</summary>
+        public static readonly string[] ListOnly = { FeeStatus };
 
         /// <summary>Columns that hold a date (dd/MM/yyyy).</summary>
         public static readonly string[] Dates = { DateOfBirth, StartDate, EndDate };
@@ -34,8 +39,11 @@ namespace NPIC_CARD_APP.Services
         /// <summary>Header row of a new, empty student CSV.</summary>
         public static readonly string Header = string.Join(",", All);
 
-        /// <summary>"student_id, name_kh, …, end_date" for help texts.</summary>
-        public static readonly string List = string.Join(", ", All);
+        /// <summary>
+        /// "student_id, name_kh, …, end_date" for help texts and the SQL example query: the card's columns only, so the example
+        /// still runs on a table without the optional fee_status.
+        /// </summary>
+        public static readonly string List = string.Join(", ", Array.FindAll(All, c => Array.IndexOf(ListOnly, c) < 0));
 
         /// <summary>Squashed name (see <see cref="Squash"/>) → column name, including the old names.</summary>
         private static readonly Dictionary<string, string> ByKey = BuildMap();
@@ -53,6 +61,10 @@ namespace NPIC_CARD_APP.Services
             map[Squash("Level")] = Degree;
             map[Squash("Generation")] = Generation;
             map[Squash("ValidUntil")] = EndDate;
+
+            // Other names a school system may give the fee column ("FeePaid": true / false from an API).
+            map[Squash("FeePaid")] = FeeStatus;
+            map[Squash("PaymentStatus")] = FeeStatus;
             return map;
         }
 

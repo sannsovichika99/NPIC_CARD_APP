@@ -88,14 +88,15 @@ namespace NPIC_CARD_APP
 
             // ---- Options ----
             _chkPhotos = Check("Include student photos", settings.BackupIncludePhotos);
-            _chkCsv = Check("Include student CSV files", settings.BackupIncludeCsv);
+            _chkCsv = Check("Include student CSV and Excel files", settings.BackupIncludeCsv);
             _chkAuto = Check(Lang.F("Back up automatically once a day (photos not included, the last {0} are kept)", BackupService.AutoKeep),
                 settings.AutoBackup);
             _chkPhotos.CheckedChanged += (s, e) => { _settings.BackupIncludePhotos = _chkPhotos.Checked; SettingsChanged = true; };
             _chkCsv.CheckedChanged += (s, e) => { _settings.BackupIncludeCsv = _chkCsv.Checked; SettingsChanged = true; };
             _chkAuto.CheckedChanged += (s, e) => { _settings.AutoBackup = _chkAuto.Checked; SettingsChanged = true; };
             tip.SetTip(_chkPhotos, "Photos of the Photo Folder and their originals kept by Remove Background…:\n" + Or(settings.PhotoFolder, "(not set)"));
-            tip.SetTip(_chkCsv, "CSV files of the CSV folder:\n" + Or(settings.CsvFolder, "(not set)"));
+            tip.SetTip(_chkCsv, "CSV files of the CSV folder:\n" + Or(settings.CsvFolder, "(not set)") +
+                "\nExcel files of the Excel folder:\n" + Or(settings.ExcelFolder, "(not set)"));
 
             var options = new FlowLayoutPanel
             {
@@ -561,6 +562,7 @@ namespace NPIC_CARD_APP
             var parts = new List<string> { Lang.F("Settings & data ({0} files)", i.DataFiles) };
             if (i.PhotoFiles > 0) parts.Add(Lang.F("{0} photos", i.PhotoFiles));
             if (i.CsvFiles > 0) parts.Add(Lang.F("{0} CSV files", i.CsvFiles));
+            if (i.ExcelFiles > 0) parts.Add(Lang.F("{0} Excel files", i.ExcelFiles));
             if (i.HasRfid) parts.Add(Lang.T("RFID file"));
             return string.Join("  ·  ", parts);
         }

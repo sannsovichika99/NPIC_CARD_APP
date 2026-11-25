@@ -7,7 +7,6 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security;
-using System.Text;
 using System.Windows.Forms;
 using Microsoft.VisualBasic.FileIO;
 using NPIC_CARD_APP.Rendering;
@@ -16,15 +15,18 @@ using NPIC_CARD_APP.Services;
 namespace NPIC_CARD_APP
 {
     /// <summary>
-    /// "CSV Files" page: every student CSV in one folder, checked the way Import CSV… reads them (student_id column,
-    /// students, empty / duplicate IDs), with a preview of the selected file.
+    /// "CSV Files" and "Excel Files" pages: every student file of one type in one folder, checked the way Load Students reads
+    /// them (student_id column, students, empty / duplicate IDs), with a preview of the selected file. What differs between the
+    /// two is in <see cref="StudentFileKind"/>: the files listed (.csv, or .xlsx / .xlsm / .xls), the folder, how New… creates a
+    /// file, and for Excel the Sheet column (the sheet that is read: the first one with a student_id column).
     ///   Load Students (Enter / double-click) = load the file into the main window
-    ///   New… (Ctrl+N)   Add Files… (or drop .csv files on the list)   Edit (Ctrl+E) = open in Excel
+    ///   Open Other File… (Ctrl+O) = load a file from another folder where it is (checked the same way, not copied)
+    ///   New… (Ctrl+N)   Add Files… (or drop files on the list)   Edit (Ctrl+E) = open in Excel
     ///   Rename… (F2)    Duplicate    Delete (Del) = to the Recycle Bin    Copy Path (Ctrl+C)    Refresh (F5)
-    /// The folder is <see cref="AppSettings.CsvFolder"/> — by default %AppData%\NPIC_CARD_APP\CSV (Use Default goes back to
-    /// it) — or the folder of the last student file when none is set.
+    /// The folder is <see cref="AppSettings.CsvFolder"/> / <see cref="AppSettings.ExcelFolder"/> — by default
+    /// %AppData%\NPIC_CARD_APP\CSV or \Excel (Use Default goes back to it) — or the folder of the last student file when none is set.
     /// </summary>
-    public class CsvFilesForm : ModalForm
+    internal class StudentFilesForm : ModalForm
     {
         private static readonly Color Accent     = Theme.Accent;
         private static readonly Color AccentSoft = Theme.AccentSoft;
@@ -38,15 +40,19 @@ namespace NPIC_CARD_APP
         private static readonly Color Success    = Theme.Success;
 
         private const int PreviewRows = 200;
+        private const int PreviewColumns = 100;   // a stray cell far to the right of a sheet must not make thousands of columns
         private static readonly Font BoldFont = new Font(CardFonts.UI, 9f, FontStyle.Bold);
 
-        /// <summary>One CSV file of the folder, with what Import CSV… would make of it.</summary>
-        private sealed class CsvInfo
+        /// <summary>One student file of the folder, with what Load Students would make of it.</summary>
+        private sealed class StudentFile
         {
             public string Path, Name;
             public long Size;
             public DateTime Modified;
             public string Error;              // could not be read
+            public bool OldFormat;            // Excel 97-2003 .xls: must be saved as .xlsx first
+            public string Sheet;              // Excel: the sheet that is read
+            public List<string> Sheets = new List<string>();
             public bool HasHeader, HasId;
             public int Students, Columns, MissingIds, DuplicateIds;
             public List<string> MissingColumns = new List<string>();
@@ -55,8 +61,12 @@ namespace NPIC_CARD_APP
         }
 
         private readonly AppSettings _settings;
+        private readonly StudentFileKind _kind;
         private string _folder;
-        private List<CsvInfo> _all = new List<CsvInfo>();
+        private List<StudentFile> _all = new List<StudentFile>();
+
+        /// <summary>Files already checked, by path: reused while name, size and time are unchanged (workbooks are slow to read).</summary>
+        private readonly Dictionary<string, StudentFile> _checked = new Dictionary<string, StudentFile>(StringComparer.OrdinalIgnoreCase);
 
         private readonly TextBox _txtSearch;
         private readonly DataGridView _grid, _preview;
@@ -69,15 +79,16 @@ namespace NPIC_CARD_APP
         /// <summary>The file picked with Load Students (DialogResult = OK), or null.</summary>
         public string FileToLoad { get; private set; }
 
-        /// <summary>True when a setting changed here (CSV folder, or the last student file was renamed); not saved yet.</summary>
+        /// <summary>True when a setting changed here (the folder, or the last student file was renamed); not saved yet.</summary>
         public bool SettingsChanged { get; private set; }
 
-        public CsvFilesForm(AppSettings settings)
+        public StudentFilesForm(AppSettings settings, StudentFileKind kind)
         {
             _settings = settings;
-            Text = "CSV Files";
+            _kind = kind;
+            Text = kind.Title;
             Subtitle = "Student lists in one folder — check, preview, create, rename, delete or load them";
-            Glyph = Theme.IcoDocument;
+            Glyph = kind.Glyph;
             StartPosition = FormStartPosition.CenterParent;
             Rectangle work = Screen.FromPoint(Cursor.Position).WorkingArea;
             Size = new Size(Math.Min(1080, work.Width), Math.Min(720, work.Height));
@@ -129,17 +140,17 @@ namespace NPIC_CARD_APP
             toolbar.Controls.Add(_btnRename);
             toolbar.Controls.Add(_btnDuplicate);
             toolbar.Controls.Add(_btnDelete);
-            toolbar.Controls.Add(ModalUi.ToolButton("Refresh", (s, e) => Reload()));
+            toolbar.Controls.Add(ModalUi.ToolButton("Refresh", (s, e) => RefreshFiles()));
 
             var tip = new ToolTip();
-            tip.SetTip(_btnNew, "Create an empty student CSV with the standard columns (Ctrl+N)");
-            tip.SetTip(_btnAdd, "Copy CSV files from elsewhere into this folder (you can also drop them on the list)");
-            tip.SetTip(_btnEdit, "Open the file in Excel, or the program Windows uses for .csv, to edit it (Ctrl+E)");
+            tip.SetTip(_btnNew, kind.NewTip);
+            tip.SetTip(_btnAdd, kind.AddTip);
+            tip.SetTip(_btnEdit, kind.EditTip);
             tip.SetTip(_btnRename, "Rename the selected file (F2)");
             tip.SetTip(_btnDuplicate, "Make a copy of the selected file in this folder");
             tip.SetTip(_btnDelete, "Move the selected file to the Recycle Bin (Del)");
             tip.SetTip(btnFolder, "Choose the folder this page lists");
-            tip.SetTip(_btnDefault, "List the default CSV folder in the app data folder:\n" + AppSettings.DefaultCsvFolder);
+            tip.SetTip(_btnDefault, kind.DefaultTip + "\n" + kind.DefaultFolder);
             tip.SetTip(_btnExplorer, "Open the folder in Windows Explorer with the selected file highlighted");
 
             // ---- File list ----
@@ -149,6 +160,7 @@ namespace NPIC_CARD_APP
             {
                 Name = "File", HeaderText = "File", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, MinimumWidth = 160
             });
+            _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Sheet", HeaderText = "Sheet", Width = 130, Visible = kind.HasSheets });
             var students = new DataGridViewTextBoxColumn { Name = "Students", HeaderText = "Students", Width = 90, ValueType = typeof(int) };
             students.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             students.DefaultCellStyle.Format = "N0";
@@ -215,8 +227,11 @@ namespace NPIC_CARD_APP
             var footer = ModalUi.Footer();
             Button btnClose = ModalUi.Button("Close", PillKind.Secondary, (s, e) => Close());
             _btnLoad = ModalUi.Button("Load Students", PillKind.Primary, (s, e) => LoadSelected());
+            Button btnOpenOther = ModalUi.Button("Open Other File…", PillKind.Secondary, (s, e) => OpenOtherFile());
             footer.Controls.Add(_btnLoad);
             footer.Controls.Add(btnClose);
+            footer.Controls.Add(btnOpenOther);   // right to left: Open Other File… | Close | Load Students
+            tip.SetTip(btnOpenOther, kind.OpenTip);
 
             // Docking runs in reverse add order: the fill control first, the edges last.
             Controls.Add(_split);
@@ -262,6 +277,7 @@ namespace NPIC_CARD_APP
             {
                 case Keys.Control | Keys.N: NewFile(); return true;
                 case Keys.Control | Keys.E: EditSelected(); return true;
+                case Keys.Control | Keys.O: OpenOtherFile(); return true;
             }
             return base.ProcessCmdKey(ref msg, keyData);
         }
@@ -276,17 +292,24 @@ namespace NPIC_CARD_APP
                 else Close();
             }
             else if (e.KeyData == (Keys.Control | Keys.F)) { _txtSearch.Focus(); _txtSearch.SelectAll(); }
-            else if (e.KeyCode == Keys.F5) Reload();
+            else if (e.KeyCode == Keys.F5) RefreshFiles();
             else if (e.KeyCode == Keys.Down && _txtSearch.Focused && _grid.Rows.Count > 0) _grid.Focus();
             else return;
             e.Handled = e.SuppressKeyPress = true;
         }
 
         // ===================== View =====================
+        /// <summary>Refresh / F5: every file is read again, also the ones that look unchanged.</summary>
+        private void RefreshFiles()
+        {
+            _checked.Clear();
+            Reload();
+        }
+
         private void Reload(string select = null)
         {
             if (select == null && Selected != null) select = Selected.Path;
-            _folder = ResolveFolder(_settings);
+            _folder = ResolveFolder(_settings, _kind);
             Cursor = Cursors.WaitCursor;
             try { _all = Scan(_folder); }
             finally { Cursor = Cursors.Default; }
@@ -299,7 +322,7 @@ namespace NPIC_CARD_APP
         {
             if (select == null && Selected != null) select = Selected.Path;
             string q = _txtSearch.Text.Trim();
-            List<CsvInfo> shown = q.Length == 0 ? _all
+            List<StudentFile> shown = q.Length == 0 ? _all
                 : _all.Where(x => x.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
 
             DataGridViewColumn sortColumn = _grid.SortedColumn ?? _grid.Columns["Modified"];
@@ -308,16 +331,18 @@ namespace NPIC_CARD_APP
 
             _grid.SuspendLayout();
             _grid.Rows.Clear();
-            foreach (CsvInfo x in shown)
+            foreach (StudentFile x in shown)
             {
                 bool loaded = IsLoaded(x);
-                int i = _grid.Rows.Add(x.Name + (loaded ? Lang.T("   · loaded") : ""), x.Students, StatusText(x), x.Modified, x.Size);
+                int i = _grid.Rows.Add(x.Name + (loaded ? Lang.T("   · loaded") : ""), x.Sheet ?? "", x.Students, StatusText(x),
+                    x.Modified, x.Size);
                 DataGridViewRow row = _grid.Rows[i];
                 row.Tag = x;
 
                 string tip = Lang.T(x.Path + (loaded ? "\nThe student list in the main window was loaded from this file." : "") +
                     (x.Error != null ? "\n" + x.Error : ""));
                 foreach (DataGridViewCell cell in row.Cells) cell.ToolTipText = tip;
+                if (x.Sheets.Count > 0) row.Cells["Sheet"].ToolTipText = tip + "\n\n" + SheetsText(x);
 
                 Color color = StatusColor(x);
                 row.Cells["Status"].Style.ForeColor = color;
@@ -337,18 +362,15 @@ namespace NPIC_CARD_APP
 
         private string EmptyText(int shown, string q)
         {
-            if (_folder == null)
-                return "No CSV folder is chosen yet.\nClick Change Folder… and pick the folder with your student CSV files.";
+            if (_folder == null) return _kind.NoFolderText;
             if (!Directory.Exists(_folder)) return "This folder was not found:\n" + _folder + "\n\nClick Change Folder… to pick it again.";
-            if (_all.Count == 0)
-                return "There are no CSV files in this folder yet.\n\nClick New… to create one, Add Files… to copy some in, " +
-                       "or drop .csv files here.";
+            if (_all.Count == 0) return _kind.EmptyFolderText;
             return shown == 0 ? "No file matches \"" + q + "\"." : "";
         }
 
         private void UpdateFolderLabel()
         {
-            bool isDefault = AppSettings.IsDefaultCsvFolder(_folder);
+            bool isDefault = _kind.IsDefaultFolder(_folder);
             _btnDefault.Enabled = !(isDefault && Directory.Exists(_folder));
             if (_folder == null)
             {
@@ -359,23 +381,23 @@ namespace NPIC_CARD_APP
             bool exists = Directory.Exists(_folder);
             int ready = _all.Count(x => x.Loadable);
             _lblFolder.Text = Lang.F("Folder: {0}", _folder) + (exists
-                ? "     " + Plural(_all.Count, "CSV file") + (_all.Count > 0 ? Lang.F(", {0} ready to load", ready) : "")
+                ? "     " + Plural(_all.Count, _kind.Noun) + (_all.Count > 0 ? Lang.F(", {0} ready to load", ready) : "")
                 : Lang.T("     (not found)")) +
                 (isDefault ? Lang.T("     · default folder")
-                    : string.IsNullOrEmpty(_settings.CsvFolder) ? Lang.T("     · folder of the last student file") : "");
+                    : string.IsNullOrEmpty(_kind.GetFolder(_settings)) ? Lang.T("     · folder of the last student file") : "");
             _lblFolder.ForeColor = exists ? TextMuted : Warning;
         }
 
-        private CsvInfo Selected
+        private StudentFile Selected
         {
-            get { return _grid.SelectedRows.Count == 0 ? null : _grid.SelectedRows[0].Tag as CsvInfo; }
+            get { return _grid.SelectedRows.Count == 0 ? null : _grid.SelectedRows[0].Tag as StudentFile; }
         }
 
         private void SelectByPath(string path)
         {
             foreach (DataGridViewRow row in _grid.Rows)
             {
-                var x = row.Tag as CsvInfo;
+                var x = row.Tag as StudentFile;
                 if (x != null && (path == null || string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase)))
                 {
                     row.Selected = true;
@@ -388,7 +410,7 @@ namespace NPIC_CARD_APP
 
         private void UpdateButtons()
         {
-            CsvInfo x = Selected;
+            StudentFile x = Selected;
             bool folderOk = _folder != null && Directory.Exists(_folder);
             _btnNew.Enabled = _btnAdd.Enabled = folderOk;
             _btnEdit.Enabled = _btnRename.Enabled = _btnDuplicate.Enabled = _btnDelete.Enabled = x != null;
@@ -398,7 +420,7 @@ namespace NPIC_CARD_APP
             if (x == null)
             {
                 int problems = _all.Count(f => !f.Loadable);
-                _lblDetails.Text = (folderOk ? Plural(_all.Count, "CSV file") : Lang.T("No folder")) +
+                _lblDetails.Text = (folderOk ? Plural(_all.Count, _kind.Noun) : Lang.T("No folder")) +
                     (problems > 0 ? Lang.F("  ·  {0} cannot be loaded (red)", problems) : "") + Environment.NewLine +
                     Lang.F("Select a file to preview it. Header row: {0}", CsvStudentLoader.Header);
                 _lblDetails.ForeColor = TextMuted;
@@ -406,6 +428,7 @@ namespace NPIC_CARD_APP
             }
 
             string line1 = x.Name + "  ·  " + FormatSize(x.Size) + Lang.F("  ·  modified {0}", x.Modified.ToString("dd/MM/yyyy HH:mm"));
+            if (x.Sheet != null) line1 += Lang.F("  ·  sheet {0}", x.Sheet);
             if (x.HasHeader) line1 += "  ·  " + Plural(x.Columns, "column") + "  ·  " + Plural(x.Students, "student");
             _lblDetails.Text = line1 + Environment.NewLine + Explain(x);
             _lblDetails.ForeColor = x.Error != null || (x.HasHeader && !x.HasId) ? Danger : HasWarnings(x) ? Warning : TextMuted;
@@ -414,7 +437,7 @@ namespace NPIC_CARD_APP
         private void FormatFileCell(object sender, DataGridViewCellFormattingEventArgs e)
         {
             if (e.RowIndex < 0) return;
-            var x = _grid.Rows[e.RowIndex].Tag as CsvInfo;
+            var x = _grid.Rows[e.RowIndex].Tag as StudentFile;
             if (x == null) return;
             string column = _grid.Columns[e.ColumnIndex].Name;
             if (column == "Size") { e.Value = FormatSize(x.Size); e.FormattingApplied = true; }
@@ -424,7 +447,7 @@ namespace NPIC_CARD_APP
         // ===================== Preview =====================
         private void ShowPreview()
         {
-            CsvInfo x = Selected;
+            StudentFile x = Selected;
             string path = x == null ? null : x.Path;
             if (path == _previewPath) return;
             _previewPath = path;
@@ -439,20 +462,28 @@ namespace NPIC_CARD_APP
                     _lblPreview.Text = Lang.T("Preview");
                     return;
                 }
-                if (x.Error != null) { _lblPreview.Text = Lang.F("Preview — cannot read {0}: {1}", x.Name, Lang.T(x.Error)); return; }
-                if (!x.HasHeader) { _lblPreview.Text = Lang.F("Preview — {0} is empty", x.Name); return; }
-
-                List<List<string>> rows;
-                try { rows = ReadRows(x.Path); }
-                catch (Exception ex) when (IsFileError(ex))
+                if (x.Error != null)
                 {
-                    _lblPreview.Text = Lang.F("Preview — cannot read {0}: {1}", x.Name, Lang.T(ex.Message));
+                    _lblPreview.Text = Lang.F("Preview — cannot read {0}: {1}", x.Name, Lang.T(FirstParagraph(x.Error)));
                     return;
                 }
+                if (!x.HasHeader) { _lblPreview.Text = Lang.F("Preview — {0} is empty", x.Name); return; }
+
+                StudentTable table;
+                try { table = _kind.Read(x.Path); }
+                catch (Exception ex) when (IsReadError(ex))
+                {
+                    _lblPreview.Text = Lang.F("Preview — cannot read {0}: {1}", x.Name, Lang.T(FirstParagraph(ex.Message)));
+                    return;
+                }
+                List<List<string>> rows = table.Rows;
                 if (rows.Count == 0) { _lblPreview.Text = Lang.F("Preview — {0} is empty", x.Name); return; }   // emptied since the scan
                 List<string> header = rows[0];
                 int idIndex = IndexOf(header, StudentColumns.StudentId);
-                int width = Math.Max(header.Count, rows.Take(PreviewRows + 1).Max(r => r.Count));
+                int total = rows.Count - 1;
+                int shown = Math.Min(PreviewRows, total);
+                int used = UsedWidth(rows, shown + 1);
+                int width = Math.Min(used, PreviewColumns);
 
                 var number = new DataGridViewTextBoxColumn { HeaderText = "#", Width = 48, SortMode = DataGridViewColumnSortMode.NotSortable };
                 number.DefaultCellStyle.ForeColor = TextMuted;
@@ -461,27 +492,27 @@ namespace NPIC_CARD_APP
                 for (int c = 0; c < width; c++)
                 {
                     string name = c < header.Count ? Clean(header[c]) : "";
+                    string canonical = StudentColumns.Canonical(name);
                     var col = new DataGridViewTextBoxColumn
                     {
                         HeaderText = name.Length > 0 ? name : Lang.T("(no name)"), SortMode = DataGridViewColumnSortMode.NotSortable,
-                        Width = StudentColumns.Canonical(name) == StudentColumns.NameKh || StudentColumns.Canonical(name) == StudentColumns.Faculty ||
-                                StudentColumns.Canonical(name) == StudentColumns.Degree ? 170 : 110
+                        Width = canonical == StudentColumns.NameKh || canonical == StudentColumns.Faculty ||
+                                canonical == StudentColumns.Degree ? 170 : 110
                     };
                     if (c == idIndex) col.HeaderCell.Style.ForeColor = Accent;
                     _preview.Columns.Add(col);
                 }
 
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                int shown = Math.Min(PreviewRows, rows.Count - 1);
                 for (int r = 1; r <= shown; r++)
                 {
                     List<string> cells = rows[r];
                     var values = new object[width + 1];
                     values[0] = r;
-                    for (int c = 0; c < cells.Count; c++) values[c + 1] = cells[c];
+                    for (int c = 0; c < Math.Min(cells.Count, width); c++) values[c + 1] = cells[c];
                     int i = _preview.Rows.Add(values);
 
-                    if (idIndex < 0) continue;
+                    if (idIndex < 0 || idIndex >= width) continue;
                     string id = idIndex < cells.Count ? cells[idIndex].Trim() : "";
                     if (id.Length == 0 || !seen.Add(id))
                     {
@@ -492,9 +523,10 @@ namespace NPIC_CARD_APP
                     }
                 }
 
-                int total = rows.Count - 1;
-                _lblPreview.Text = Lang.F("Preview — {0}", x.Name) + "  ·  " +
+                _lblPreview.Text = Lang.F("Preview — {0}", x.Name) +
+                    (table.Sheet != null ? Lang.F("  ·  sheet {0}", table.Sheet) : "") + "  ·  " +
                     (total > shown ? Lang.F("first {0} of {1} rows", shown, total.ToString("N0")) : Plural(total, "row")) +
+                    (used > width ? "  ·  " + Lang.F("first {0} of {1} columns", width, used) : "") +
                     (idIndex < 0 ? Lang.T("  ·  no student_id column") : "");
             }
             finally
@@ -506,27 +538,101 @@ namespace NPIC_CARD_APP
         // ===================== Actions =====================
         private void LoadSelected()
         {
-            CsvInfo x = Selected;
+            StudentFile x = Selected;
             if (x == null) return;
             if (!x.Loadable)
             {
-                AppDialog.Show(this, x.Name + " cannot be loaded.\n\n" + Explain(x), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                ShowCannotLoad(x, true);
                 return;
             }
             FileToLoad = x.Path;
             DialogResult = DialogResult.OK;
         }
 
+        /// <summary>
+        /// Loads a file from another folder (a USB drive, Downloads…) where it is, without copying it into this folder.
+        /// It is checked like the files of the list first; one that cannot be loaded says why and the page stays open.
+        /// </summary>
+        private void OpenOtherFile()
+        {
+            string path;
+            using (var dlg = new OpenFileDialog
+            {
+                Filter = _kind.AddFilter, Title = Lang.T(_kind.OpenTitle), Multiselect = false,
+                InitialDirectory = LastFileFolder()
+            })
+            {
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                path = dlg.FileName;
+            }
+
+            // A name typed in the dialog can bypass the filter; the main window picks the reader by extension.
+            if (!_kind.Matches(path))
+            {
+                AppDialog.Show(this, Lang.F("Only {0} files can be loaded here.", string.Join(" / ", _kind.Extensions)),
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            StudentFile x;
+            Cursor = Cursors.WaitCursor;
+            try { x = Analyze(new FileInfo(path), _kind); }
+            catch (Exception ex) when (IsFileError(ex))
+            {
+                Fail("Could not open " + Path.GetFileName(path) + ".", ex);
+                return;
+            }
+            finally { Cursor = Cursors.Default; }
+
+            if (!x.Loadable)
+            {
+                ShowCannotLoad(x, false);
+                return;
+            }
+            FileToLoad = x.Path;
+            DialogResult = DialogResult.OK;
+        }
+
+        /// <summary>Folder of the last student file when it is of this type and still there (where Open Other File… starts), else "".</summary>
+        private string LastFileFolder()
+        {
+            try
+            {
+                string last = _settings.LastCsvPath;
+                if (string.IsNullOrEmpty(last) || !_kind.Matches(last)) return "";
+                string folder = Path.GetDirectoryName(last);
+                return Directory.Exists(folder) ? folder : "";
+            }
+            catch (ArgumentException) { return ""; }   // invalid characters in an old saved path
+        }
+
+        /// <param name="inList">
+        /// False for a file picked with Open Other File…: the Edit button does not apply to it, so the message offers to open it
+        /// (when opening it can help: not for a file that could not be read at all).
+        /// </param>
+        private void ShowCannotLoad(StudentFile x, bool inList)
+        {
+            // The whole error here (the details line shows only its first paragraph).
+            string message = x.Name + " cannot be loaded.\n\n" + (x.Error != null && !x.OldFormat ? x.Error : Explain(x, inList));
+            if (inList || (x.Error != null && !x.OldFormat))
+            {
+                AppDialog.Show(this, message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (AppDialog.Show(this, message + "\n\nOpen it now to fix it?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) ==
+                DialogResult.Yes)
+                Launch(x.Path);
+        }
+
         private void NewFile()
         {
             if (!FolderReady()) return;
-            string path = AskTarget("New CSV File", "An empty student list with the standard columns",
-                "students-" + DateTime.Now.ToString("yyyy-MM-dd"), null);
+            string path = AskTarget(_kind.NewTitle, _kind.NewSubtitle, "students-" + DateTime.Now.ToString("yyyy-MM-dd"), null,
+                _kind.NewExtension);
             if (path == null) return;
             try
             {
-                // UTF-8 with BOM, so Excel shows Khmer text correctly when it opens the file.
-                File.WriteAllText(path, CsvStudentLoader.Header + "\r\n", new UTF8Encoding(true));
+                _kind.Create(path);
             }
             catch (Exception ex) when (IsFileError(ex))
             {
@@ -534,8 +640,8 @@ namespace NPIC_CARD_APP
                 return;
             }
             Reload(path);
-            if (AppDialog.Show(this, Path.GetFileName(path) + " was created.\n\nOpen it now to fill in the students " +
-                    "(one per row), then save it as CSV UTF-8?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            if (AppDialog.Show(this, Path.GetFileName(path) + " was created.\n\n" + _kind.OpenNowQuestion,
+                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                 Launch(path);
         }
 
@@ -544,7 +650,7 @@ namespace NPIC_CARD_APP
             if (!FolderReady()) return;
             using (var dlg = new OpenFileDialog
             {
-                Filter = "CSV UTF-8 (*.csv)|*.csv", Title = Lang.F("Add CSV files to {0}", _folder), Multiselect = true
+                Filter = _kind.AddFilter, Title = Lang.F(_kind.AddTitle, _folder), Multiselect = true
             })
             {
                 if (dlg.ShowDialog(this) == DialogResult.OK) AddFiles(dlg.FileNames);
@@ -558,7 +664,7 @@ namespace NPIC_CARD_APP
             string last = null;
             foreach (string source in files)
             {
-                if (!string.Equals(Path.GetExtension(source), ".csv", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!_kind.Matches(source)) continue;
                 if (SamePath(Path.GetDirectoryName(FullPath(source)), _folder))
                 {
                     last = source;   // already in this folder
@@ -573,7 +679,8 @@ namespace NPIC_CARD_APP
                         "Yes = replace it     No = keep both (the new one gets another name)     Cancel = skip it",
                         "Add Files", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                     if (answer == DialogResult.Cancel) continue;
-                    if (answer == DialogResult.No) target = UniquePath(_folder, Path.GetFileNameWithoutExtension(source));
+                    if (answer == DialogResult.No)
+                        target = UniquePath(_folder, Path.GetFileNameWithoutExtension(source), Path.GetExtension(source));
                 }
                 try
                 {
@@ -590,15 +697,16 @@ namespace NPIC_CARD_APP
 
         private void EditSelected()
         {
-            CsvInfo x = Selected;
+            StudentFile x = Selected;
             if (x != null) Launch(x.Path);
         }
 
         private void RenameSelected()
         {
-            CsvInfo x = Selected;
+            StudentFile x = Selected;
             if (x == null) return;
-            string target = AskTarget("Rename", x.Name, Path.GetFileNameWithoutExtension(x.Name), x.Path);
+            // The file keeps its own extension: an .xlsm renamed to .xlsx would no longer open in Excel.
+            string target = AskTarget("Rename", x.Name, Path.GetFileNameWithoutExtension(x.Name), x.Path, Path.GetExtension(x.Name));
             if (target == null) return;
             try
             {
@@ -619,9 +727,9 @@ namespace NPIC_CARD_APP
 
         private void DuplicateSelected()
         {
-            CsvInfo x = Selected;
+            StudentFile x = Selected;
             if (x == null) return;
-            string target = UniquePath(_folder, Path.GetFileNameWithoutExtension(x.Name) + " - Copy");
+            string target = UniquePath(_folder, Path.GetFileNameWithoutExtension(x.Name) + " - Copy", Path.GetExtension(x.Name));
             try
             {
                 File.Copy(x.Path, target);
@@ -636,7 +744,7 @@ namespace NPIC_CARD_APP
 
         private void DeleteSelected()
         {
-            CsvInfo x = Selected;
+            StudentFile x = Selected;
             if (x == null) return;
             string message = "Move " + x.Name + " to the Recycle Bin?" +
                 (x.HasHeader ? "\n\nIt holds " + Plural(x.Students, "student") + "." : "") +
@@ -662,7 +770,7 @@ namespace NPIC_CARD_APP
             string next = null;
             if (_grid.Rows.Count > 1)
             {
-                var neighbour = _grid.Rows[index + 1 < _grid.Rows.Count ? index + 1 : index - 1].Tag as CsvInfo;
+                var neighbour = _grid.Rows[index + 1 < _grid.Rows.Count ? index + 1 : index - 1].Tag as StudentFile;
                 if (neighbour != null) next = neighbour.Path;
             }
             Reload(next);
@@ -672,15 +780,15 @@ namespace NPIC_CARD_APP
         {
             using (var dlg = new FolderBrowserDialog
             {
-                Description = Lang.T("Folder with the student CSV files"),
+                Description = Lang.T(_kind.FolderPrompt),
                 SelectedPath = _folder != null && Directory.Exists(_folder) ? _folder
-                    : Directory.Exists(AppSettings.DefaultCsvFolder) ? AppSettings.DefaultCsvFolder : "",
+                    : Directory.Exists(_kind.DefaultFolder) ? _kind.DefaultFolder : "",
                 ShowNewFolderButton = true
             })
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
-                if (string.Equals(dlg.SelectedPath, _settings.CsvFolder, StringComparison.OrdinalIgnoreCase)) return;
-                _settings.CsvFolder = dlg.SelectedPath;
+                if (string.Equals(dlg.SelectedPath, _kind.GetFolder(_settings), StringComparison.OrdinalIgnoreCase)) return;
+                _kind.SetFolder(_settings, dlg.SelectedPath);
                 SettingsChanged = true;
             }
             _txtSearch.Clear();
@@ -688,18 +796,18 @@ namespace NPIC_CARD_APP
             if (_grid.Rows.Count > 0) _grid.Focus();
         }
 
-        /// <summary>Lists %AppData%\NPIC_CARD_APP\CSV again (created if missing). Files are not moved.</summary>
+        /// <summary>Lists the default folder in %AppData%\NPIC_CARD_APP again (created if missing). Files are not moved.</summary>
         private void UseDefaultFolder()
         {
-            string folder = AppSettings.DefaultCsvFolder;
+            string folder = _kind.DefaultFolder;
             if (!AppSettings.TryCreate(folder))
             {
                 AppDialog.Show(this, "Could not create the folder:\n" + folder, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
-            if (!AppSettings.IsDefaultCsvFolder(_settings.CsvFolder))
+            if (!_kind.IsDefaultFolder(_kind.GetFolder(_settings)))
             {
-                _settings.CsvFolder = folder;
+                _kind.SetFolder(_settings, folder);
                 SettingsChanged = true;
             }
             _txtSearch.Clear();
@@ -710,7 +818,7 @@ namespace NPIC_CARD_APP
         private void ShowInExplorer()
         {
             if (!FolderReady()) return;
-            CsvInfo x = Selected;
+            StudentFile x = Selected;
             try
             {
                 Process.Start("explorer.exe", x != null ? "/select,\"" + x.Path + "\"" : "\"" + _folder + "\"");
@@ -724,7 +832,7 @@ namespace NPIC_CARD_APP
 
         private void CopySelectedPath()
         {
-            CsvInfo x = Selected;
+            StudentFile x = Selected;
             if (x == null) return;
             try
             {
@@ -741,8 +849,7 @@ namespace NPIC_CARD_APP
         private void OnDragEnter(object sender, DragEventArgs e)
         {
             var files = e.Data.GetData(DataFormats.FileDrop) as string[];
-            bool ok = files != null && _folder != null && Directory.Exists(_folder) &&
-                files.Any(f => string.Equals(Path.GetExtension(f), ".csv", StringComparison.OrdinalIgnoreCase));
+            bool ok = files != null && _folder != null && Directory.Exists(_folder) && files.Any(_kind.Matches);
             e.Effect = ok ? DragDropEffects.Copy : DragDropEffects.None;
         }
 
@@ -756,13 +863,13 @@ namespace NPIC_CARD_APP
         private bool FolderReady()
         {
             if (_folder != null && Directory.Exists(_folder)) return true;
-            AppDialog.Show(this, _folder == null ? "Choose the CSV folder first (Change Folder…)."
+            AppDialog.Show(this, _folder == null ? _kind.ChooseFolderFirst
                     : "This folder was not found:\n" + _folder + "\n\nChoose it again with Change Folder….",
                 Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return false;
         }
 
-        /// <summary>Opens the file in its program (Excel for .csv on most PCs) and refreshes when this window is back.</summary>
+        /// <summary>Opens the file in its program (Excel on most PCs) and refreshes when this window is back.</summary>
         private void Launch(string path)
         {
             try
@@ -772,24 +879,25 @@ namespace NPIC_CARD_APP
             }
             catch (Exception ex)
             {
-                Fail("Could not open " + Path.GetFileName(path) + ".\nIs a program such as Excel installed for .csv files?", ex);
+                Fail("Could not open " + Path.GetFileName(path) + ".\n" + _kind.NoProgramText, ex);
             }
         }
 
         /// <summary>
-        /// Asks for a file name in the folder until it is valid and free. Null = cancelled or unchanged.
-        /// <paramref name="current"/> = the file being renamed (a change of upper / lower case only is allowed).
+        /// Asks for a file name in the folder until it is valid and free; <paramref name="extension"/> is added to it.
+        /// Null = cancelled or unchanged. <paramref name="current"/> = the file being renamed (a change of upper / lower case only
+        /// is allowed).
         /// </summary>
-        private string AskTarget(string title, string subtitle, string initial, string current)
+        private string AskTarget(string title, string subtitle, string initial, string current, string extension)
         {
             string text = initial;
             while (true)
             {
-                text = CsvNamePrompt.Ask(this, title, subtitle, text);
+                text = FileNamePrompt.Ask(this, title, subtitle, text, extension);
                 if (text == null) return null;
 
                 string error;
-                string name = MakeFileName(text, out error);
+                string name = MakeFileName(text, extension, _kind.Extensions, out error);
                 if (error == null)
                 {
                     string path = Path.Combine(_folder, name);
@@ -807,7 +915,7 @@ namespace NPIC_CARD_APP
             AppDialog.Show(this, message + "\n\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
-        private bool IsLoaded(CsvInfo x)
+        private bool IsLoaded(StudentFile x)
         {
             return !string.IsNullOrEmpty(_settings.LastCsvPath) && SamePath(x.Path, _settings.LastCsvPath);
         }
@@ -825,13 +933,13 @@ namespace NPIC_CARD_APP
         }
 
         // ===================== Data =====================
-        /// <summary>The chosen CSV folder, else the folder of the last student file; null when neither is set.</summary>
-        private static string ResolveFolder(AppSettings s)
+        /// <summary>The chosen folder, else the folder of the last student file (if it is of this type); null when neither is set.</summary>
+        private static string ResolveFolder(AppSettings s, StudentFileKind kind)
         {
-            string folder = (s.CsvFolder ?? "").Trim();
+            string folder = (kind.GetFolder(s) ?? "").Trim();
             if (folder.Length == 0 && !string.IsNullOrEmpty(s.LastCsvPath))
             {
-                try { folder = Path.GetDirectoryName(s.LastCsvPath) ?? ""; }
+                try { folder = kind.Matches(s.LastCsvPath) ? Path.GetDirectoryName(s.LastCsvPath) ?? "" : ""; }
                 catch (ArgumentException) { folder = ""; }   // invalid characters in an old saved path
             }
             if (folder.Length == 0) return null;
@@ -839,34 +947,46 @@ namespace NPIC_CARD_APP
             return folder.Length == 2 && folder[1] == ':' ? folder + "\\" : folder;   // "C:" -> "C:\"
         }
 
-        private static List<CsvInfo> Scan(string folder)
+        private List<StudentFile> Scan(string folder)
         {
-            var list = new List<CsvInfo>();
+            var list = new List<StudentFile>();
             if (folder == null || !Directory.Exists(folder)) return list;
             FileInfo[] files;
-            try { files = new DirectoryInfo(folder).GetFiles("*.csv"); }
+            try { files = new DirectoryInfo(folder).GetFiles(); }
             catch (Exception ex) when (IsFileError(ex)) { return list; }
 
             foreach (FileInfo f in files)
             {
-                // "*.csv" also matches "*.csvx" etc. on Windows (8.3 names): keep exact .csv only.
-                if (!string.Equals(f.Extension, ".csv", StringComparison.OrdinalIgnoreCase)) continue;
-                list.Add(Analyze(f));
+                if (!_kind.Matches(f.Name)) continue;   // exact extensions only; Excel's ~$ lock files are left out
+                StudentFile x;
+                if (!_checked.TryGetValue(f.FullName, out x) || x.Size != f.Length || x.Modified != f.LastWriteTime ||
+                    !string.Equals(x.Name, f.Name, StringComparison.Ordinal))
+                {
+                    x = Analyze(f, _kind);
+                    // A file that could not be read (open in another program…) is tried again next time.
+                    if (x.Error == null) _checked[f.FullName] = x;
+                    else _checked.Remove(f.FullName);
+                }
+                list.Add(x);
             }
             return list;
         }
 
-        /// <summary>Reads the file the way <see cref="CsvStudentLoader"/> does and counts what it would load.</summary>
-        private static CsvInfo Analyze(FileInfo f)
+        /// <summary>Reads the file the way Load Students does and counts what it would load.</summary>
+        private static StudentFile Analyze(FileInfo f, StudentFileKind kind)
         {
-            var x = new CsvInfo { Path = f.FullName, Name = f.Name, Size = f.Length, Modified = f.LastWriteTime };
-            List<List<string>> rows;
-            try { rows = ReadRows(f.FullName); }
-            catch (Exception ex) when (IsFileError(ex))
+            var x = new StudentFile { Path = f.FullName, Name = f.Name, Size = f.Length, Modified = f.LastWriteTime };
+            StudentTable table;
+            try { table = kind.Read(f.FullName); }
+            catch (Exception ex) when (IsReadError(ex))
             {
+                x.OldFormat = string.Equals(f.Extension, ".xls", StringComparison.OrdinalIgnoreCase);
                 x.Error = ex is IOException && !(ex is FileNotFoundException) ? "In use by another program, or unreadable (" + ex.Message + ")" : ex.Message;
                 return x;
             }
+            x.Sheet = table.Sheet;
+            x.Sheets = table.Sheets;
+            List<List<string>> rows = table.Rows;
             if (rows.Count == 0) return x;
 
             List<string> header = rows[0];
@@ -877,6 +997,7 @@ namespace NPIC_CARD_APP
             foreach (string column in StudentColumns.All)
             {
                 if (IndexOf(header, column) >= 0) continue;
+                if (StudentColumns.ListOnly.Contains(column)) continue;   // fee_status: not on the card, so nothing is missing there
                 if (column == StudentColumns.Faculty && IndexOf(header, "Department") >= 0) continue;   // the loader accepts either
                 x.MissingColumns.Add(column);
             }
@@ -893,31 +1014,9 @@ namespace NPIC_CARD_APP
             return x;
         }
 
-        /// <summary>
-        /// The non-blank rows of the file (row 0 = header), parsed like <see cref="CsvStudentLoader"/>. Opened with shared
-        /// access so a file that is open in Excel can still be read.
-        /// </summary>
-        private static List<List<string>> ReadRows(string path)
+        private static string StatusText(StudentFile x)
         {
-            string text;
-            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            using (var reader = new StreamReader(fs, Encoding.UTF8, true))
-                text = reader.ReadToEnd();
-
-            var rows = new List<List<string>>();
-            foreach (string line in text.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.None))
-            {
-                if (string.IsNullOrWhiteSpace(line)) continue;
-                List<string> cells = CsvStudentLoader.ParseLine(line);
-                if (cells.All(string.IsNullOrWhiteSpace)) continue;
-                rows.Add(cells);
-            }
-            return rows;
-        }
-
-        private static string StatusText(CsvInfo x)
-        {
-            if (x.Error != null) return Lang.T("✖ Cannot read");
+            if (x.Error != null) return Lang.T(x.OldFormat ? "✖ Old .xls format" : "✖ Cannot read");
             if (!x.HasHeader) return Lang.T("Empty file");
             if (!x.HasId) return Lang.T("✖ No student_id column");
             if (x.Students == 0) return Lang.T("No students yet");
@@ -927,22 +1026,32 @@ namespace NPIC_CARD_APP
             return issues.Count > 0 ? "⚠ " + string.Join(" · ", issues) : Lang.T("✔ Ready");
         }
 
-        private static Color StatusColor(CsvInfo x)
+        private static Color StatusColor(StudentFile x)
         {
             if (x.Error != null || (x.HasHeader && !x.HasId)) return Danger;
             if (!x.HasHeader || x.Students == 0) return TextMuted;
             return HasWarnings(x) ? Warning : Success;
         }
 
-        private static bool HasWarnings(CsvInfo x) { return x.MissingIds > 0 || x.DuplicateIds > 0; }
+        private static bool HasWarnings(StudentFile x) { return x.MissingIds > 0 || x.DuplicateIds > 0; }
 
         /// <summary>One line on what Load Students would do with the file, or why it cannot.</summary>
-        private static string Explain(CsvInfo x)
+        /// <param name="inList">
+        /// True for a file of the list: the fix names the Edit button. False for a file picked with Open Other File…, which Edit
+        /// does not open: only the reason. (The English joined text is the table key, so both stay translated.)
+        /// </param>
+        private string Explain(StudentFile x, bool inList = true)
         {
-            if (x.Error != null) return Lang.F("Cannot read the file: {0}", Lang.T(x.Error));
-            if (!x.HasHeader) return Lang.F("The file is empty. Click Edit to add the header row: {0}", CsvStudentLoader.Header);
-            if (!x.HasId) return Lang.T("The first row has no 'student_id' column, so the students cannot be loaded. Click Edit to fix the header.");
-            if (x.Students == 0) return Lang.T("Only the header row is there. Click Edit to add students (one per row).");
+            if (x.OldFormat)
+                return Lang.T("Old Excel 97-2003 (.xls) file. Open it in Excel and save it as \"Excel Workbook (*.xlsx)\" to load it.");
+            if (x.Error != null) return Lang.F("Cannot read the file: {0}", Lang.T(FirstParagraph(x.Error)));
+            if (!x.HasHeader)
+                return inList ? Lang.F("The file is empty. Click Edit to add the header row: {0}", CsvStudentLoader.Header)
+                              : Lang.T("The file is empty.");
+            if (!x.HasId) return Lang.T(inList ? _kind.NoIdText + " Click Edit to fix the header." : _kind.NoIdText);
+            if (x.Students == 0)
+                return Lang.T(inList ? "Only the header row is there. Click Edit to add students (one per row)."
+                                     : "Only the header row is there.");
 
             var notes = new List<string>();
             if (x.MissingIds > 0) notes.Add(Lang.F("{0} without a StudentId (highlighted in the preview)", Plural(x.MissingIds, "row")));
@@ -952,6 +1061,13 @@ namespace NPIC_CARD_APP
                           (x.MissingColumns.Count > 4 ? Lang.F(" and {0} more", x.MissingColumns.Count - 4) : "")));
             return notes.Count == 0 ? Lang.T("Ready to load — press Enter or double-click.")
                 : Lang.F("Can be loaded, but: {0}.", string.Join("; ", notes));
+        }
+
+        /// <summary>Tool tip of the Sheet cell: every sheet of the workbook, and which one Load Students reads.</summary>
+        private static string SheetsText(StudentFile x)
+        {
+            return Lang.F("Sheets in this workbook: {0}", string.Join(", ", x.Sheets)) + "\n" +
+                   Lang.T("Load Students reads the first sheet whose first row has a student_id column.");
         }
 
         // ===================== Helpers =====================
@@ -983,25 +1099,49 @@ namespace NPIC_CARD_APP
             return grid;
         }
 
-        /// <summary>"name.csv" from what was typed; <paramref name="error"/> says why it cannot be a file name.</summary>
-        private static string MakeFileName(string text, out string error)
+        /// <summary>
+        /// "name" + <paramref name="extension"/> from what was typed (a typed <paramref name="known"/> extension is dropped first);
+        /// <paramref name="error"/> says why it cannot be a file name.
+        /// </summary>
+        private static string MakeFileName(string text, string extension, string[] known, out string error)
         {
             error = null;
             string name = (text ?? "").Trim();
-            if (name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)) name = name.Substring(0, name.Length - 4).TrimEnd();
+            foreach (string ext in known)
+            {
+                if (!name.EndsWith(ext, StringComparison.OrdinalIgnoreCase)) continue;
+                name = name.Substring(0, name.Length - ext.Length).TrimEnd();
+                break;
+            }
             name = name.TrimEnd('.', ' ');
             if (name.Length == 0) error = "Type a name for the file.";
             else if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
                 error = "A file name cannot contain any of these characters:  \\ / : * ? \" < > |";
-            return error == null ? name + ".csv" : null;
+            return error == null ? name + extension : null;
         }
 
-        /// <summary>"{name}.csv", or "{name} (2).csv", "{name} (3).csv"… when taken.</summary>
-        private static string UniquePath(string folder, string name)
+        /// <summary>"{name}{ext}", or "{name} (2){ext}", "{name} (3){ext}"… when taken.</summary>
+        private static string UniquePath(string folder, string name, string extension)
         {
-            string path = Path.Combine(folder, name + ".csv");
-            for (int n = 2; File.Exists(path); n++) path = Path.Combine(folder, name + " (" + n + ").csv");
+            string path = Path.Combine(folder, name + extension);
+            for (int n = 2; File.Exists(path); n++) path = Path.Combine(folder, name + " (" + n + ")" + extension);
             return path;
+        }
+
+        /// <summary>Columns up to the last non-blank cell of the first <paramref name="count"/> rows (sheets often end in empty cells).</summary>
+        private static int UsedWidth(List<List<string>> rows, int count)
+        {
+            int width = 0;
+            foreach (List<string> row in rows.Take(count))
+            {
+                for (int c = row.Count - 1; c >= width; c--)
+                {
+                    if (string.IsNullOrWhiteSpace(row[c])) continue;
+                    width = c + 1;
+                    break;
+                }
+            }
+            return width;
         }
 
         private static int IndexOf(List<string> header, string column)
@@ -1014,11 +1154,22 @@ namespace NPIC_CARD_APP
         /// <summary>Header cell as the loader compares it: trimmed, without a UTF-8 byte-order mark.</summary>
         private static string Clean(string cell) { return (cell ?? "").Trim().TrimStart('\uFEFF'); }
 
+        /// <summary>The first paragraph of a message, on one line ("…not supported.\n\nOpen the file…" → "…not supported.").</summary>
+        private static string FirstParagraph(string text)
+        {
+            text = (text ?? "").Replace("\r", "");
+            int cut = text.IndexOf("\n\n", StringComparison.Ordinal);
+            return (cut < 0 ? text : text.Substring(0, cut)).Replace('\n', ' ').Trim();
+        }
+
         private static bool IsFileError(Exception ex)
         {
             return ex is IOException || ex is UnauthorizedAccessException || ex is SecurityException ||
                    ex is ArgumentException || ex is NotSupportedException;
         }
+
+        /// <summary>What reading a student file can throw: an I/O error, or a file that is damaged / of an old format.</summary>
+        private static bool IsReadError(Exception ex) { return IsFileError(ex) || StudentFileKind.IsFormatError(ex); }
 
         /// <summary>"3 CSV files" in the app's language (the Khmer table has "{0} CSV files", "{0} rows"…).</summary>
         private static string Plural(int n, string word) { return Lang.T(n.ToString("N0") + " " + word + (n == 1 ? "" : "s")); }
@@ -1041,23 +1192,23 @@ namespace NPIC_CARD_APP
         }
     }
 
-    /// <summary>Small popup asking for a CSV file name (New… / Rename… on the CSV Files page).</summary>
-    internal sealed class CsvNamePrompt : ModalForm
+    /// <summary>Small popup asking for a file name (New… / Rename… on the CSV Files and Excel Files pages).</summary>
+    internal sealed class FileNamePrompt : ModalForm
     {
         private readonly TextBox _txtName;
 
-        private CsvNamePrompt(string title, string subtitle, string initial)
+        private FileNamePrompt(string title, string subtitle, string initial, string extension)
         {
             Text = title;
             Subtitle = subtitle;
             Glyph = Theme.IcoEdit;
             Resizable = false;
-            DimOwner = false;   // the CSV Files page already dims the main window
+            DimOwner = false;   // the files page already dims the main window
             Size = new Size(480, 228);
 
             var label = new Label
             {
-                Dock = DockStyle.Top, Height = 24, Text = "File name  (.csv is added)", ForeColor = Theme.TextSoft,
+                Dock = DockStyle.Top, Height = 24, Text = "File name  (" + extension + " is added)", ForeColor = Theme.TextSoft,
                 BackColor = Theme.Surface
             };
             _txtName = new TextBox { Dock = DockStyle.Top, BorderStyle = BorderStyle.FixedSingle, Text = initial ?? "" };
@@ -1084,10 +1235,10 @@ namespace NPIC_CARD_APP
             _txtName.SelectAll();
         }
 
-        /// <summary>The typed name, or null when cancelled.</summary>
-        public static string Ask(IWin32Window owner, string title, string subtitle, string initial)
+        /// <summary>The typed name, or null when cancelled. <paramref name="extension"/> = what the page adds (".csv", ".xlsx"…).</summary>
+        public static string Ask(IWin32Window owner, string title, string subtitle, string initial, string extension)
         {
-            using (var form = new CsvNamePrompt(title, subtitle, initial))
+            using (var form = new FileNamePrompt(title, subtitle, initial, extension))
                 return form.ShowDialog(owner) == DialogResult.OK ? form._txtName.Text : null;
         }
     }

@@ -13,8 +13,8 @@ namespace NPIC_CARD_APP
             A("Current list: {0} student(s) from {1}. Importing replaces it.",
                 "បញ្ជីបច្ចុប្បន្ន៖ និស្សិត {0} នាក់ពី {1}។ ការនាំចូលនឹងជំនួសវា។");
             A("From Excel…", "ពី Excel…");
-            A("Load students from an Excel workbook (.xlsx, .xlsm or .xls). Use the Excel Template to get the right columns.",
-                "ផ្ទុកនិស្សិតពីឯកសារ Excel (.xlsx, .xlsm ឬ .xls)។ ប្រើគំរូ Excel ដើម្បីមានជួរឈរត្រឹមត្រូវ។");
+            A("Pick a workbook (.xlsx, .xlsm) on the Excel Files page: each one is checked and previewed before it is loaded.",
+                "ជ្រើសឯកសារ Excel (.xlsx, .xlsm) នៅទំព័រ ឯកសារ Excel៖ ឯកសារនីមួយៗត្រូវបានពិនិត្យ និងមើលជាមុន មុនពេលផ្ទុក។");
             A("From CSV…", "ពី CSV…");
             A("Load students from a UTF-8 CSV file with the columns student_id, name_kh, name_en, gender, dob…",
                 "ផ្ទុកនិស្សិតពីឯកសារ CSV UTF-8 ដែលមានជួរឈរ student_id, name_kh, name_en, gender, dob…");
@@ -217,7 +217,65 @@ namespace NPIC_CARD_APP
             A("Type a name for the file.", "សូមវាយឈ្មោះសម្រាប់ឯកសារ។");
             A("A file name cannot contain any of these characters:  \\ / : * ? \" < > |",
                 "ឈ្មោះឯកសារមិនអាចមានតួអក្សរទាំងនេះទេ៖  \\ / : * ? \" < > |");
-            A("File name  (.csv is added)", "ឈ្មោះឯកសារ  (.csv នឹងត្រូវបន្ថែម)");
+            A("File name  ({0} is added)", "ឈ្មោះឯកសារ  ({0} នឹងត្រូវបន្ថែម)");
+            A("Use Default", "ប្រើលំនាំដើម");
+            A("default folder", "ថតលំនាំដើម");
+            A("List the default CSV folder in the app data folder:", "បង្ហាញថត CSV លំនាំដើម ក្នុងថតទិន្នន័យកម្មវិធី៖");
+
+            // ---- Excel Files (same page as CSV Files, for workbooks) ----
+            A("Excel Files", "ឯកសារ Excel");
+            A("Sheet", "សន្លឹក");
+            A("{0} Excel file", "ឯកសារ Excel {0}");
+            A("{0} Excel files", "ឯកសារ Excel {0}");
+            A("Create a student workbook from the Excel template, with the standard columns (Ctrl+N)",
+                "បង្កើតឯកសារ Excel និស្សិតពីគំរូ Excel ដែលមានជួរឈរស្តង់ដារ (Ctrl+N)");
+            A("Copy Excel workbooks from elsewhere into this folder (you can also drop them on the list)",
+                "ចម្លងឯកសារ Excel ពីកន្លែងផ្សេងចូលថតនេះ (អ្នកក៏អាចទម្លាក់វាលើបញ្ជីបានដែរ)");
+            A("Open the workbook in Excel to edit it (Ctrl+E)", "បើកឯកសារក្នុង Excel ដើម្បីកែវា (Ctrl+E)");
+            A("List the default Excel folder in the app data folder:", "បង្ហាញថត Excel លំនាំដើម ក្នុងថតទិន្នន័យកម្មវិធី៖");
+            A("No Excel folder is chosen yet.", "មិនទាន់ជ្រើសថត Excel ទេ។");
+            A("Click Change Folder… and pick the folder with your student Excel files.",
+                "ចុច ប្ដូរថត… ហើយជ្រើសថតដែលមានឯកសារ Excel និស្សិតរបស់អ្នក។");
+            A("There are no Excel files in this folder yet.", "មិនទាន់មានឯកសារ Excel ក្នុងថតនេះទេ។");
+            A("Click New… to create one from the template, Add Files… to copy some in, or drop .xlsx files here.",
+                "ចុច ថ្មី… ដើម្បីបង្កើតមួយពីគំរូ បន្ថែមឯកសារ… ដើម្បីចម្លងចូល ឬទម្លាក់ឯកសារ .xlsx នៅទីនេះ។");
+            A("Folder with the student Excel files", "ថតដែលមានឯកសារ Excel និស្សិត");
+            A("Choose the Excel folder first (Change Folder…).", "សូមជ្រើសថត Excel ជាមុនសិន (ប្ដូរថត…)។");
+            A("New Excel File", "ឯកសារ Excel ថ្មី");
+            A("A workbook made from the Excel template: Students and Instructions sheets",
+                "ឯកសារដែលបង្កើតពីគំរូ Excel៖ សន្លឹក Students និង Instructions");
+            A("Open it now in Excel to fill in the Students sheet (one student per row)?",
+                "បើកវាក្នុង Excel ឥឡូវនេះ ដើម្បីបំពេញសន្លឹក Students (និស្សិតម្នាក់ក្នុងមួយជួរ)?");
+            A("Add Excel files to {0}", "បន្ថែមឯកសារ Excel ទៅ {0}");
+
+            // ---- Open Other File… (CSV Files and Excel Files pages) ----
+            A("Open Other File…", "បើកឯកសារផ្សេង…");
+            A("Load students from a CSV file in another folder", "ផ្ទុកនិស្សិតពីឯកសារ CSV ក្នុងថតផ្សេង");
+            A("Load students from an Excel file in another folder", "ផ្ទុកនិស្សិតពីឯកសារ Excel ក្នុងថតផ្សេង");
+            A("Load a CSV file from another folder (a USB drive, Downloads…) without copying it here (Ctrl+O)",
+                "ផ្ទុកឯកសារ CSV ពីថតផ្សេង (USB, Downloads…) ដោយមិនចម្លងវាមកទីនេះ (Ctrl+O)");
+            A("Load an Excel file from another folder (a USB drive, Downloads…) without copying it here (Ctrl+O)",
+                "ផ្ទុកឯកសារ Excel ពីថតផ្សេង (USB, Downloads…) ដោយមិនចម្លងវាមកទីនេះ (Ctrl+O)");
+            A("Only {0} files can be loaded here.", "នៅទីនេះ អាចផ្ទុកបានតែឯកសារ {0} ប៉ុណ្ណោះ។");
+            // A file picked with Open Other File… that cannot be loaded: the reason without "Click Edit…", then an offer to open it.
+            A("The file is empty.", "ឯកសារទទេ។");
+            A("Only the header row is there.", "មានតែជួរក្បាលប៉ុណ្ណោះ។");
+            A("The first row has no 'student_id' column, so the students cannot be loaded.",
+                "ជួរទីមួយគ្មានជួរឈរ 'student_id' ដូច្នេះមិនអាចផ្ទុកនិស្សិតបានទេ។");
+            A("No sheet has a 'student_id' column in its first row, so the students cannot be loaded.",
+                "គ្មានសន្លឹកណាមានជួរឈរ 'student_id' នៅជួរទីមួយទេ ដូច្នេះមិនអាចផ្ទុកនិស្សិតបានទេ។");
+            A("Open it now to fix it?", "បើកវាឥឡូវនេះ ដើម្បីកែវា?");
+            A("Is Excel, or another program for .xlsx files, installed?", "តើមាន Excel ឬកម្មវិធីផ្សេងសម្រាប់ឯកសារ .xlsx ដំឡើងទេ?");
+            A("  ·  sheet {0}", "  ·  សន្លឹក {0}");
+            A("first {0} of {1} columns", "{0} ជួរឈរដំបូង ក្នុងចំណោម {1}");
+            A("Sheets in this workbook: {0}", "សន្លឹកក្នុងឯកសារនេះ៖ {0}");
+            A("Load Students reads the first sheet whose first row has a student_id column.",
+                "ផ្ទុកនិស្សិត អានសន្លឹកទីមួយ ដែលជួរទីមួយរបស់វាមានជួរឈរ student_id។");
+            A("✖ Old .xls format", "✖ ទម្រង់ .xls ចាស់");
+            A("Old Excel 97-2003 (.xls) file. Open it in Excel and save it as \"Excel Workbook (*.xlsx)\" to load it.",
+                "ឯកសារ Excel 97-2003 (.xls) ចាស់។ បើកវាក្នុង Excel ហើយរក្សាទុកជា \"Excel Workbook (*.xlsx)\" ដើម្បីផ្ទុកវា។");
+            A("No sheet has a 'student_id' column in its first row, so the students cannot be loaded. Click Edit to fix the header.",
+                "គ្មានសន្លឹកណាមានជួរឈរ 'student_id' នៅជួរទីមួយទេ ដូច្នេះមិនអាចផ្ទុកនិស្សិតបានទេ។ ចុច កែ ដើម្បីកែជួរក្បាល។");
         }
     }
 }

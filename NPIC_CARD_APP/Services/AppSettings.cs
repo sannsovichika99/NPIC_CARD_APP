@@ -70,6 +70,9 @@ namespace NPIC_CARD_APP.Services
         /// <summary>Folder listed by CSV Files…. Empty (older settings) = <see cref="DefaultCsvFolder"/>, set on load.</summary>
         public string CsvFolder { get; set; }
 
+        /// <summary>Folder listed by Excel Files…. Empty (older settings) = <see cref="DefaultExcelFolder"/>, set on load.</summary>
+        public string ExcelFolder { get; set; }
+
         /// <summary>Web API address for Import API… (remembered between runs).</summary>
         public string ApiUrl { get; set; }
 
@@ -394,6 +397,7 @@ namespace NPIC_CARD_APP.Services
             SignaturePath = "";
             LastCsvPath = "";
             CsvFolder = DefaultCsvFolder;
+            ExcelFolder = DefaultExcelFolder;
             ApiUrl = "";
             ApiTokenProtected = "";
             GoogleSheetUrl = "";
@@ -473,11 +477,20 @@ namespace NPIC_CARD_APP.Services
             get { return Path.Combine(Path.GetDirectoryName(FilePath), "CSV"); }
         }
 
+        /// <summary>%AppData%\NPIC_CARD_APP\Excel — the folder listed by Excel Files… until another one is chosen.</summary>
+        public static string DefaultExcelFolder
+        {
+            get { return Path.Combine(Path.GetDirectoryName(FilePath), "Excel"); }
+        }
+
         /// <summary>True when <paramref name="folder"/> is <see cref="DefaultPhotoFolder"/> (case and trailing \ ignored).</summary>
         public static bool IsDefaultPhotoFolder(string folder) { return SameFolderPath(folder, DefaultPhotoFolder); }
 
         /// <summary>True when <paramref name="folder"/> is <see cref="DefaultCsvFolder"/> (case and trailing \ ignored).</summary>
         public static bool IsDefaultCsvFolder(string folder) { return SameFolderPath(folder, DefaultCsvFolder); }
+
+        /// <summary>True when <paramref name="folder"/> is <see cref="DefaultExcelFolder"/> (case and trailing \ ignored).</summary>
+        public static bool IsDefaultExcelFolder(string folder) { return SameFolderPath(folder, DefaultExcelFolder); }
 
         /// <summary>Same folder, ignoring case, spaces around and a trailing \; false when either is empty.</summary>
         public static bool SameFolderPath(string a, string b)
@@ -487,15 +500,17 @@ namespace NPIC_CARD_APP.Services
         }
 
         /// <summary>
-        /// No Photo Folder / CSV folder set (first run, older settings file, imported file) = the default folder in
-        /// %AppData%\NPIC_CARD_APP. A default folder is created when missing, so files can go into it straight away.
+        /// No Photo Folder / CSV folder / Excel folder set (first run, older settings file, imported file) = the default folder
+        /// in %AppData%\NPIC_CARD_APP. A default folder is created when missing, so files can go into it straight away.
         /// </summary>
         private void ApplyFolderDefaults()
         {
             if (string.IsNullOrWhiteSpace(PhotoFolder)) PhotoFolder = DefaultPhotoFolder;
             if (string.IsNullOrWhiteSpace(CsvFolder)) CsvFolder = DefaultCsvFolder;
+            if (string.IsNullOrWhiteSpace(ExcelFolder)) ExcelFolder = DefaultExcelFolder;
             if (IsDefaultPhotoFolder(PhotoFolder)) TryCreate(PhotoFolder);
             if (IsDefaultCsvFolder(CsvFolder)) TryCreate(CsvFolder);
+            if (IsDefaultExcelFolder(ExcelFolder)) TryCreate(ExcelFolder);
         }
 
         /// <summary>Creates <paramref name="folder"/>; false (no error) when Windows refuses — the Folders page shows it as missing.</summary>
@@ -558,6 +573,7 @@ namespace NPIC_CARD_APP.Services
             // The default folders are under this Windows user's AppData: the PC that imports the file uses its own defaults.
             if (IsDefaultPhotoFolder(copy.PhotoFolder)) copy.PhotoFolder = "";
             if (IsDefaultCsvFolder(copy.CsvFolder)) copy.CsvFolder = "";
+            if (IsDefaultExcelFolder(copy.ExcelFolder)) copy.ExcelFolder = "";
             WriteTo(path, copy);
         }
 

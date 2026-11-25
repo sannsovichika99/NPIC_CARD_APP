@@ -285,6 +285,15 @@ namespace NPIC_CARD_APP
             A("Folder listed by CSV Files… When it is not set, CSV Files… lists the last student file folder.",
                 "ថតដែល ឯកសារ CSV… បង្ហាញ។ ពេលមិនទាន់កំណត់ ឯកសារ CSV… បង្ហាញថតឯកសារនិស្សិតចុងក្រោយ។");
             A("Change it in CSV Files… → Change Folder… (Ctrl+Shift+C).", "ប្ដូរវានៅ ឯកសារ CSV… → ប្ដូរថត… (Ctrl+Shift+C)។");
+            A("Folder listed by CSV Files… Default: the CSV folder in the app data folder.",
+                "ថតដែល ឯកសារ CSV… បង្ហាញ។ លំនាំដើម៖ ថត CSV ក្នុងថតទិន្នន័យកម្មវិធី។");
+            A("Change it in CSV Files… → Change Folder… or Use Default (Ctrl+Shift+C).",
+                "ប្ដូរវានៅ ឯកសារ CSV… → ប្ដូរថត… ឬ ប្រើលំនាំដើម (Ctrl+Shift+C)។");
+            A("Excel folder", "ថត Excel");
+            A("Folder listed by Excel Files… Default: the Excel folder in the app data folder.",
+                "ថតដែល ឯកសារ Excel… បង្ហាញ។ លំនាំដើម៖ ថត Excel ក្នុងថតទិន្នន័យកម្មវិធី។");
+            A("Change it in Excel Files… → Change Folder… or Use Default (Ctrl+Shift+X).",
+                "ប្ដូរវានៅ ឯកសារ Excel… → ប្ដូរថត… ឬ ប្រើលំនាំដើម (Ctrl+Shift+X)។");
             A("RFID file folder", "ថតឯកសារ RFID");
             A("Folder of {0}, where the printed cards' RFID numbers are saved.", "ថតនៃ {0} ដែលលេខ RFID នៃកាតដែលបានបោះពុម្ពត្រូវបានរក្សាទុក។");
             A("Change it on the RFID tab → Change….", "ប្ដូរវានៅផ្ទាំង RFID → ផ្លាស់ប្ដូរ…។");

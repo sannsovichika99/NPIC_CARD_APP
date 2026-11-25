@@ -13,7 +13,7 @@ namespace NPIC_CARD_APP
     /// <summary>
     /// "Import Students" page: every way to load the student list in one place (API, Excel, CSV, Google Sheets, SQL Server)
     /// plus the empty Excel template. Picking a source closes the page and sets <see cref="Choice"/>;
-    /// the main window then runs that import, so loading itself is unchanged.
+    /// the main window then runs that import, so loading itself is unchanged. From Excel… opens the Excel Files page.
     /// </summary>
     public class ImportStudentsForm : ModalForm
     {
@@ -56,7 +56,7 @@ namespace NPIC_CARD_APP
             for (int i = 0; i < 3; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33f));
 
             _first = Card(ImportSource.Excel, "From Excel…", Theme.IcoList, "Ctrl+E",
-                "Load students from an Excel workbook (.xlsx, .xlsm or .xls). Use the Excel Template to get the right columns.");
+                "Pick a workbook (.xlsx, .xlsm) on the Excel Files page: each one is checked and previewed before it is loaded.");
             grid.Controls.Add(_first, 0, 0);
             grid.Controls.Add(Card(ImportSource.Csv, "From CSV…", Theme.IcoDocument, "Ctrl+O",
                 "Load students from a UTF-8 CSV file with the columns student_id, name_kh, name_en, gender, dob…"), 1, 0);

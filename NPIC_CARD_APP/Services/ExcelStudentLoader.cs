@@ -30,6 +30,17 @@ namespace NPIC_CARD_APP.Services
         /// <summary><paramref name="requireStudentId"/> false: any sheet is read (PDF Designer data), every column kept.</summary>
         public static List<Student> Load(string path, bool requireStudentId = true)
         {
+            return CsvStudentLoader.FromRows(ReadTable(path).Rows, "The first row of the Excel sheet", requireStudentId);
+        }
+
+        /// <summary>
+        /// The sheet <see cref="Load"/> reads, as text: the first visible worksheet whose header row has a 'student_id' column,
+        /// else the first one. Date cells of dob / start_date / end_date are already dd/MM/yyyy. Used by Load and by the
+        /// Excel Files page, so the page checks exactly what Load Students would read.
+        /// </summary>
+        /// <exception cref="InvalidDataException">An old .xls file, not a valid workbook (or password-protected), or no worksheets.</exception>
+        public static ExcelTable ReadTable(string path)
+        {
             if (string.Equals(Path.GetExtension(path), ".xls", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException(
                     "Old Excel 97-2003 (.xls) files are not supported.\n\n" +
@@ -43,23 +54,24 @@ namespace NPIC_CARD_APP.Services
                 Dictionary<string, Rel> rels = ReadRels(zip, workbookPath);
 
                 bool date1904;
-                List<string> sheetPaths = ReadSheetPaths(zip, workbookPath, rels, out date1904);
-                if (sheetPaths.Count == 0)
+                List<SheetRef> sheets = ReadSheetRefs(zip, workbookPath, rels, out date1904);
+                if (sheets.Count == 0)
                     throw new InvalidDataException("The workbook has no worksheets.");
 
                 Rel sharedRel = rels.Values.FirstOrDefault(x => x.Type.EndsWith("/sharedStrings", StringComparison.OrdinalIgnoreCase));
                 List<string> shared = sharedRel != null ? ReadSharedStrings(zip, sharedRel.Target) : new List<string>();
 
                 List<List<string>> chosen = null;
-                foreach (string sheetPath in sheetPaths)
+                string chosenName = null;
+                foreach (SheetRef sheet in sheets)
                 {
-                    List<List<string>> rows = ReadSheet(zip, sheetPath, shared);
-                    if (chosen == null) chosen = rows;               // fallback: first sheet (gives a clear header error)
-                    if (HeaderIndex(rows, StudentColumns.StudentId) >= 0) { chosen = rows; break; }
+                    List<List<string>> rows = ReadSheet(zip, sheet.Path, shared);
+                    if (chosen == null) { chosen = rows; chosenName = sheet.Name; }   // fallback: first sheet (gives a clear header error)
+                    if (HeaderIndex(rows, StudentColumns.StudentId) >= 0) { chosen = rows; chosenName = sheet.Name; break; }
                 }
 
                 ConvertDateSerials(chosen, date1904);
-                return CsvStudentLoader.FromRows(chosen, "The first row of the Excel sheet", requireStudentId);
+                return new ExcelTable(chosen, chosenName, sheets.Select(x => x.Name).ToList());
             }
         }
 
@@ -68,6 +80,12 @@ namespace NPIC_CARD_APP.Services
         {
             public string Type;
             public string Target;   // resolved, zip-relative path
+        }
+
+        private sealed class SheetRef
+        {
+            public string Name;   // tab name, as Excel shows it
+            public string Path;   // zip-relative path of the worksheet part
         }
 
         private static ZipArchive OpenZip(Stream stream)
@@ -120,11 +138,11 @@ namespace NPIC_CARD_APP.Services
             return result;
         }
 
-        /// <summary>Worksheet parts in workbook tab order (visible sheets first; hidden ones only if nothing else).</summary>
-        private static List<string> ReadSheetPaths(ZipArchive zip, string workbookPath, Dictionary<string, Rel> rels, out bool date1904)
+        /// <summary>Worksheets in workbook tab order: the visible ones (the hidden ones only when no sheet is visible).</summary>
+        private static List<SheetRef> ReadSheetRefs(ZipArchive zip, string workbookPath, Dictionary<string, Rel> rels, out bool date1904)
         {
-            var visible = new List<string>();
-            var hidden = new List<string>();
+            var visible = new List<SheetRef>();
+            var hidden = new List<SheetRef>();
             date1904 = false;
 
             using (XmlReader r = OpenXml(Entry(zip, workbookPath)))
@@ -144,7 +162,8 @@ namespace NPIC_CARD_APP.Services
                         if (relId == null || !rels.TryGetValue(relId, out rel)) continue;
                         if (!rel.Type.EndsWith("/worksheet", StringComparison.OrdinalIgnoreCase)) continue;   // skip chart sheets
                         string state = r.GetAttribute("state");
-                        (string.IsNullOrEmpty(state) || state == "visible" ? visible : hidden).Add(rel.Target);
+                        var sheet = new SheetRef { Name = r.GetAttribute("name") ?? "", Path = rel.Target };
+                        (string.IsNullOrEmpty(state) || state == "visible" ? visible : hidden).Add(sheet);
                     }
                 }
             }
@@ -404,6 +423,26 @@ namespace NPIC_CARD_APP.Services
         {
             int slash = path.LastIndexOf('/');
             return slash < 0 ? path : path.Substring(slash + 1);
+        }
+    }
+
+    /// <summary>The worksheet <see cref="ExcelStudentLoader.ReadTable"/> read, and the names of the workbook's worksheets.</summary>
+    public sealed class ExcelTable
+    {
+        /// <summary>Every row of the sheet as text, blank rows included (the loaders skip them).</summary>
+        public List<List<string>> Rows { get; private set; }
+
+        /// <summary>Tab name of the sheet that was read.</summary>
+        public string Sheet { get; private set; }
+
+        /// <summary>Tab names of the worksheets, in workbook order (the visible ones, unless every sheet is hidden).</summary>
+        public List<string> Sheets { get; private set; }
+
+        internal ExcelTable(List<List<string>> rows, string sheet, List<string> sheets)
+        {
+            Rows = rows;
+            Sheet = sheet;
+            Sheets = sheets;
         }
     }
 }

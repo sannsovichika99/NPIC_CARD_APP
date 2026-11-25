@@ -104,6 +104,9 @@ namespace NPIC_CARD_APP
             A("CSV Files…", "ឯកសារ CSV…");
             A("Student CSV files in one folder: check, preview, create, rename, delete or load them (Ctrl+Shift+C)",
                 "ឯកសារ CSV និស្សិតក្នុងថតតែមួយ៖ ពិនិត្យ មើលជាមុន បង្កើត ប្ដូរឈ្មោះ លុប ឬផ្ទុកវា (Ctrl+Shift+C)");
+            A("Excel Files…", "ឯកសារ Excel…");
+            A("Student Excel workbooks in one folder: check, preview, create from the template, rename, delete or load them (Ctrl+Shift+X)",
+                "ឯកសារ Excel និស្សិតក្នុងថតតែមួយ៖ ពិនិត្យ មើលជាមុន បង្កើតពីគំរូ ប្ដូរឈ្មោះ លុប ឬផ្ទុកវា (Ctrl+Shift+X)");
             A("RFID Cards", "កាត RFID");
             A("Card numbers saved for printed cards, and loaded students who have no card yet (Ctrl+Shift+R)",
                 "លេខកាតដែលបានរក្សាទុកសម្រាប់កាតដែលបានបោះពុម្ព និងនិស្សិតដែលបានផ្ទុកតែមិនទាន់មានកាត (Ctrl+Shift+R)");
@@ -418,7 +421,6 @@ namespace NPIC_CARD_APP
 
             // ---- Import ----
             A("Import students", "នាំចូលនិស្សិត");
-            A("Import students from Excel", "នាំចូលនិស្សិតពី Excel");
             A("Import students from API", "នាំចូលនិស្សិតពី API");
             A("Optional — leave empty if the API is public", "ស្រេចចិត្ត — ទុកទទេប្រសិនបើ API ជាសាធារណៈ");
             A("Show token", "បង្ហាញ token");
@@ -445,6 +447,8 @@ namespace NPIC_CARD_APP
             A("Template saved.", "បានរក្សាទុកគំរូ។");
             A("Fill in the Students sheet (one student per row), save it, then click Import Students… → From Excel…",
                 "បំពេញសន្លឹក Students (និស្សិតម្នាក់ក្នុងមួយជួរ) រក្សាទុក រួចចុច នាំចូលនិស្សិត… → ពី Excel…");
+            A("It is not in the Excel folder, so the Excel Files page does not list it: load it there with Open Other File…, or copy it in with Add Files….",
+                "វាមិននៅក្នុងថត Excel ទេ ដូច្នេះទំព័រ ឯកសារ Excel មិនបង្ហាញវាទេ៖ ផ្ទុកវានៅទីនោះដោយ បើកឯកសារផ្សេង… ឬចម្លងវាចូលដោយ បន្ថែមឯកសារ…។");
             A("Open it now?", "បើកវាឥឡូវនេះ?");
 
             // ---- Photos ----

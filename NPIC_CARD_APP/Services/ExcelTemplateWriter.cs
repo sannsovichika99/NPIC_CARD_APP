@@ -25,10 +25,11 @@ namespace NPIC_CARD_APP.Services
             new[] { StudentColumns.Degree,      "Degree / study level",                                     "ជាន់ខ្ពស់បច្ចេកទេស" },
             new[] { StudentColumns.Generation,  "Generation number",                                        "14" },
             new[] { StudentColumns.StartDate,   "Card start date as dd/MM/yyyy",                            "01/01/2025" },
-            new[] { StudentColumns.EndDate,     "Card expiry date as dd/MM/yyyy",                           "30/12/2027" }
+            new[] { StudentColumns.EndDate,     "Card expiry date as dd/MM/yyyy",                           "30/12/2027" },
+            new[] { StudentColumns.FeeStatus,   "Paid / Unpaid (pick from the list). Not printed: for the Gallery's Show filter", "Paid" }
         };
 
-        private static readonly double[] ColumnWidths = { 14, 26, 24, 10, 14, 30, 26, 12, 14, 14 };
+        private static readonly double[] ColumnWidths = { 14, 26, 24, 10, 14, 30, 26, 12, 14, 14, 14 };
         private const int ValidationRows = 5000;
 
         // Cell style indexes in styles.xml (cellXfs)
@@ -130,13 +131,11 @@ namespace NPIC_CARD_APP.Services
                 AppendCell(sb, ColumnLetter(i) + "1", Columns[i][0], StyleHeader);
             sb.Append("</row></sheetData>");
 
-            // Gender drop-down (typing something else is still allowed: no error message).
-            int genderCol = IndexOf(StudentColumns.Gender);
-            string range = ColumnLetter(genderCol) + "2:" + ColumnLetter(genderCol) + ValidationRows;
-            sb.Append("<dataValidations count=\"1\">")
-              .Append("<dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" sqref=\"").Append(range).Append("\">")
-              .Append("<formula1>").Append(Escape("\"M,F,ប្រុស,ស្រី\"")).Append("</formula1>")
-              .Append("</dataValidation></dataValidations>");
+            // Gender and fee drop-downs (typing something else is still allowed: no error message).
+            sb.Append("<dataValidations count=\"2\">");
+            AppendListValidation(sb, StudentColumns.Gender, "M,F,ប្រុស,ស្រី");
+            AppendListValidation(sb, StudentColumns.FeeStatus, "Paid,Unpaid,បានបង់,មិនទាន់បង់");
+            sb.Append("</dataValidations>");
 
             sb.Append("<pageMargins left=\"0.5\" right=\"0.5\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>");
             sb.Append("</worksheet>");
@@ -159,7 +158,7 @@ namespace NPIC_CARD_APP.Services
             Row(sb, r++, StyleTitle, "Card Studio — student list template");
             Row(sb, r++, 0, "1. Fill in the Students sheet: one student per row. Keep the header row (row 1) unchanged.");
             Row(sb, r++, 0, "2. Type dates as dd/MM/yyyy, e.g. 15/03/2007. The columns are formatted as Text so Excel keeps them exactly as typed.");
-            Row(sb, r++, 0, "3. Save the file, then in Card Studio click  Import Excel…  and choose it.");
+            Row(sb, r++, 0, "3. Save the file in the Excel folder, then in Card Studio click  Import Students… → From Excel…  and load it.");
             r++;
 
             sb.AppendFormat("<row r=\"{0}\">", r);
@@ -183,6 +182,16 @@ namespace NPIC_CARD_APP.Services
             sb.Append("<pageMargins left=\"0.5\" right=\"0.5\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>");
             sb.Append("</worksheet>");
             return sb.ToString();
+        }
+
+        /// <summary>Drop-down of <paramref name="choices"/> (comma-separated) on rows 2… of <paramref name="column"/>.</summary>
+        private static void AppendListValidation(StringBuilder sb, string column, string choices)
+        {
+            int col = IndexOf(column);
+            string range = ColumnLetter(col) + "2:" + ColumnLetter(col) + ValidationRows;
+            sb.Append("<dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" sqref=\"").Append(range).Append("\">")
+              .Append("<formula1>").Append(Escape("\"" + choices + "\"")).Append("</formula1>")
+              .Append("</dataValidation>");
         }
 
         private static void Row(StringBuilder sb, int r, int style, string text)

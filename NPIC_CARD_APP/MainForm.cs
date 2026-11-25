@@ -281,8 +281,10 @@ namespace NPIC_CARD_APP
                 "Ctrl+F", "Find a student, check the card preview and print (Ctrl+F searches)");
             AddCommand(data, "Import Students…", Theme.IcoDownload, ShowImportPage, "Ctrl+L",
                 "Load the student list from Excel, CSV, Google Sheets, the web API or SQL Server, or save an Excel template (Ctrl+L)");
-            AddCommand(data, "CSV Files…", Theme.IcoDocument, ShowCsvFiles, "Ctrl+Shift+C",
+            AddCommand(data, "CSV Files…", Theme.IcoDocument, () => ShowStudentFiles(StudentFileKind.Csv), "Ctrl+Shift+C",
                 "Student CSV files in one folder: check, preview, create, rename, delete or load them (Ctrl+Shift+C)");
+            AddCommand(data, "Excel Files…", StudentFileKind.Excel.Glyph, () => ShowStudentFiles(StudentFileKind.Excel), "Ctrl+Shift+X",
+                "Student Excel workbooks in one folder: check, preview, create from the template, rename, delete or load them (Ctrl+Shift+X)");
             data.DropDownItems.Add(new ToolStripSeparator());
             _miGallery = AddCommand(data, "Gallery", Theme.IcoPhoto, ShowGallery, "Ctrl+G",
                 "Photos and details of every student; shows missing photos and print status (Ctrl+G)");
@@ -2042,7 +2044,7 @@ namespace NPIC_CARD_APP
 
             switch (choice)
             {
-                case ImportSource.Excel: ImportExcel(); break;
+                case ImportSource.Excel: ShowStudentFiles(StudentFileKind.Excel); break;
                 case ImportSource.Csv: ImportCsv(); break;
                 case ImportSource.Api: ImportApi(); break;
                 case ImportSource.SqlServer: ConnectSqlServer(); break;
@@ -2054,18 +2056,6 @@ namespace NPIC_CARD_APP
         private void ImportCsv()
         {
             using (var dlg = new OpenFileDialog { Filter = "CSV UTF-8 (*.csv)|*.csv", Title = Lang.T("Import students") })
-            {
-                if (dlg.ShowDialog(this) == DialogResult.OK) LoadStudents(dlg.FileName);
-            }
-        }
-
-        private void ImportExcel()
-        {
-            using (var dlg = new OpenFileDialog
-            {
-                Filter = "Excel workbook (*.xlsx;*.xlsm)|*.xlsx;*.xlsm|Excel 97-2003 (*.xls)|*.xls|All files (*.*)|*.*",
-                Title = Lang.T("Import students from Excel")
-            })
             {
                 if (dlg.ShowDialog(this) == DialogResult.OK) LoadStudents(dlg.FileName);
             }
@@ -2280,7 +2270,9 @@ namespace NPIC_CARD_APP
                 Filter = "Excel workbook (*.xlsx)|*.xlsx",
                 Title = Lang.T("Save Excel template"),
                 FileName = "students-template.xlsx",
-                OverwritePrompt = true
+                OverwritePrompt = true,
+                // From Excel… lists the Excel folder: a template saved there shows up on that page.
+                InitialDirectory = Directory.Exists(_settings.ExcelFolder) ? _settings.ExcelFolder : ""
             })
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
@@ -2305,9 +2297,13 @@ namespace NPIC_CARD_APP
             }
 
             SetStatus("Excel template saved: " + path);
+            bool inExcelFolder = AppSettings.SameFolderPath(Path.GetDirectoryName(path), _settings.ExcelFolder);
             if (AppDialog.Show(this,
                     "Template saved.\n\nFill in the Students sheet (one student per row), save it, then click " +
-                    "Import Students… → From Excel…\n\nOpen it now?",
+                    "Import Students… → From Excel…" +
+                    (inExcelFolder ? "" : "\n\nIt is not in the Excel folder, so the Excel Files page does not list it: " +
+                                          "load it there with Open Other File…, or copy it in with Add Files….") +
+                    "\n\nOpen it now?",
                     Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
             {
                 try { System.Diagnostics.Process.Start(path); }
@@ -2689,7 +2685,7 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.F: _txtSearch.Focus(); _txtSearch.SelectAll(); return true;
                 case Keys.Control | Keys.L: ShowImportPage(); return true;
                 case Keys.Control | Keys.O: ImportCsv(); return true;
-                case Keys.Control | Keys.E: ImportExcel(); return true;
+                case Keys.Control | Keys.E: ShowStudentFiles(StudentFileKind.Excel); return true;   // From Excel… = the Excel Files page
                 case Keys.Control | Keys.I: ImportApi(); return true;
                 case Keys.Control | Keys.D: ConnectSqlServer(); return true;
                 case Keys.Control | Keys.Shift | Keys.D: ShowGoogleDrivePhotos(); return true;
@@ -2703,7 +2699,8 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Oemcomma: ShowAllSettings(); return true;
                 case Keys.Control | Keys.Shift | Keys.F: ShowFolders(); return true;
                 case Keys.Control | Keys.Shift | Keys.B: ShowBackup(); return true;
-                case Keys.Control | Keys.Shift | Keys.C: ShowCsvFiles(); return true;
+                case Keys.Control | Keys.Shift | Keys.C: ShowStudentFiles(StudentFileKind.Csv); return true;
+                case Keys.Control | Keys.Shift | Keys.X: ShowStudentFiles(StudentFileKind.Excel); return true;
                 case Keys.Control | Keys.Shift | Keys.E: DriverSetup(); return true;
                 case Keys.Control | Keys.Shift | Keys.R: ShowRfidList(); return true;
                 case Keys.Control | Keys.Shift | Keys.M: ShowMobileLink(); return true;
@@ -3406,18 +3403,18 @@ namespace NPIC_CARD_APP
             SaveSettings(false);
         }
 
-        /// <summary>CSV Files page: the student CSVs of one folder. The file picked with Load Students is loaded here.</summary>
-        private void ShowCsvFiles()
+        /// <summary>CSV Files / Excel Files page: the student files of one folder. The file picked with Load Students is loaded here.</summary>
+        private void ShowStudentFiles(StudentFileKind kind)
         {
             string load;
             bool settingsChanged;
-            using (var form = new CsvFilesForm(_settings))
+            using (var form = new StudentFilesForm(_settings, kind))
             {
                 load = form.ShowDialog(this) == DialogResult.OK ? form.FileToLoad : null;
                 settingsChanged = form.SettingsChanged;
             }
             if (load != null) LoadStudents(load);           // also saves the settings
-            else if (settingsChanged) SaveSettings(false);   // new CSV folder, or the loaded file was renamed
+            else if (settingsChanged) SaveSettings(false);   // new folder, or the loaded file was renamed
         }
 
         /// <summary>Photo + details gallery of the loaded students; the student chosen there is selected here.</summary>

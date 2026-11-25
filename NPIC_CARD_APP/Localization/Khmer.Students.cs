@@ -14,6 +14,13 @@ namespace NPIC_CARD_APP
             A("Not printed yet", "មិនទាន់បោះពុម្ព");
             A("Partly printed", "បោះពុម្ពខ្លះ");
             A("Fully printed", "បោះពុម្ពពេញលេញ");
+            A("Fee paid", "បានបង់ថ្លៃសិក្សា");
+            A("Fee not paid", "មិនទាន់បង់ថ្លៃសិក្សា");
+            A("No fee status", "គ្មានស្ថានភាពបង់ថ្លៃ");
+            A("Fee status", "ស្ថានភាពបង់ថ្លៃ");
+            A("The student list has no fee_status column.", "បញ្ជីនិស្សិតគ្មានជួរឈរ fee_status ទេ។");
+            A("Add a fee_status column to the list (Paid / Unpaid), then import it again to use the fee filters.",
+                "បន្ថែមជួរឈរ fee_status ទៅក្នុងបញ្ជី (Paid / Unpaid) រួចនាំចូលម្ដងទៀត ដើម្បីប្រើតម្រងបង់ថ្លៃ។");
             A("Show", "បង្ហាញ");
             A("Reload Photos (F5)", "ផ្ទុករូបថតឡើងវិញ (F5)");
             A("No photo", "គ្មានរូបថត");

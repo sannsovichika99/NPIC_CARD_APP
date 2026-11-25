@@ -507,6 +507,12 @@ namespace NPIC_CARD_APP
             if (csv.State == FolderState.Ok && csvDefault) csv.Contents = Lang.T("Default") + "  ·  " + csv.Contents;
             csv.ChangeHint = "Change it in CSV Files… → Change Folder… or Use Default (Ctrl+Shift+C).";
             list.Add(csv);
+            bool excelDefault = AppSettings.IsDefaultExcelFolder(s.ExcelFolder);
+            Entry excel = Make(files, "Excel folder", s.ExcelFolder,
+                "Folder listed by Excel Files… Default: the Excel folder in the app data folder.", false, excelDefault);
+            if (excel.State == FolderState.Ok && excelDefault) excel.Contents = Lang.T("Default") + "  ·  " + excel.Contents;
+            excel.ChangeHint = "Change it in Excel Files… → Change Folder… or Use Default (Ctrl+Shift+X).";
+            list.Add(excel);
             if (!string.IsNullOrWhiteSpace(s.RfidCsvPath))
             {
                 Entry rfid = Make(files, "RFID file folder", ParentOf(s.RfidCsvPath),

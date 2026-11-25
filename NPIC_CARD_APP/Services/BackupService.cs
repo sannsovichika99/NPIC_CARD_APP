@@ -26,16 +26,19 @@ namespace NPIC_CARD_APP.Services
         public string MachineName { get; set; }
         public string UserName { get; set; }
 
-        /// <summary>Photo Folder / CSV folder / RFID file of the PC the backup was made on.</summary>
+        /// <summary>Photo Folder / CSV folder / Excel folder / RFID file of the PC the backup was made on.</summary>
         public string PhotoFolder { get; set; }
         public bool PhotoFolderIsDefault { get; set; }
         public string CsvFolder { get; set; }
         public bool CsvFolderIsDefault { get; set; }
+        public string ExcelFolder { get; set; }
+        public bool ExcelFolderIsDefault { get; set; }
         public string RfidFile { get; set; }
 
         public int DataFiles { get; set; }
         public int PhotoFiles { get; set; }
         public int CsvFiles { get; set; }
+        public int ExcelFiles { get; set; }
         public bool HasRfid { get; set; }
         public long Bytes { get; set; }
 
@@ -84,8 +87,9 @@ namespace NPIC_CARD_APP.Services
     /// <summary>What a backup reads, taken from the settings on the UI thread so the work can run in the background.</summary>
     public sealed class BackupSources
     {
-        public string PhotoFolder, CsvFolder, RfidFile;
-        public bool PhotoFolderIsDefault, CsvFolderIsDefault;
+        public string PhotoFolder, CsvFolder, ExcelFolder, RfidFile;
+        public bool PhotoFolderIsDefault, CsvFolderIsDefault, ExcelFolderIsDefault;
+        /// <summary><see cref="IncludeCsv"/>: the student files, both of the CSV folder and of the Excel folder.</summary>
         public bool IncludePhotos, IncludeCsv;
 
         public static BackupSources From(AppSettings s, bool includePhotos, bool includeCsv)
@@ -96,6 +100,8 @@ namespace NPIC_CARD_APP.Services
                 PhotoFolderIsDefault = AppSettings.IsDefaultPhotoFolder(s.PhotoFolder),
                 CsvFolder = (s.CsvFolder ?? "").Trim(),
                 CsvFolderIsDefault = AppSettings.IsDefaultCsvFolder(s.CsvFolder),
+                ExcelFolder = (s.ExcelFolder ?? "").Trim(),
+                ExcelFolderIsDefault = AppSettings.IsDefaultExcelFolder(s.ExcelFolder),
                 RfidFile = RfidCardWriter.FilePath(s),
                 IncludePhotos = includePhotos,
                 IncludeCsv = includeCsv
@@ -138,7 +144,7 @@ namespace NPIC_CARD_APP.Services
 
         private const int FormatVersion = 1;
         private const string InfoEntry = "backup-info.xml";
-        private const string DataPrefix = "data/", PhotosPrefix = "photos/", CsvPrefix = "csv/", RfidPrefix = "rfid/";
+        private const string DataPrefix = "data/", PhotosPrefix = "photos/", CsvPrefix = "csv/", ExcelPrefix = "excel/", RfidPrefix = "rfid/";
         private const string OriginalFolderName = "_original";   // Remove Background keeps the untouched photos here
 
         private static readonly string[] PhotoExtensions = { ".jpg", ".jpeg", ".png", ".bmp" };
@@ -204,6 +210,8 @@ namespace NPIC_CARD_APP.Services
                 PhotoFolderIsDefault = src.PhotoFolderIsDefault,
                 CsvFolder = src.CsvFolder,
                 CsvFolderIsDefault = src.CsvFolderIsDefault,
+                ExcelFolder = src.ExcelFolder,
+                ExcelFolderIsDefault = src.ExcelFolderIsDefault,
                 RfidFile = src.RfidFile
             };
 
@@ -212,10 +220,11 @@ namespace NPIC_CARD_APP.Services
             string data = DataFolder;
             if (Directory.Exists(data))
             {
-                // The photo / CSV folders get their own part (and their own option), even when they are inside the data folder.
+                // The photo / CSV / Excel folders get their own part (and their own option), even when they are inside the data folder.
                 var skipDirs = new List<string> { BackupFolder };
                 if (IsUnder(src.PhotoFolder, data)) skipDirs.Add(src.PhotoFolder);
                 if (IsUnder(src.CsvFolder, data)) skipDirs.Add(src.CsvFolder);
+                if (IsUnder(src.ExcelFolder, data)) skipDirs.Add(src.ExcelFolder);
                 foreach (string file in FilesUnder(data, skipDirs))
                 {
                     string rel = Relative(data, file);
@@ -237,6 +246,11 @@ namespace NPIC_CARD_APP.Services
             {
                 foreach (string f in TopFiles(src.CsvFolder, p => HasExtension(p, ".csv")))
                     items.Add(new Item(f, CsvPrefix + Path.GetFileName(f)));
+            }
+            if (src.IncludeCsv && SafeDirExists(src.ExcelFolder))
+            {
+                foreach (string f in TopFiles(src.ExcelFolder, IsStudentWorkbook))
+                    items.Add(new Item(f, ExcelPrefix + Path.GetFileName(f)));
             }
             if (!string.IsNullOrEmpty(src.RfidFile) && SafeFileExists(src.RfidFile) && !IsUnder(src.RfidFile, data))
                 items.Add(new Item(src.RfidFile, RfidPrefix + Path.GetFileName(src.RfidFile)));
@@ -276,6 +290,7 @@ namespace NPIC_CARD_APP.Services
                         if (item.Entry.StartsWith(DataPrefix)) info.DataFiles++;
                         else if (item.Entry.StartsWith(PhotosPrefix)) info.PhotoFiles++;
                         else if (item.Entry.StartsWith(CsvPrefix)) info.CsvFiles++;
+                        else if (item.Entry.StartsWith(ExcelPrefix)) info.ExcelFiles++;
                         else if (item.Entry.StartsWith(RfidPrefix)) info.HasRfid = true;
                     }
 
@@ -374,7 +389,7 @@ namespace NPIC_CARD_APP.Services
 
                 // 1. Safety copy of everything the restore may overwrite.
                 current.IncludePhotos = info.PhotoFiles > 0;
-                current.IncludeCsv = info.CsvFiles > 0;
+                current.IncludeCsv = info.CsvFiles > 0 || info.ExcelFiles > 0;
                 result.SafetyBackup = CreateCore(current, BackupKind.BeforeRestore, progress, ct);
                 Prune(BeforeRestorePrefix, BeforeRestoreKeep);
 
@@ -402,7 +417,7 @@ namespace NPIC_CARD_APP.Services
                         put(e, SafeTarget(data, rel, result));
                     }
 
-                    // 3. The restored settings say where photos, CSV files and the RFID file belong on this PC.
+                    // 3. The restored settings say where photos, CSV / Excel files and the RFID file belong on this PC.
                     AppSettings restored = AppSettings.Load();
                     bool changed = false;
 
@@ -422,6 +437,15 @@ namespace NPIC_CARD_APP.Services
                             "CSV files", info.CsvFolder, result);
                         if (!AppSettings.SameFolderPath(folder, restored.CsvFolder)) { restored.CsvFolder = folder; changed = true; }
                         foreach (ZipArchiveEntry e in csv) put(e, SafeTarget(folder, e.FullName.Substring(CsvPrefix.Length), result));
+                    }
+
+                    List<ZipArchiveEntry> excel = Under(entries, ExcelPrefix).ToList();
+                    if (excel.Count > 0)
+                    {
+                        string folder = PlaceFolder(restored.ExcelFolder, info.ExcelFolderIsDefault, AppSettings.DefaultExcelFolder,
+                            "Excel files", info.ExcelFolder, result);
+                        if (!AppSettings.SameFolderPath(folder, restored.ExcelFolder)) { restored.ExcelFolder = folder; changed = true; }
+                        foreach (ZipArchiveEntry e in excel) put(e, SafeTarget(folder, e.FullName.Substring(ExcelPrefix.Length), result));
                     }
 
                     ZipArchiveEntry rfid = Under(entries, RfidPrefix).FirstOrDefault();
@@ -591,6 +615,12 @@ namespace NPIC_CARD_APP.Services
         }
 
         private static bool IsPhoto(string path) { return PhotoExtensions.Any(x => HasExtension(path, x)); }
+
+        /// <summary>A workbook the Excel Files page lists; not the "~$" lock file Excel keeps next to an open workbook.</summary>
+        private static bool IsStudentWorkbook(string path)
+        {
+            return ExcelStudentLoader.IsExcelFile(path) && !Path.GetFileName(path).StartsWith("~$", StringComparison.Ordinal);
+        }
 
         private static bool HasExtension(string path, string ext)
         {

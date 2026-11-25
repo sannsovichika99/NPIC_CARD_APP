@@ -51,7 +51,8 @@ namespace NPIC_CARD_APP
         private static readonly Font KhmerFont = new Font(CardFonts.KhmerSiemreap, 9f);
         private static readonly Font KhmerSmallFont = new Font(CardFonts.KhmerSiemreap, 7.5f);   // faculty / level are Khmer
 
-        private enum Filter { All, MissingPhoto, NotPrinted, PartlyPrinted, Printed }
+        /// <summary>The "Show" choices, in list order (the list is read by index). The fee ones read the fee_status column.</summary>
+        private enum Filter { All, MissingPhoto, NotPrinted, PartlyPrinted, Printed, FeePaid, FeeNotPaid, NoFeeStatus }
 
         private sealed class PrintCount
         {
@@ -60,6 +61,9 @@ namespace NPIC_CARD_APP
         }
 
         private readonly List<Student> _students;
+
+        /// <summary>The loaded list has a fee_status column: without one the fee filters show nobody (and say why).</summary>
+        private readonly bool _hasFeeStatus;
         private readonly string _photoFolder;
         private Dictionary<string, PrintCount> _printed = new Dictionary<string, PrintCount>(StringComparer.OrdinalIgnoreCase);
         private Dictionary<string, string> _photoPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -108,6 +112,7 @@ namespace NPIC_CARD_APP
             IEnumerable<string> startSelectedIds = null)
         {
             _students = students ?? new List<Student>();
+            _hasFeeStatus = FeeStatus.ListHasColumn(_students);
             _photoFolder = settings.PhotoFolder ?? "";
 
             Text = "Student Gallery";
@@ -133,7 +138,11 @@ namespace NPIC_CARD_APP
             };
 
             _cboFilter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 170, Margin = new Padding(3, 4, 14, 0) };
-            _cboFilter.Items.AddRange(new object[] { "All students", "Missing photo", "Not printed yet", "Partly printed", "Fully printed" });
+            _cboFilter.Items.AddRange(new object[]
+            {
+                "All students", "Missing photo", "Not printed yet", "Partly printed", "Fully printed",
+                "Fee paid", "Fee not paid", "No fee status"
+            });
             _cboFilter.SelectedIndex = 0;
             _cboFilter.SelectedIndexChanged += (s, e) => ShowStudents(CurrentId(), ChosenIds());
 
@@ -342,15 +351,23 @@ namespace NPIC_CARD_APP
             return _printed.TryGetValue(s.StudentId ?? "", out c) ? c : null;
         }
 
+        private Filter CurrentFilter { get { return (Filter)Math.Max(0, _cboFilter.SelectedIndex); } }
+
+        private bool IsFeeFilter { get { return CurrentFilter >= Filter.FeePaid; } }
+
         private bool PassesFilter(Student s)
         {
             PrintCount c = Printed(s);
-            switch ((Filter)Math.Max(0, _cboFilter.SelectedIndex))
+            switch (CurrentFilter)
             {
                 case Filter.MissingPhoto: return PhotoPath(s) == null;
                 case Filter.NotPrinted: return c == null || (c.Front == 0 && c.Back == 0);
                 case Filter.PartlyPrinted: return c != null && (c.Front > 0) != (c.Back > 0);
                 case Filter.Printed: return c != null && c.Front > 0 && c.Back > 0;
+                // A list without the column would show everyone as "not paid": the fee choices show nobody then.
+                case Filter.FeePaid: return _hasFeeStatus && FeeStatus.IsPaid(s);
+                case Filter.FeeNotPaid: return _hasFeeStatus && !FeeStatus.IsPaid(s);   // Unpaid, Partly paid, blank…
+                case Filter.NoFeeStatus: return _hasFeeStatus && FeeStatus.Value(s).Length == 0;
                 default: return true;
             }
         }
@@ -400,6 +417,9 @@ namespace NPIC_CARD_APP
 
             _lblEmpty.Text = _students.Count == 0
                 ? "No students loaded.\n\nImport a student list in the main window first."
+                : IsFeeFilter && !_hasFeeStatus
+                ? "The student list has no fee_status column.\n\n" +
+                  "Add a fee_status column to the list (Paid / Unpaid), then import it again to use the fee filters."
                 : "No students match the search or the “Show” filter.";
             _lblEmpty.Visible = shown.Count == 0;
 
@@ -678,6 +698,12 @@ namespace NPIC_CARD_APP
             AddField("Generation", s.Generation);
             AddField("Start date", s.StartDate);
             AddField("Valid until", s.ValidUntil);
+            if (_hasFeeStatus)
+            {
+                string fee = FeeStatus.Value(s);
+                AddField("Fee status", fee.Length > 0 ? fee : Lang.T("No fee status"),
+                    fee.Length == 0 ? TextMuted : FeeStatus.IsPaid(fee) ? Success : Warning);
+            }
             AddField("Photo", photo == null ? Lang.F("Missing — expected {0}.jpg / .png", s.StudentId) : Path.GetFileName(photo),
                 photo == null ? Danger : TextMain);
 

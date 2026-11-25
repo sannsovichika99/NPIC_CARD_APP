@@ -665,7 +665,12 @@ namespace NPIC_CARD_APP
                      "ម៉ឺនុយ **ទិន្នន័យ → Import Students…** (Ctrl+L) បង្ហាញប្រភពទាំងអស់។ ការនាំចូលនឹងជំនួសបញ្ជីបច្ចុប្បន្ន។"));
 
             w.Heading(T("Sources", "ប្រភព"));
-            w.Key("From Excel…", T("An .xlsx, .xlsm or .xls workbook. (Ctrl+E)", "ឯកសារ Excel ប្រភេទ .xlsx, .xlsm ឬ .xls។ (Ctrl+E)"));
+            w.Key("From Excel…", T("Opens the Excel Files page: the .xlsx / .xlsm workbooks of the Excel folder, checked and previewed " +
+                                   "before one is loaded. Open Other File… (Ctrl+O) loads a workbook from another folder where it is; " +
+                                   "Add Files… copies it into the Excel folder. (Ctrl+E)",
+                                   "បើកទំព័រ ឯកសារ Excel៖ ឯកសារ .xlsx / .xlsm ក្នុងថត Excel ត្រូវបានពិនិត្យ និងមើលជាមុន " +
+                                   "មុនពេលផ្ទុក។ បើកឯកសារផ្សេង… (Ctrl+O) ផ្ទុកឯកសារពីថតផ្សេង នៅកន្លែងដែលវានៅ " +
+                                   "ហើយ បន្ថែមឯកសារ… ចម្លងវាចូលថត Excel។ (Ctrl+E)"));
             w.Key("From CSV…", T("A UTF-8 CSV file. (Ctrl+O)", "ឯកសារ CSV ប្រភេទ UTF-8។ (Ctrl+O)"));
             w.Key("From API…", T("The school's web API, returning JSON or CSV, with an optional access token. (Ctrl+I)",
                                  "Web API របស់សាលា ដែលផ្តល់ JSON ឬ CSV ព្រមទាំង access token (ស្រេចចិត្ត)។ (Ctrl+I)"));
@@ -690,6 +695,10 @@ namespace NPIC_CARD_APP
             w.Key("gen_no", T("Generation number.", "ជំនាន់ទី។"));
             w.Key("start_date", T("Card start date, dd/MM/yyyy.", "ថ្ងៃចាប់ផ្ដើមកាត dd/MM/yyyy។"));
             w.Key("end_date", T("Expiry date, dd/MM/yyyy.", "ថ្ងៃផុតកំណត់ dd/MM/yyyy។"));
+            w.Key("fee_status", T("Optional. Paid / Unpaid (or បានបង់ / មិនទាន់បង់). Not printed: the Gallery's Show filter " +
+                                  "lists the students who paid or not. A blank cell counts as not paid.",
+                                  "ស្រេចចិត្ត។ Paid / Unpaid (ឬ បានបង់ / មិនទាន់បង់)។ មិនបោះពុម្ពលើកាតទេ៖ តម្រង បង្ហាញ ក្នុង Gallery " +
+                                  "បង្ហាញនិស្សិតដែលបានបង់ ឬមិនទាន់បង់។ ក្រឡាទទេ រាប់ថាមិនទាន់បង់។"));
             w.Para(T("Lists made with the old names (StudentId, NameKh, … ValidUntil) still load.",
                      "បញ្ជីដែលប្រើឈ្មោះចាស់ (StudentId, NameKh, … ValidUntil) នៅតែផ្ទុកបាន។"));
 
@@ -701,6 +710,10 @@ namespace NPIC_CARD_APP
             w.Bullet(T("**CSV Files…** (Ctrl+Shift+C) manages the student CSV files of one folder: check, preview, create, " +
                        "rename, delete or load them.",
                        "**CSV Files…** (Ctrl+Shift+C) គ្រប់គ្រងឯកសារ CSV និស្សិតក្នុងថតមួយ៖ ពិនិត្យ មើលជាមុន បង្កើត ប្តូរឈ្មោះ លុប ឬនាំចូល។"));
+            w.Bullet(T("**Excel Files…** (Ctrl+Shift+X) does the same for Excel workbooks (.xlsx / .xlsm). The Sheet column shows " +
+                       "which sheet is loaded (the first one with a student_id column), and New… makes a workbook from the Excel template.",
+                       "**Excel Files…** (Ctrl+Shift+X) ធ្វើដូចគ្នាសម្រាប់ឯកសារ Excel (.xlsx / .xlsm)។ ជួរឈរ សន្លឹក បង្ហាញសន្លឹកដែលនឹងត្រូវផ្ទុក " +
+                       "(សន្លឹកទីមួយដែលមានជួរឈរ student_id) ហើយ ថ្មី… បង្កើតឯកសារពីគំរូ Excel។"));
             w.Bullet(T("**Search** (Ctrl+F) by ID, name or faculty. Esc clears the search; the Down arrow moves into the list.",
                        "**ស្វែងរក** (Ctrl+F) តាមអត្តលេខ ឈ្មោះ ឬមហាវិទ្យាល័យ។ Esc សម្អាតការស្វែងរក ហើយគ្រាប់ចុចព្រួញចុះ ផ្លាស់ទីទៅក្នុងបញ្ជី។"));
             w.Bullet(T("API tokens and SQL passwords are saved encrypted for the current Windows user only.",
@@ -896,9 +909,11 @@ namespace NPIC_CARD_APP
 
             w.Heading("Gallery (Ctrl+G)");
             w.Para(T("Every loaded student with their photo, details and print status. Missing photos stand out. Choose a student " +
-                     "to select them in the main list.",
+                     "to select them in the main list. **Show** lists only the students with a missing photo, a print status, " +
+                     "or a fee status (Fee paid / Fee not paid / No fee status, from the fee_status column).",
                      "និស្សិតទាំងអស់ដែលបាននាំចូល ជាមួយរូបថត ព័ត៌មាន និងស្ថានភាពបោះពុម្ព។ រូបថតដែលខ្វះត្រូវបានបង្ហាញឱ្យឃើញច្បាស់។ " +
-                     "ជ្រើសរើសនិស្សិត ដើម្បីជ្រើសគេក្នុងបញ្ជីមេ។"));
+                     "ជ្រើសរើសនិស្សិត ដើម្បីជ្រើសគេក្នុងបញ្ជីមេ។ **បង្ហាញ** បង្ហាញតែនិស្សិតដែលខ្វះរូបថត តាមស្ថានភាពបោះពុម្ព " +
+                     "ឬតាមស្ថានភាពបង់ថ្លៃ (បានបង់ / មិនទាន់បង់ / គ្មានស្ថានភាព ពីជួរឈរ fee_status)។"));
 
             w.Heading("Print Queue");
             w.Para(T("The Windows queue of the card printer. Cancel a job that is stuck before printing again.",
@@ -984,6 +999,7 @@ namespace NPIC_CARD_APP
             w.Key("Ctrl+I / Ctrl+D", T("Import from the web API / SQL Server", "នាំចូលពី Web API / SQL Server"));
             w.Key("Ctrl+Shift+G", T("Import from Google Sheets", "នាំចូលពី Google Sheets"));
             w.Key("Ctrl+Shift+C", T("CSV Files", "ឯកសារ CSV"));
+            w.Key("Ctrl+Shift+X", T("Excel Files", "ឯកសារ Excel"));
             w.Key("Ctrl+Shift+D", T("Download photos from Google Drive", "ទាញយករូបថតពី Google Drive"));
             w.Key("Ctrl+Shift+O", T("Download photos from OneDrive", "ទាញយករូបថតពី OneDrive"));
             w.Key("Ctrl+B", T("Remove the background of the selected photo", "លុបផ្ទៃខាងក្រោយនៃរូបថតដែលបានជ្រើស"));
@@ -1202,6 +1218,12 @@ namespace NPIC_CARD_APP
                 sources++;
                 bool csvDir = Directory.Exists(_settings.CsvFolder);
                 w.Row(T("CSV folder", "ថត CSV"), _settings.CsvFolder, !csvDir, csvDir ? null : T("not found", "រកមិនឃើញ"));
+            }
+            if (!string.IsNullOrEmpty(_settings.ExcelFolder))
+            {
+                sources++;
+                bool excelDir = Directory.Exists(_settings.ExcelFolder);
+                w.Row(T("Excel folder", "ថត Excel"), _settings.ExcelFolder, !excelDir, excelDir ? null : T("not found", "រកមិនឃើញ"));
             }
             bool warn;
             if (!string.IsNullOrEmpty(_settings.ApiUrl))
