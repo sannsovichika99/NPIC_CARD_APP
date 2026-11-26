@@ -56,7 +56,7 @@ namespace NPIC_CARD_APP
         public string ChooseFolderFirst { get; protected set; }
         public string OpenNowQuestion { get; protected set; }    // after New…
         public string NoProgramText { get; protected set; }      // Edit could not open the file
-        public string NoIdText { get; protected set; }           // why a file without student_id cannot be loaded (the page adds the Edit hint)
+        public string NoIdText { get; protected set; }           // why a file without NPIC-ID cannot be loaded (the page adds the Edit hint)
 
         public string NewExtension { get { return Extensions[0]; } }
 
@@ -116,7 +116,7 @@ namespace NPIC_CARD_APP
                 ChooseFolderFirst = "Choose the CSV folder first (Change Folder…).";
                 OpenNowQuestion = "Open it now to fill in the students (one per row), then save it as CSV UTF-8?";
                 NoProgramText = "Is a program such as Excel installed for .csv files?";
-                NoIdText = "The first row has no 'student_id' column, so the students cannot be loaded.";
+                NoIdText = "The first row has no 'NPIC-ID' column, so the students cannot be loaded.";
             }
 
             public override string DefaultFolder { get { return AppSettings.DefaultCsvFolder; } }
@@ -171,14 +171,14 @@ namespace NPIC_CARD_APP
                 ChooseFolderFirst = "Choose the Excel folder first (Change Folder…).";
                 OpenNowQuestion = "Open it now in Excel to fill in the Students sheet (one student per row)?";
                 NoProgramText = "Is Excel, or another program for .xlsx files, installed?";
-                NoIdText = "No sheet has a 'student_id' column in its first row, so the students cannot be loaded.";
+                NoIdText = "No sheet has an 'NPIC-ID' column in its first row, so the students cannot be loaded.";
             }
 
             public override string DefaultFolder { get { return AppSettings.DefaultExcelFolder; } }
             public override string GetFolder(AppSettings s) { return s.ExcelFolder; }
             public override void SetFolder(AppSettings s, string folder) { s.ExcelFolder = folder; }
 
-            /// <summary>The sheet <see cref="ExcelStudentLoader.Load"/> reads: the first one with a student_id column.</summary>
+            /// <summary>The sheet <see cref="ExcelStudentLoader.Load"/> reads: the first one with an NPIC-ID column.</summary>
             public override StudentTable Read(string path)
             {
                 ExcelTable t = ExcelStudentLoader.ReadTable(path);

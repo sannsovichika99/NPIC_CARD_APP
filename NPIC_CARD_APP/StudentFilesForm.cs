@@ -16,9 +16,9 @@ namespace NPIC_CARD_APP
 {
     /// <summary>
     /// "CSV Files" and "Excel Files" pages: every student file of one type in one folder, checked the way Load Students reads
-    /// them (student_id column, students, empty / duplicate IDs), with a preview of the selected file. What differs between the
+    /// them (NPIC-ID column, students, empty / duplicate IDs), with a preview of the selected file. What differs between the
     /// two is in <see cref="StudentFileKind"/>: the files listed (.csv, or .xlsx / .xlsm / .xls), the folder, how New… creates a
-    /// file, and for Excel the Sheet column (the sheet that is read: the first one with a student_id column).
+    /// file, and for Excel the Sheet column (the sheet that is read: the first one with an NPIC-ID column).
     ///   Load Students (Enter / double-click) = load the file into the main window
     ///   Open Other File… (Ctrl+O) = load a file from another folder where it is (checked the same way, not copied)
     ///   New… (Ctrl+N)   Add Files… (or drop files on the list)   Edit (Ctrl+E) = open in Excel
@@ -527,7 +527,7 @@ namespace NPIC_CARD_APP
                     (table.Sheet != null ? Lang.F("  ·  sheet {0}", table.Sheet) : "") + "  ·  " +
                     (total > shown ? Lang.F("first {0} of {1} rows", shown, total.ToString("N0")) : Plural(total, "row")) +
                     (used > width ? "  ·  " + Lang.F("first {0} of {1} columns", width, used) : "") +
-                    (idIndex < 0 ? Lang.T("  ·  no student_id column") : "");
+                    (idIndex < 0 ? Lang.T("  ·  no NPIC-ID column") : "");
             }
             finally
             {
@@ -1018,7 +1018,7 @@ namespace NPIC_CARD_APP
         {
             if (x.Error != null) return Lang.T(x.OldFormat ? "✖ Old .xls format" : "✖ Cannot read");
             if (!x.HasHeader) return Lang.T("Empty file");
-            if (!x.HasId) return Lang.T("✖ No student_id column");
+            if (!x.HasId) return Lang.T("✖ No NPIC-ID column");
             if (x.Students == 0) return Lang.T("No students yet");
             var issues = new List<string>();
             if (x.MissingIds > 0) issues.Add(Lang.F("{0} without ID", x.MissingIds));
@@ -1067,7 +1067,7 @@ namespace NPIC_CARD_APP
         private static string SheetsText(StudentFile x)
         {
             return Lang.F("Sheets in this workbook: {0}", string.Join(", ", x.Sheets)) + "\n" +
-                   Lang.T("Load Students reads the first sheet whose first row has a student_id column.");
+                   Lang.T("Load Students reads the first sheet whose first row has an NPIC-ID column.");
         }
 
         // ===================== Helpers =====================

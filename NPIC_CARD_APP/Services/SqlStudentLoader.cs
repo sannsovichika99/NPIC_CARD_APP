@@ -15,8 +15,8 @@ namespace NPIC_CARD_APP.Services
     /// <summary>
     /// Reads the student list from a Microsoft SQL Server database.
     /// <para>The source is either a table / view name (<c>dbo.Students</c>) or a SELECT query. Column names are the
-    /// CSV column names (<see cref="StudentColumns"/>); case, '_' and '-' are ignored, so <c>student_id</c> and <c>StudentID</c>
-    /// both mean student_id, and the old names (ValidUntil, …) still work. Date columns become dd/MM/yyyy. Only SELECT (or WITH … SELECT) is run, so the database is never changed.</para>
+    /// CSV column names (<see cref="StudentColumns"/>); case, '_' and '-' are ignored, so <c>[NPIC-ID]</c>, <c>NPIC_ID</c> and the
+    /// old <c>student_id</c> / <c>StudentID</c> all mean NPIC-ID, and the other old names (ValidUntil, …) still work. Date columns become dd/MM/yyyy. Only SELECT (or WITH … SELECT) is run, so the database is never changed.</para>
     /// </summary>
     public static class SqlStudentLoader
     {
@@ -83,19 +83,19 @@ namespace NPIC_CARD_APP.Services
                 using (var command = new SqlCommand(sql, connection) { CommandTimeout = QueryTimeoutSeconds })
                 using (SqlDataReader reader = await ExecuteAsync(command, cancel).ConfigureAwait(false))
                 {
-                    // Header row: the CSV column a SQL column stands for (StudentID → student_id); others are kept
+                    // Header row: the CSV column a SQL column stands for (StudentID → NPIC-ID); others are kept
                     // under their own name and ignored by the CSV loader.
                     var header = new List<string>(reader.FieldCount);
                     var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     for (int i = 0; i < reader.FieldCount; i++)
                     {
                         string name = StudentColumns.Canonical(reader.GetName(i));
-                        header.Add(seen.Add(name) ? name : "");   // two columns for student_id: the first wins
+                        header.Add(seen.Add(name) ? name : "");   // two columns for NPIC-ID: the first wins
                     }
                     if (!seen.Contains(StudentColumns.StudentId))
-                        throw new InvalidDataException("The SQL result has no student_id column (StudentId and StudentID work too).\n\n" +
+                        throw new InvalidDataException("The SQL result has no NPIC-ID column (NPIC_ID, student_id and StudentId work too).\n\n" +
                             "Columns found: " + string.Join(", ", ColumnNames(reader)) + "\n\n" +
-                            "Rename it in the query, e.g.  SELECT code AS student_id, …");
+                            "Rename it in the query, e.g.  SELECT code AS [NPIC-ID], …");
 
                     var rows = new List<List<string>> { header };
                     while (await reader.ReadAsync(cancel).ConfigureAwait(false))
@@ -119,7 +119,7 @@ namespace NPIC_CARD_APP.Services
 
             if (!ReadOnlyStart.IsMatch(text) || text.IndexOf(';') >= 0 || Forbidden.IsMatch(StripLiterals(text)))
                 throw new ArgumentException("Only one SELECT query is allowed — the app never changes the database.\n\n" +
-                    "Example:  SELECT " + StudentColumns.List + " FROM dbo.Students");
+                    "Example:  SELECT " + StudentColumns.SqlList + " FROM dbo.Students");
             return text;
         }
 

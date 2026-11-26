@@ -602,8 +602,8 @@ namespace NPIC_CARD_APP.Rendering
 
     /// <summary>
     /// Data fields in PDF Designer text and table cells, filled from one record of the imported list:
-    ///   {student_id} {name_kh} {name_en} {gender} {dob} {faculty} {degree} {gen_no} {start_date} {end_date} (the old names
-    ///   {StudentId} {NameKh} … {ValidUntil} work too), any column
+    ///   {NPIC-ID} {name_kh} {name_en} {gender} {dob} {faculty} {degree} {gen_no} {start_date} {end_date} (the old names
+    ///   {student_id} {StudentId} {NameKh} … {ValidUntil} work too), any column
     ///   header of the list ({Phone}), and {No} (record / row number), {Count} (records), {Date} (today), {Page} {Pages}.
     /// A format after a colon: {DateOfBirth:KhmerDate}, {StudentId:KhmerDigits}, {NameEn:Upper}, {Gender:KhmerGender}.
     /// A field that cannot be filled (no data chosen, a name the list does not have) stays as it was typed, so it shows.

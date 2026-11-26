@@ -8,7 +8,7 @@ namespace NPIC_CARD_APP.Services
 {
     /// <summary>
     /// Reads students from a UTF-8 CSV file (Excel: Save As > "CSV UTF-8").
-    /// Header: student_id,name_kh,name_en,gender,dob,faculty,degree,gen_no,start_date,end_date
+    /// Header: NPIC-ID,name_kh,name_en,gender,dob,faculty,degree,gen_no,start_date,end_date
     /// (the old names StudentId, NameKh, … ValidUntil are still accepted, see <see cref="StudentColumns"/>).
     /// </summary>
     public static class CsvStudentLoader
@@ -50,13 +50,13 @@ namespace NPIC_CARD_APP.Services
             var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < header.Count; i++)
             {
-                // A student column is keyed by its current name (old "StudentId" → "student_id"); others as typed.
+                // A student column is keyed by its current name (old "StudentId" → "NPIC-ID"); others as typed.
                 string name = StudentColumns.Canonical(header[i]);
                 if (name.Length > 0 && !map.ContainsKey(name)) map[name] = i;
             }
 
             if (requireStudentId && !map.ContainsKey(StudentColumns.StudentId))
-                throw new InvalidDataException(headerName + " must contain a 'student_id' column.");
+                throw new InvalidDataException(headerName + " must contain an 'NPIC-ID' column.");
 
             for (int r = headerRow + 1; r < rows.Count; r++)
             {

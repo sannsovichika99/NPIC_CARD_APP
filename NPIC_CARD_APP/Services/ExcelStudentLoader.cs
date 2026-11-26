@@ -13,7 +13,7 @@ namespace NPIC_CARD_APP.Services
     /// <summary>
     /// Reads students from an Excel workbook (.xlsx / .xlsm) without needing Excel or any extra library:
     /// an .xlsx file is a zip of XML parts, read here with System.IO.Compression + XmlReader.
-    /// Uses the first visible worksheet whose header row has a 'student_id' column. The columns are the
+    /// Uses the first visible worksheet whose header row has an 'NPIC-ID' column. The columns are the
     /// same as for CSV import. Real Excel date cells in dob / start_date / end_date become dd/MM/yyyy.
     /// </summary>
     public static class ExcelStudentLoader
@@ -34,7 +34,7 @@ namespace NPIC_CARD_APP.Services
         }
 
         /// <summary>
-        /// The sheet <see cref="Load"/> reads, as text: the first visible worksheet whose header row has a 'student_id' column,
+        /// The sheet <see cref="Load"/> reads, as text: the first visible worksheet whose header row has an 'NPIC-ID' column,
         /// else the first one. Date cells of dob / start_date / end_date are already dd/MM/yyyy. Used by Load and by the
         /// Excel Files page, so the page checks exactly what Load Students would read.
         /// </summary>

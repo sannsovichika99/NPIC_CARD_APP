@@ -59,7 +59,7 @@ namespace NPIC_CARD_APP
                 "Pick a workbook (.xlsx, .xlsm) on the Excel Files page: each one is checked and previewed before it is loaded.");
             grid.Controls.Add(_first, 0, 0);
             grid.Controls.Add(Card(ImportSource.Csv, "From CSV…", Theme.IcoDocument, "Ctrl+O",
-                "Load students from a UTF-8 CSV file with the columns student_id, name_kh, name_en, gender, dob…"), 1, 0);
+                "Load students from a UTF-8 CSV file with the columns NPIC-ID, name_kh, name_en, gender, dob…"), 1, 0);
             grid.Controls.Add(Card(ImportSource.Api, "From API…", Theme.IcoGlobe, "Ctrl+I",
                 "Download the students from the school's web API (JSON or CSV), with an optional access token."), 0, 1);
             grid.Controls.Add(Card(ImportSource.SqlServer, "SQL Server…", Theme.IcoDatabase, "Ctrl+D",

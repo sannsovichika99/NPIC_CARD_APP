@@ -7,7 +7,7 @@ namespace NPIC_CARD_APP.Models
     public class Student
     {
         // Property = list column (see Services.StudentColumns)
-        public string StudentId { get; set; }    // student_id  អត្តលេខ
+        public string StudentId { get; set; }    // NPIC-ID  អត្តលេខ
         public string NameKh { get; set; }       // name_kh     គោត្តនាម-នាម
         public string NameEn { get; set; }       // name_en     អក្សរឡាតាំង
         public string Gender { get; set; }       // gender      M / F / ប្រុស / ស្រី
@@ -29,7 +29,7 @@ namespace NPIC_CARD_APP.Models
 
         /// <summary>
         /// Value of a column by header (case-insensitive), or "" when the list has no such column.
-        /// A student column may be named the old way too: "StudentId" finds student_id.
+        /// A student column may be named the old way too: "StudentId" finds NPIC-ID.
         /// </summary>
         public string Column(string header)
         {

@@ -684,8 +684,10 @@ namespace NPIC_CARD_APP
             w.Heading(T("Columns", "ជួរឈរ"));
             w.Para(T("Every source uses the same column names (row 1 of a sheet or CSV):",
                      "ប្រភពទាំងអស់ប្រើឈ្មោះជួរឈរដូចគ្នា (ជួរទី 1 នៃ sheet ឬ CSV)៖"));
-            w.Key("student_id", T("Required. Printed on the card and used as the photo file name.",
-                                  "ចាំបាច់។ បោះពុម្ពលើកាត ហើយប្រើជាឈ្មោះឯកសាររូបថត។"));
+            w.Key("NPIC-ID", T("Required. Printed on the card and used as the photo file name. Lists that still call it " +
+                               "student_id (or StudentId) load the same way.",
+                               "ចាំបាច់។ បោះពុម្ពលើកាត ហើយប្រើជាឈ្មោះឯកសាររូបថត។ បញ្ជីដែលនៅហៅវាថា " +
+                               "student_id (ឬ StudentId) ក៏ផ្ទុកបានដូចគ្នា។"));
             w.Key("name_kh", T("Name in Khmer.", "ឈ្មោះជាអក្សរខ្មែរ។"));
             w.Key("name_en", T("Name in Latin letters (printed in capitals).", "ឈ្មោះជាអក្សរឡាតាំង (បោះពុម្ពជាអក្សរធំ)។"));
             w.Key("gender", T("M / F (or the Khmer words).", "M / F (ឬ ប្រុស / ស្រី)។"));
@@ -699,8 +701,8 @@ namespace NPIC_CARD_APP
                                   "lists the students who paid or not. A blank cell counts as not paid.",
                                   "ស្រេចចិត្ត។ Paid / Unpaid (ឬ បានបង់ / មិនទាន់បង់)។ មិនបោះពុម្ពលើកាតទេ៖ តម្រង បង្ហាញ ក្នុង Gallery " +
                                   "បង្ហាញនិស្សិតដែលបានបង់ ឬមិនទាន់បង់។ ក្រឡាទទេ រាប់ថាមិនទាន់បង់។"));
-            w.Para(T("Lists made with the old names (StudentId, NameKh, … ValidUntil) still load.",
-                     "បញ្ជីដែលប្រើឈ្មោះចាស់ (StudentId, NameKh, … ValidUntil) នៅតែផ្ទុកបាន។"));
+            w.Para(T("Lists made with the old names (student_id, StudentId, NameKh, … ValidUntil) still load.",
+                     "បញ្ជីដែលប្រើឈ្មោះចាស់ (student_id, StudentId, NameKh, … ValidUntil) នៅតែផ្ទុកបាន។"));
 
             w.Heading(T("Good to know", "គួរដឹង"));
             w.Bullet(T("A list opened **from a file** comes back by itself the next time the app starts. Lists from the API, " +
@@ -711,9 +713,9 @@ namespace NPIC_CARD_APP
                        "rename, delete or load them.",
                        "**CSV Files…** (Ctrl+Shift+C) គ្រប់គ្រងឯកសារ CSV និស្សិតក្នុងថតមួយ៖ ពិនិត្យ មើលជាមុន បង្កើត ប្តូរឈ្មោះ លុប ឬនាំចូល។"));
             w.Bullet(T("**Excel Files…** (Ctrl+Shift+X) does the same for Excel workbooks (.xlsx / .xlsm). The Sheet column shows " +
-                       "which sheet is loaded (the first one with a student_id column), and New… makes a workbook from the Excel template.",
+                       "which sheet is loaded (the first one with an NPIC-ID column), and New… makes a workbook from the Excel template.",
                        "**Excel Files…** (Ctrl+Shift+X) ធ្វើដូចគ្នាសម្រាប់ឯកសារ Excel (.xlsx / .xlsm)។ ជួរឈរ សន្លឹក បង្ហាញសន្លឹកដែលនឹងត្រូវផ្ទុក " +
-                       "(សន្លឹកទីមួយដែលមានជួរឈរ student_id) ហើយ ថ្មី… បង្កើតឯកសារពីគំរូ Excel។"));
+                       "(សន្លឹកទីមួយដែលមានជួរឈរ NPIC-ID) ហើយ ថ្មី… បង្កើតឯកសារពីគំរូ Excel។"));
             w.Bullet(T("**Search** (Ctrl+F) by ID, name or faculty. Esc clears the search; the Down arrow moves into the list.",
                        "**ស្វែងរក** (Ctrl+F) តាមអត្តលេខ ឈ្មោះ ឬមហាវិទ្យាល័យ។ Esc សម្អាតការស្វែងរក ហើយគ្រាប់ចុចព្រួញចុះ ផ្លាស់ទីទៅក្នុងបញ្ជី។"));
             w.Bullet(T("API tokens and SQL passwords are saved encrypted for the current Windows user only.",

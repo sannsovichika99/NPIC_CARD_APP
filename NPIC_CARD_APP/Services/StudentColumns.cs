@@ -6,15 +6,16 @@ namespace NPIC_CARD_APP.Services
 {
     /// <summary>
     /// Column names of a student list (row 1 of a CSV / Excel sheet / Google Sheet, API field names, SQL column names).
-    /// <para>Header: student_id,name_kh,name_en,gender,dob,faculty,degree,gen_no,start_date,end_date,fee_status</para>
+    /// <para>Header: NPIC-ID,name_kh,name_en,gender,dob,faculty,degree,gen_no,start_date,end_date,fee_status</para>
     /// fee_status is never printed on the card: it only feeds the Student Gallery's "Show" filter (see <see cref="NPIC_CARD_APP.Services.FeeStatus"/>).
-    /// Older lists that use the previous names (StudentId, NameKh, NameEn, Gender, DateOfBirth, Faculty, Level,
-    /// Generation, ValidUntil) are still read: <see cref="Canonical"/> turns them into the new names.
-    /// Case, '_', '-' and spaces are ignored when matching, so "Student ID" and "studentId" both mean student_id.
+    /// The ID column is NPIC-ID; it was student_id, and StudentId before that. Older lists that use the previous names
+    /// (student_id, StudentId, NameKh, NameEn, Gender, DateOfBirth, Faculty, Level, Generation, ValidUntil) are still read:
+    /// <see cref="Canonical"/> turns them into the new names. Case, '_', '-' and spaces are ignored when matching, so
+    /// "NPIC_ID", "npicId", "student_id" and "Student ID" all mean NPIC-ID.
     /// </summary>
     public static class StudentColumns
     {
-        public const string StudentId = "student_id";
+        public const string StudentId = "NPIC-ID";
         public const string NameKh = "name_kh";
         public const string NameEn = "name_en";
         public const string Gender = "gender";
@@ -40,10 +41,14 @@ namespace NPIC_CARD_APP.Services
         public static readonly string Header = string.Join(",", All);
 
         /// <summary>
-        /// "student_id, name_kh, …, end_date" for help texts and the SQL example query: the card's columns only, so the example
+        /// "NPIC-ID, name_kh, …, end_date" for help texts and the SQL example query: the card's columns only, so the example
         /// still runs on a table without the optional fee_status.
         /// </summary>
         public static readonly string List = string.Join(", ", Array.FindAll(All, c => Array.IndexOf(ListOnly, c) < 0));
+
+        /// <summary><see cref="List"/> as SQL column names: "[NPIC-ID], name_kh, …" (a name with '-' needs brackets in SQL).</summary>
+        public static readonly string SqlList = string.Join(", ",
+            Array.ConvertAll(Array.FindAll(All, c => Array.IndexOf(ListOnly, c) < 0), c => c.IndexOf('-') >= 0 ? "[" + c + "]" : c));
 
         /// <summary>Squashed name (see <see cref="Squash"/>) → column name, including the old names.</summary>
         private static readonly Dictionary<string, string> ByKey = BuildMap();
@@ -54,6 +59,7 @@ namespace NPIC_CARD_APP.Services
             foreach (string column in All) map[Squash(column)] = column;
 
             // Previous column names (lists made before the rename keep working).
+            map[Squash("student_id")] = StudentId;   // the ID column before NPIC-ID ("StudentId", "Student ID" squash the same)
             map[Squash("StudentId")] = StudentId;
             map[Squash("NameKh")] = NameKh;
             map[Squash("NameEn")] = NameEn;
@@ -62,13 +68,19 @@ namespace NPIC_CARD_APP.Services
             map[Squash("Generation")] = Generation;
             map[Squash("ValidUntil")] = EndDate;
 
+            // Name headers written out in full, as in NPIC's enrolment workbook: "Name(Khmer)", "Name(English)".
+            map[Squash("Name(Khmer)")] = NameKh;
+            map[Squash("Khmer Name")] = NameKh;
+            map[Squash("Name(English)")] = NameEn;
+            map[Squash("English Name")] = NameEn;
+
             // Other names a school system may give the fee column ("FeePaid": true / false from an API).
             map[Squash("FeePaid")] = FeeStatus;
             map[Squash("PaymentStatus")] = FeeStatus;
             return map;
         }
 
-        /// <summary>The student column a header stands for ("StudentId" → "student_id"), or null when it is not one.</summary>
+        /// <summary>The student column a header stands for ("StudentId" → "NPIC-ID"), or null when it is not one.</summary>
         public static string Find(string header)
         {
             string column;

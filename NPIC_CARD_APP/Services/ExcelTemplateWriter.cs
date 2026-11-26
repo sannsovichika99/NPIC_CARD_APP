@@ -16,7 +16,7 @@ namespace NPIC_CARD_APP.Services
         // Column, what to enter, example. Order = column order of the Students sheet.
         private static readonly string[][] Columns =
         {
-            new[] { StudentColumns.StudentId,   "Student ID. Photos must be named {student_id}.jpg or .png", "NPIC24001" },
+            new[] { StudentColumns.StudentId,   "Student ID. Photos must be named {NPIC-ID}.jpg or .png", "NPIC24001" },
             new[] { StudentColumns.NameKh,      "Full name in Khmer",                                       "សុខ ចាន់ធីតា" },
             new[] { StudentColumns.NameEn,      "Full name in Latin letters",                               "Sok Chanthida" },
             new[] { StudentColumns.Gender,      "M / F / ប្រុស / ស្រី (pick from the list)",                  "F" },

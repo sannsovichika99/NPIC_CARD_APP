@@ -2109,7 +2109,7 @@ namespace NPIC_CARD_APP
                 {
                     AutoSize = true, MaximumSize = new Size(410, 0), ForeColor = TextMuted, Font = CaptionFont,
                     Margin = new Padding(0, 8, 0, 0),
-                    Text = "The API must return a JSON list of students (or CSV) using the CSV column names: student_id, " +
+                    Text = "The API must return a JSON list of students (or CSV) using the CSV column names: NPIC-ID, " +
                            "name_kh, name_en, gender, dob, faculty, degree, gen_no, start_date, end_date.\n" +
                            "The token is sent as “Authorization: Bearer …”. Type “Header-Name: value” to use another header."
                 };

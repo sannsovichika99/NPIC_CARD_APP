@@ -18,14 +18,14 @@ namespace NPIC_CARD_APP.Services
     /// Downloads the student list from a web API with an HTTP GET.
     /// <para>Accepted responses:</para>
     /// <list type="bullet">
-    /// <item>A JSON array of students: <c>[ { "student_id": "NPIC24001", "name_kh": "…", … }, … ]</c></item>
+    /// <item>A JSON array of students: <c>[ { "NPIC-ID": "NPIC24001", "name_kh": "…", … }, … ]</c></item>
     /// <item>A JSON object holding that array in <c>data</c>, <c>students</c>, <c>items</c>, <c>results</c> or
     /// <c>records</c> (Laravel / Django REST style). Further pages are followed through <c>next</c>,
     /// <c>next_page_url</c> or <c>links.next</c>.</item>
     /// <item>CSV text with the same header as the CSV import.</item>
     /// </list>
     /// Field names are the CSV column names (<see cref="StudentColumns"/>). Case, '_' and '-' are ignored, so
-    /// <c>student_id</c> and <c>studentId</c> both mean student_id; the old names (ValidUntil, …) still work. ISO dates (2007-03-15 or 2007-03-15T00:00:00Z) become dd/MM/yyyy.
+    /// <c>NPIC-ID</c>, <c>npicId</c> and the old <c>student_id</c> / <c>studentId</c> all mean NPIC-ID; the other old names (ValidUntil, …) still work. ISO dates (2007-03-15 or 2007-03-15T00:00:00Z) become dd/MM/yyyy.
     /// </summary>
     public static class ApiStudentLoader
     {
@@ -299,7 +299,7 @@ namespace NPIC_CARD_APP.Services
                     if (Array.IndexOf(DateColumns, column) >= 0) text = NormalizeDate(text);
 
                     string existing;
-                    if (cells.TryGetValue(column, out existing) && existing.Length > 0) continue;   // student_id and studentId both present: first wins
+                    if (cells.TryGetValue(column, out existing) && existing.Length > 0) continue;   // NPIC-ID and studentId both present: first wins
                     cells[column] = text;
 
                     if (!columnIndex.ContainsKey(column))
@@ -314,7 +314,7 @@ namespace NPIC_CARD_APP.Services
             if (!columnIndex.ContainsKey(StudentColumns.StudentId))
             {
                 var found = new List<string>(records[0].Keys);
-                throw new InvalidDataException("The API's students have no student_id field (studentId and StudentId work too).\n\n" +
+                throw new InvalidDataException("The API's students have no NPIC-ID field (npicId, student_id and studentId work too).\n\n" +
                     "Fields found: " + (found.Count == 0 ? "(none)" : string.Join(", ", found)));
             }
 
@@ -359,7 +359,7 @@ namespace NPIC_CARD_APP.Services
             return text;
         }
 
-        /// <summary>"studentId" → "student_id", "ValidUntil" → "end_date", "department" → "Department"; null = not a student field.</summary>
+        /// <summary>"studentId" → "NPIC-ID", "ValidUntil" → "end_date", "department" → "Department"; null = not a student field.</summary>
         private static string ColumnOf(string key)
         {
             return StudentColumns.Find(key) ?? (StudentColumns.Squash(key) == "department" ? "Department" : null);
