@@ -158,6 +158,27 @@ namespace NPIC_CARD_APP
             A("Preview — {0} is empty", "មើលជាមុន — {0} ទទេ");
             A("Preview — {0}", "មើលជាមុន — {0}");
             A("first {0} of {1} rows", "{0} ជួរដំបូង ក្នុងចំណោម {1}");
+            A("all {0} rows", "ទាំងអស់ {0} ជួរ");
+            A("Show All Students", "បង្ហាញនិស្សិតទាំងអស់");
+            A("All Files", "ឯកសារទាំងអស់");
+            A("All Files ✓", "ឯកសារទាំងអស់ ✓");
+            A("Show the students of every file in the list together, with the file each one is in (files that cannot be loaded are left out)",
+                "បង្ហាញនិស្សិតនៃឯកសារទាំងអស់ក្នុងបញ្ជីរួមគ្នា ជាមួយឯកសារដែលនិស្សិតម្នាក់ៗស្ថិតនៅ (ឯកសារដែលមិនអាចផ្ទុកបានត្រូវបានរំលង)");
+            A("Preview — all {0}", "មើលជាមុន — ទាំងអស់ {0}");
+            A("Preview — no file in the list has students to show", "មើលជាមុន — គ្មានឯកសារណាក្នុងបញ្ជីមាននិស្សិតសម្រាប់បង្ហាញទេ");
+            A("  ·  {0} left out (cannot be loaded)", "  ·  រំលង {0} (មិនអាចផ្ទុកបាន)");
+            A("{0}, row {1}", "{0}, ជួរ {1}");
+            A("Load All Students", "ផ្ទុកនិស្សិតទាំងអស់");
+            A("Load the students of every file in the list into the main window as one list (files that cannot be loaded are left out)",
+                "ផ្ទុកនិស្សិតនៃឯកសារទាំងអស់ក្នុងបញ្ជីចូលបង្អួចមេជាបញ្ជីតែមួយ (ឯកសារដែលមិនអាចផ្ទុកបានត្រូវបានរំលង)");
+            A("No file in the list can be loaded.", "គ្មានឯកសារណាក្នុងបញ្ជីអាចផ្ទុកបានទេ។");
+            A("Load {0} from {1} into the main window as one list?", "ផ្ទុក{0} ពី{1} ចូលបង្អួចមេជាបញ្ជីតែមួយ?");
+            A("Left out (cannot be loaded): {0}", "រំលង (មិនអាចផ្ទុកបាន)៖ {0}");
+            A("A student whose NPIC-ID is already in an earlier file of the list is loaded once.",
+                "និស្សិតដែលមាន NPIC-ID នៅក្នុងឯកសារមុនរួចហើយ ត្រូវបានផ្ទុកតែម្ដងប៉ុណ្ណោះ។");
+            A("Show First {0}", "បង្ហាញ {0} ដំបូង");
+            A("Show every student of the selected file in the preview, not only the first 200",
+                "បង្ហាញនិស្សិតទាំងអស់នៃឯកសារដែលបានជ្រើសក្នុងការមើលជាមុន មិនត្រឹមតែ 200 ដំបូងទេ");
             A("  ·  no NPIC-ID column", "  ·  គ្មានជួរឈរ NPIC-ID");
             A("(no name)", "(គ្មានឈ្មោះ)");
             A("No StudentId: this card has no photo or ID", "គ្មាន StudentId៖ កាតនេះគ្មានរូបថត ឬអត្តលេខទេ");

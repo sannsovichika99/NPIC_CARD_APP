@@ -438,6 +438,9 @@ namespace NPIC_CARD_APP
             A("Downloading students…  (Cancel stops the download)", "កំពុងទាញយកនិស្សិត…  (បោះបង់ ដើម្បីបញ្ឈប់ការទាញយក)");
             A("Missing data: the API returned no students ({0})", "ខ្វះទិន្នន័យ៖ API មិនបានផ្ដល់និស្សិតទេ ({0})");
             A("Loaded {0} student(s) from {1}", "បានផ្ទុកនិស្សិត {0} នាក់ពី {1}");
+            A("Loaded {0} student(s) from {1} files", "បានផ្ទុកនិស្សិត {0} នាក់ពីឯកសារ {1}");
+            A("Loaded {0} student(s) from {1} files; {2} already in an earlier file left out",
+                "បានផ្ទុកនិស្សិត {0} នាក់ពីឯកសារ {1}; រំលង {2} ដែលមានក្នុងឯកសារមុនរួចហើយ");
             A("Missing data: the Google Sheet has no students", "ខ្វះទិន្នន័យ៖ Google Sheet គ្មាននិស្សិតទេ");
             A("Missing data: the SQL query returned no students ({0})", "ខ្វះទិន្នន័យ៖ សំណួរ SQL មិនបានផ្ដល់និស្សិតទេ ({0})");
             A("Loaded {0} student(s) from SQL Server {1}", "បានផ្ទុកនិស្សិត {0} នាក់ពី SQL Server {1}");

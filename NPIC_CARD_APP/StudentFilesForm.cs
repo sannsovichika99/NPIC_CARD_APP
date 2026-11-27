@@ -73,11 +73,19 @@ namespace NPIC_CARD_APP
         private readonly SplitContainer _split;
         private readonly Label _lblFolder, _lblDetails, _lblEmpty, _lblPreview;
         private readonly Button _btnNew, _btnAdd, _btnEdit, _btnRename, _btnDuplicate, _btnDelete, _btnLoad, _btnExplorer, _btnDefault;
-        private string _previewPath;
+        private readonly Button _btnShowAll, _btnLoadAll;
+        private readonly PillButton _btnAllFiles;
+        private List<StudentFile> _shown = new List<StudentFile>();   // the files listed (matching the search)
+        private string _previewPath;       // what the preview shows: a file's path, or a key of the listed files for All Files
+        private bool _allFiles;            // All Files: the students of every listed file together in the preview
+        private bool _previewAll;          // Show All Students: every row of the file in the preview, not only the first PreviewRows
         private bool _refreshOnActivate;   // a file was opened in Excel / Explorer: it may have changed
 
         /// <summary>The file picked with Load Students (DialogResult = OK), or null.</summary>
         public string FileToLoad { get; private set; }
+
+        /// <summary>Load All Students (DialogResult = OK): every listed file that can be loaded, in list order; else null.</summary>
+        public List<string> FilesToLoad { get; private set; }
 
         /// <summary>True when a setting changed here (the folder, or the last student file was renamed); not saved yet.</summary>
         public bool SettingsChanged { get; private set; }
@@ -179,6 +187,7 @@ namespace NPIC_CARD_APP
             _grid.CellFormatting += FormatFileCell;
             _grid.SelectionChanged += (s, e) => { UpdateButtons(); ShowPreview(); };
             _grid.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0) LoadSelected(); };
+            _grid.Sorted += (s, e) => ShowPreview();   // All Files lists the files in this order
 
             _lblEmpty = new Label
             {
@@ -199,10 +208,22 @@ namespace NPIC_CARD_APP
             // ---- Preview ----
             _lblPreview = new Label
             {
-                Dock = DockStyle.Top, Height = 30, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true,
+                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true,
                 Padding = new Padding(16, 0, 16, 0), BackColor = SurfaceAlt, ForeColor = TextMuted, UseMnemonic = false,
                 Font = BoldFont
             };
+            _btnShowAll = ModalUi.ToolButton("Show All Students", (s, e) => TogglePreviewAll());
+            _btnShowAll.Dock = DockStyle.Right;
+            _btnShowAll.Enabled = false;
+            tip.SetTip(_btnShowAll, "Show every student of the selected file in the preview, not only the first " + PreviewRows);
+            _btnAllFiles = ModalUi.ToolButton("All Files", (s, e) => ToggleAllFiles());
+            _btnAllFiles.Dock = DockStyle.Right;
+            tip.SetTip(_btnAllFiles, "Show the students of every file in the list together, with the file each one is in " +
+                "(files that cannot be loaded are left out)");
+            var previewBar = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = SurfaceAlt, Padding = new Padding(0, 4, 10, 4) };
+            previewBar.Controls.Add(_lblPreview);
+            previewBar.Controls.Add(_btnAllFiles);
+            previewBar.Controls.Add(_btnShowAll);   // added last = docked first: the buttons keep their width on the right
             _preview = Lang.Keep(NewGrid());   // the file's own column names: never translated
             _preview.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
             _preview.RowTemplate.Height = 28;
@@ -218,7 +239,7 @@ namespace NPIC_CARD_APP
             _split.Panel2.BackColor = Surface;
             _split.Panel1.Controls.Add(gridHost);
             _split.Panel2.Controls.Add(_preview);
-            _split.Panel2.Controls.Add(_lblPreview);
+            _split.Panel2.Controls.Add(previewBar);
 
             // ---- Details + footer ----
             _lblDetails = new Label { Dock = DockStyle.Bottom, Height = 52, Padding = new Padding(10, 6, 10, 4), UseMnemonic = false };
@@ -228,9 +249,13 @@ namespace NPIC_CARD_APP
             Button btnClose = ModalUi.Button("Close", PillKind.Secondary, (s, e) => Close());
             _btnLoad = ModalUi.Button("Load Students", PillKind.Primary, (s, e) => LoadSelected());
             Button btnOpenOther = ModalUi.Button("Open Other File…", PillKind.Secondary, (s, e) => OpenOtherFile());
+            _btnLoadAll = ModalUi.Button("Load All Students", PillKind.Secondary, (s, e) => LoadAll());
             footer.Controls.Add(_btnLoad);
+            footer.Controls.Add(_btnLoadAll);
             footer.Controls.Add(btnClose);
-            footer.Controls.Add(btnOpenOther);   // right to left: Open Other File… | Close | Load Students
+            footer.Controls.Add(btnOpenOther);   // right to left: Open Other File… | Close | Load All Students | Load Students
+            tip.SetTip(_btnLoadAll, "Load the students of every file in the list into the main window as one list " +
+                "(files that cannot be loaded are left out)");
             tip.SetTip(btnOpenOther, kind.OpenTip);
 
             // Docking runs in reverse add order: the fill control first, the edges last.
@@ -324,6 +349,7 @@ namespace NPIC_CARD_APP
             string q = _txtSearch.Text.Trim();
             List<StudentFile> shown = q.Length == 0 ? _all
                 : _all.Where(x => x.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            _shown = shown;
 
             DataGridViewColumn sortColumn = _grid.SortedColumn ?? _grid.Columns["Modified"];
             ListSortDirection direction = _grid.SortedColumn == null || _grid.SortOrder == SortOrder.Descending
@@ -416,6 +442,8 @@ namespace NPIC_CARD_APP
             _btnEdit.Enabled = _btnRename.Enabled = _btnDuplicate.Enabled = _btnDelete.Enabled = x != null;
             _btnLoad.Enabled = x != null && x.Loadable;
             _btnExplorer.Enabled = folderOk;
+            _btnAllFiles.Enabled = _allFiles || _all.Any(f => f.Loadable);
+            _btnLoadAll.Enabled = _shown.Any(f => f.Loadable);
 
             if (x == null)
             {
@@ -447,6 +475,11 @@ namespace NPIC_CARD_APP
         // ===================== Preview =====================
         private void ShowPreview()
         {
+            if (_allFiles)
+            {
+                ShowAllFilesPreview();
+                return;
+            }
             StudentFile x = Selected;
             string path = x == null ? null : x.Path;
             if (path == _previewPath) return;
@@ -455,6 +488,9 @@ namespace NPIC_CARD_APP
             _preview.SuspendLayout();
             _preview.Rows.Clear();
             _preview.Columns.Clear();
+            UpdateShowAllButton(0);
+            Cursor cursor = Cursor;
+            if (_previewAll) Cursor = Cursors.WaitCursor;   // a long list takes a moment to fill
             try
             {
                 if (x == null)
@@ -481,7 +517,8 @@ namespace NPIC_CARD_APP
                 List<string> header = rows[0];
                 int idIndex = IndexOf(header, StudentColumns.StudentId);
                 int total = rows.Count - 1;
-                int shown = Math.Min(PreviewRows, total);
+                int shown = _previewAll ? total : Math.Min(PreviewRows, total);
+                UpdateShowAllButton(total);
                 int used = UsedWidth(rows, shown + 1);
                 int width = Math.Min(used, PreviewColumns);
 
@@ -525,14 +562,173 @@ namespace NPIC_CARD_APP
 
                 _lblPreview.Text = Lang.F("Preview — {0}", x.Name) +
                     (table.Sheet != null ? Lang.F("  ·  sheet {0}", table.Sheet) : "") + "  ·  " +
-                    (total > shown ? Lang.F("first {0} of {1} rows", shown, total.ToString("N0")) : Plural(total, "row")) +
+                    (total > shown ? Lang.F("first {0} of {1} rows", shown, total.ToString("N0"))
+                        : _previewAll && total > PreviewRows ? Lang.F("all {0} rows", total.ToString("N0")) : Plural(total, "row")) +
                     (used > width ? "  ·  " + Lang.F("first {0} of {1} columns", width, used) : "") +
                     (idIndex < 0 ? Lang.T("  ·  no NPIC-ID column") : "");
             }
             finally
             {
                 _preview.ResumeLayout();
+                Cursor = cursor;
             }
+        }
+
+        /// <summary>
+        /// All Files: the students of every listed file that can be loaded, one list with a File column. Columns are matched by
+        /// name (old names count as the new ones); an NPIC-ID used twice is highlighted, also when the two are in different files.
+        /// Only the first PreviewRows students are read unless Show All Students is on.
+        /// </summary>
+        private void ShowAllFilesPreview()
+        {
+            List<StudentFile> files = ListedFiles().Where(f => f.Loadable).ToList();
+            string key = "\0all\n" + string.Join("\n", files.Select(f => f.Path + "|" + f.Size + "|" + f.Modified.Ticks));
+            if (key == _previewPath) return;
+            _previewPath = key;
+
+            _preview.SuspendLayout();
+            _preview.Rows.Clear();
+            _preview.Columns.Clear();
+            UpdateShowAllButton(0);
+            Cursor cursor = Cursor;
+            Cursor = Cursors.WaitCursor;   // every workbook is read
+            try
+            {
+                int leftOut = _shown.Count - files.Count;
+                if (files.Count == 0)
+                {
+                    _lblPreview.Text = Lang.T("Preview — no file in the list has students to show");
+                    return;
+                }
+
+                int total = files.Sum(f => f.Students);
+                int limit = _previewAll ? total : Math.Min(PreviewRows, total);
+                UpdateShowAllButton(total);
+
+                // Read the files (only as far as the limit) and match their columns to one set of columns.
+                var keys = new List<string>();    // canonical column names
+                var names = new List<string>();   // as the first file that has the column writes it
+                var parts = new List<Tuple<StudentFile, List<List<string>>, int[], int>>();   // file, rows, column map, rows taken
+                int taken = 0;
+                foreach (StudentFile f in files)
+                {
+                    if (taken >= limit) break;
+                    StudentTable t;
+                    try { t = _kind.Read(f.Path); }
+                    catch (Exception ex) when (IsReadError(ex)) { leftOut++; continue; }   // changed / locked since the scan
+                    if (t.Rows.Count < 2) continue;
+
+                    List<string> header = t.Rows[0];
+                    var map = new int[header.Count];
+                    for (int c = 0; c < header.Count; c++)
+                    {
+                        string name = Clean(header[c]);
+                        map[c] = -1;
+                        if (name.Length == 0) continue;
+                        string canonical = StudentColumns.Canonical(name);
+                        int at = keys.FindIndex(k => string.Equals(k, canonical, StringComparison.OrdinalIgnoreCase));
+                        if (at < 0)
+                        {
+                            if (keys.Count >= PreviewColumns) continue;
+                            keys.Add(canonical);
+                            names.Add(name);
+                            at = keys.Count - 1;
+                        }
+                        map[c] = at;
+                    }
+                    int n = Math.Min(t.Rows.Count - 1, limit - taken);
+                    parts.Add(Tuple.Create(f, t.Rows, map, n));
+                    taken += n;
+                }
+
+                var number = new DataGridViewTextBoxColumn { HeaderText = "#", Width = 56, SortMode = DataGridViewColumnSortMode.NotSortable };
+                number.DefaultCellStyle.ForeColor = TextMuted;
+                number.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                _preview.Columns.Add(number);
+                var fileColumn = new DataGridViewTextBoxColumn { HeaderText = Lang.T("File"), Width = 160, SortMode = DataGridViewColumnSortMode.NotSortable };
+                fileColumn.DefaultCellStyle.ForeColor = TextMuted;
+                _preview.Columns.Add(fileColumn);
+                int idIndex = keys.FindIndex(k => string.Equals(k, StudentColumns.StudentId, StringComparison.OrdinalIgnoreCase));
+                for (int c = 0; c < keys.Count; c++)
+                {
+                    var col = new DataGridViewTextBoxColumn
+                    {
+                        HeaderText = names[c], SortMode = DataGridViewColumnSortMode.NotSortable,
+                        Width = keys[c] == StudentColumns.NameKh || keys[c] == StudentColumns.Faculty ||
+                                keys[c] == StudentColumns.Degree ? 170 : 110
+                    };
+                    if (c == idIndex) col.HeaderCell.Style.ForeColor = Accent;
+                    _preview.Columns.Add(col);
+                }
+
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                int counter = 0;
+                foreach (var part in parts)
+                {
+                    StudentFile f = part.Item1;
+                    List<List<string>> rows = part.Item2;
+                    int[] map = part.Item3;
+                    for (int r = 1; r <= part.Item4; r++)
+                    {
+                        List<string> cells = rows[r];
+                        var values = new object[keys.Count + 2];
+                        values[0] = ++counter;
+                        values[1] = f.Name;
+                        string id = "";
+                        for (int c = 0; c < Math.Min(cells.Count, map.Length); c++)
+                        {
+                            if (map[c] < 0) continue;
+                            values[map[c] + 2] = cells[c];
+                            if (map[c] == idIndex) id = (cells[c] ?? "").Trim();
+                        }
+                        int i = _preview.Rows.Add(values);
+                        _preview.Rows[i].Cells[1].ToolTipText = Lang.F("{0}, row {1}", f.Name, r + 1);
+
+                        if (idIndex < 0 || (id.Length > 0 && seen.Add(id))) continue;
+                        DataGridViewCell cell = _preview.Rows[i].Cells[idIndex + 2];
+                        cell.Style.BackColor = Theme.WarningSoft;
+                        cell.Style.ForeColor = Warning;
+                        cell.ToolTipText = Lang.T(id.Length == 0 ? "No StudentId: this card has no photo or ID" : "This StudentId appears more than once");
+                    }
+                }
+
+                _lblPreview.Text = Lang.F("Preview — all {0}", Plural(parts.Count, _kind.Noun)) + "  ·  " +
+                    (total > counter ? Lang.F("first {0} of {1} rows", counter, total.ToString("N0"))
+                        : _previewAll && total > PreviewRows ? Lang.F("all {0} rows", total.ToString("N0")) : Plural(total, "row")) +
+                    (leftOut > 0 ? Lang.F("  ·  {0} left out (cannot be loaded)", leftOut) : "");
+            }
+            finally
+            {
+                _preview.ResumeLayout();
+                Cursor = cursor;
+            }
+        }
+
+        /// <summary>All Files on / off: the preview shows every listed file's students, or the selected file.</summary>
+        private void ToggleAllFiles()
+        {
+            _allFiles = !_allFiles;
+            _btnAllFiles.Checked = _allFiles;
+            _btnAllFiles.Text = Lang.T(_allFiles ? "All Files ✓" : "All Files");
+            _previewPath = null;
+            ShowPreview();
+            UpdateButtons();
+        }
+
+        /// <summary>Show All Students / Show First 200: every row of the selected file in the preview, or only the first ones.</summary>
+        private void TogglePreviewAll()
+        {
+            if (!_btnShowAll.Enabled) return;
+            _previewAll = !_previewAll;
+            _previewPath = null;   // read the file again with the new row count
+            ShowPreview();
+        }
+
+        /// <param name="total">Students in the previewed file (0 = none / unreadable): the button only helps past PreviewRows.</param>
+        private void UpdateShowAllButton(int total)
+        {
+            _btnShowAll.Text = _previewAll ? Lang.F("Show First {0}", PreviewRows) : Lang.T("Show All Students");
+            _btnShowAll.Enabled = total > PreviewRows;
         }
 
         // ===================== Actions =====================
@@ -547,6 +743,42 @@ namespace NPIC_CARD_APP
             }
             FileToLoad = x.Path;
             DialogResult = DialogResult.OK;
+        }
+
+        /// <summary>
+        /// Load All Students: every listed file (matching the search) that can be loaded goes to the main window as one list,
+        /// in the order of the list. A student whose NPIC-ID is in an earlier file is loaded once (the main window does that).
+        /// </summary>
+        private void LoadAll()
+        {
+            List<StudentFile> listed = ListedFiles();
+            List<StudentFile> files = listed.Where(f => f.Loadable).ToList();
+            if (files.Count == 0)
+            {
+                AppDialog.Show(this, Lang.T("No file in the list can be loaded."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (files.Count == 1)
+            {
+                FileToLoad = files[0].Path;
+                DialogResult = DialogResult.OK;
+                return;
+            }
+
+            int leftOut = listed.Count - files.Count;
+            string message = Lang.F("Load {0} from {1} into the main window as one list?",
+                    Plural(files.Sum(f => f.Students), "student"), Plural(files.Count, _kind.Noun)) +
+                (leftOut > 0 ? "\n\n" + Lang.F("Left out (cannot be loaded): {0}", Plural(leftOut, _kind.Noun)) : "") +
+                "\n\n" + Lang.T("A student whose NPIC-ID is already in an earlier file of the list is loaded once.");
+            if (AppDialog.Show(this, message, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            FilesToLoad = files.Select(f => f.Path).ToList();
+            DialogResult = DialogResult.OK;
+        }
+
+        /// <summary>The files of the list in the order shown (the sorted column), matching the search.</summary>
+        private List<StudentFile> ListedFiles()
+        {
+            return _grid.Rows.Cast<DataGridViewRow>().Select(r => r.Tag as StudentFile).Where(f => f != null).ToList();
         }
 
         /// <summary>

@@ -2312,6 +2312,47 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>Loads a student list from .xlsx or .csv (chosen by extension) and remembers it for next start.</summary>
+        /// <summary>
+        /// Load All Students on the CSV / Excel Files page: the files as one list, in order. A student whose NPIC-ID is in an
+        /// earlier file is left out (selection, gallery picks and RFID go by ID); rows without an ID are all kept.
+        /// Nothing changes when a file cannot be read. The next start does not reload them (only a single file is remembered).
+        /// </summary>
+        private void LoadStudents(IList<string> paths)
+        {
+            var loaded = new List<Student>();
+            var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int duplicates = 0;
+            foreach (string path in paths)
+            {
+                List<Student> part;
+                try
+                {
+                    part = ExcelStudentLoader.IsExcelFile(path) ? ExcelStudentLoader.Load(path) : CsvStudentLoader.Load(path);
+                }
+                catch (Exception ex)
+                {
+                    ShowError(new IOException(Path.GetFileName(path) + ": " + ex.Message, ex));
+                    return;
+                }
+                foreach (Student st in part)
+                {
+                    string id = (st.StudentId ?? "").Trim();
+                    if (id.Length > 0 && !ids.Add(id)) { duplicates++; continue; }
+                    loaded.Add(st);
+                }
+            }
+
+            _source = string.Format("{0} files", paths.Count);
+            _students = loaded;
+            ApplyFilter();
+            _settings.LastCsvPath = "";   // several files: the next start doesn't reload one of them over this list
+            SaveSettings(false);
+            SetStatus(duplicates == 0
+                ? string.Format("Loaded {0} student(s) from {1} files", _students.Count, paths.Count)
+                : string.Format("Loaded {0} student(s) from {1} files; {2} already in an earlier file left out",
+                    _students.Count, paths.Count, duplicates));
+        }
+
         private void LoadStudents(string path)
         {
             try
@@ -3406,14 +3447,20 @@ namespace NPIC_CARD_APP
         /// <summary>CSV Files / Excel Files page: the student files of one folder. The file picked with Load Students is loaded here.</summary>
         private void ShowStudentFiles(StudentFileKind kind)
         {
-            string load;
+            string load = null;
+            List<string> loadAll = null;
             bool settingsChanged;
             using (var form = new StudentFilesForm(_settings, kind))
             {
-                load = form.ShowDialog(this) == DialogResult.OK ? form.FileToLoad : null;
+                if (form.ShowDialog(this) == DialogResult.OK)
+                {
+                    load = form.FileToLoad;
+                    loadAll = form.FilesToLoad;
+                }
                 settingsChanged = form.SettingsChanged;
             }
-            if (load != null) LoadStudents(load);           // also saves the settings
+            if (loadAll != null) LoadStudents(loadAll);      // also saves the settings
+            else if (load != null) LoadStudents(load);
             else if (settingsChanged) SaveSettings(false);   // new folder, or the loaded file was renamed
         }
 
