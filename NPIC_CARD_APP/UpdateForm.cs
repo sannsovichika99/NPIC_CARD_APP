@@ -215,7 +215,7 @@ namespace NPIC_CARD_APP
         {
             SetState(State.UpToDate, "✔  Card Studio is up to date", Theme.Success);
             _lblVersions.Text = Lang.F("Installed {0}   ·   Latest release {1}", UpdateService.CurrentVersionText, latest.VersionText) +
-                                (latest.ReleaseDate.HasValue ? "  (" + latest.ReleaseDate.Value.ToString("d MMM yyyy") + ")" : "");
+                                (latest.ReleaseDate.HasValue ? "  (" + AppDate.Format(latest.ReleaseDate.Value) + ")" : "");
             ShowReleaseNotes(latest);
             ShowStatus(Lang.F("Checked {0:HH:mm} — you have the newest version.", DateTime.Now), Theme.Success);
         }
@@ -225,7 +225,7 @@ namespace NPIC_CARD_APP
             _found = info;
             SetState(State.Available, "Card Studio " + info.VersionText + " is available", Theme.Accent);
             _lblVersions.Text = Lang.F("Installed {0}   →   New {1}", UpdateService.CurrentVersionText, info.VersionText) +
-                                (info.ReleaseDate.HasValue ? Lang.F("   ·   Released {0}", info.ReleaseDate.Value.ToString("d MMM yyyy")) : "") +
+                                (info.ReleaseDate.HasValue ? Lang.F("   ·   Released {0}", AppDate.Format(info.ReleaseDate.Value)) : "") +
                                 (info.Size > 0 ? "   ·   " + Megabytes(info.Size) : "");
             ShowReleaseNotes(info);
 

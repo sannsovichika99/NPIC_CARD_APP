@@ -216,7 +216,7 @@ namespace NPIC_CARD_APP
             _grid.Rows.Clear();
             foreach (BackupFile b in _all)
             {
-                int i = _grid.Rows.Add(b.Created.ToString("yyyy-MM-dd  HH:mm"), KindText(b.Kind), ContentsText(b),
+                int i = _grid.Rows.Add(AppDate.FormatWithTime(b.Created), KindText(b.Kind), ContentsText(b),
                     FormatSize(b.Size), b.Info == null ? "" : b.Info.MachineName + " · v" + b.Info.AppVersion);
                 DataGridViewRow row = _grid.Rows[i];
                 row.Tag = b;
@@ -270,7 +270,7 @@ namespace NPIC_CARD_APP
             string summary = Lang.F("{0} backups in {1}", _all.Count, BackupService.BackupFolder) +
                 (_settings.AutoBackup
                     ? (_settings.LastAutoBackup == DateTime.MinValue ? Lang.T("  ·  daily backup: not run yet")
-                       : Lang.F("  ·  last daily backup: {0}", _settings.LastAutoBackup.ToString("yyyy-MM-dd HH:mm")))
+                       : Lang.F("  ·  last daily backup: {0}", AppDate.FormatWithTime(_settings.LastAutoBackup)))
                     : Lang.T("  ·  daily backup is off"));
             if (x == null)
             {
@@ -374,7 +374,7 @@ namespace NPIC_CARD_APP
             bool otherPc = !string.Equals(info.MachineName, Environment.MachineName, StringComparison.OrdinalIgnoreCase) ||
                            !string.Equals(info.UserName, Environment.UserName, StringComparison.OrdinalIgnoreCase);
 
-            string text = Lang.F("Restore the backup of {0}?", info.Created.ToString("yyyy-MM-dd HH:mm")) + "\n" + from + "\n\n" +
+            string text = Lang.F("Restore the backup of {0}?", AppDate.FormatWithTime(info.Created)) + "\n" + from + "\n\n" +
                 Lang.T("Contents: ") + what + "\n\n" +
                 Lang.T("Settings, print history, RFID cards, logos, signatures and card designs are replaced with the ones in the " +
                        "backup. Files added since the backup are kept.") + "\n\n" +

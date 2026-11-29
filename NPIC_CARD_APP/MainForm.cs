@@ -1858,7 +1858,7 @@ namespace NPIC_CARD_APP
 
             DateTime printed;
             bool done = _lastPrinted.TryGetValue((s.StudentId ?? "").Trim(), out printed);
-            SetFact("Printed", done ? printed.ToString("dd/MM/yyyy HH:mm") : Lang.T("Not printed yet"));
+            SetFact("Printed", done ? AppDate.FormatWithTime(printed) : Lang.T("Not printed yet"));
             _factValues["Printed"].ForeColor = done ? Success : Warning;
         }
 
@@ -3571,7 +3571,7 @@ namespace NPIC_CARD_APP
                 DateTime printed;
                 bool done = _lastPrinted.TryGetValue((s.StudentId ?? "").Trim(), out printed);
                 _lblRfidPrinted.Text = done
-                    ? "Printed " + printed.ToString("dd/MM/yyyy HH:mm") + "  ·  tap the card on the reader"
+                    ? "Printed " + AppDate.FormatWithTime(printed) + "  ·  tap the card on the reader"
                     : "Not printed yet — print the card first";
                 _lblRfidPrinted.ForeColor = done ? Success : Warning;
             }

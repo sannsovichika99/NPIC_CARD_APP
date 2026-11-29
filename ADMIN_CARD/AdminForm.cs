@@ -793,7 +793,7 @@ namespace CardStudio.Admin
             Version newest = Newest();
 
             Fact("Status", x.Online ? status + (string.IsNullOrEmpty(x.Busy) ? "" : ": " + x.Busy)
-                                    : "Offline · last seen " + x.LastSeen.ToString("yyyy-MM-dd HH:mm"), tone);
+                                    : "Offline · last seen " + AppDate.FormatWithTime(x.LastSeen), tone);
             Fact("Machine ID", x.MachineId);
             Fact("User", x.User);
             Fact("Address", x.Address + (x.Addresses.Count > 1 ? "  (" + string.Join(", ", x.Addresses.Where(a => a != x.Address)) + ")" : ""));
@@ -806,10 +806,10 @@ namespace CardStudio.Admin
             Fact("Students", x.Students == 0 ? "None loaded" : x.Students.ToString("N0") + (string.IsNullOrEmpty(x.Source) ? "" : " · " + x.Source));
             Fact("Printer", string.IsNullOrEmpty(x.Printer) ? "—" : x.Printer);
             Fact("Printed", x.PrintedToday.ToString("N0") + " today · " + x.PrintedTotal.ToString("N0") + " total" +
-                            (string.IsNullOrEmpty(x.LastPrint) ? "" : " · last " + x.LastPrint));
+                            (string.IsNullOrEmpty(x.LastPrint) ? "" : " · last " + AppDate.Reformat(x.LastPrint)));
             Fact("Running since", x.StartedAt);
             Fact("PC clock", x.PcTime);
-            Fact("First seen", x.FirstSeen == DateTime.MinValue ? "" : x.FirstSeen.ToString("yyyy-MM-dd HH:mm"));
+            Fact("First seen", x.FirstSeen == DateTime.MinValue ? "" : AppDate.FormatWithTime(x.FirstSeen));
             Fact("Last command", string.IsNullOrEmpty(x.LastResult) ? "—" : x.LastResult,
                  x.LastResult != null && x.LastResult.Contains("Failed") ? Danger : TextMain);
         }
@@ -1316,7 +1316,7 @@ namespace CardStudio.Admin
             if (!LicenseService.IsValidFor(serial, machineId))
                 return "This serial number is not for this PC. Make one for Machine ID " + machineId + ".";
             if (data.Expires != null && data.Expires.Value.Date < DateTime.Today)
-                return "This serial number expired on " + data.Expires.Value.ToString("yyyy-MM-dd") + ".";
+                return "This serial number expired on " + AppDate.Format(data.Expires.Value) + ".";
             return null;
         }
 
@@ -1648,7 +1648,7 @@ namespace CardStudio.Admin
             if (ago.TotalMinutes < 1) return "just now";
             if (ago.TotalMinutes < 60) return (int)ago.TotalMinutes + " min ago";
             if (ago.TotalHours < 24) return (int)ago.TotalHours + " h ago";
-            return t.ToString("yyyy-MM-dd HH:mm");
+            return AppDate.FormatWithTime(t);
         }
 
         private void Warn(string title, string text)

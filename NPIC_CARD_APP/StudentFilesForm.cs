@@ -175,7 +175,8 @@ namespace NPIC_CARD_APP
             _grid.Columns.Add(students);
             _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "Status", Width = 230 });
             var modified = new DataGridViewTextBoxColumn { Name = "Modified", HeaderText = "Modified", Width = 140, ValueType = typeof(DateTime) };
-            modified.DefaultCellStyle.Format = "dd/MM/yyyy HH:mm";
+            modified.DefaultCellStyle.Format = AppDate.DateTimeFormat;
+            modified.DefaultCellStyle.FormatProvider = System.Globalization.CultureInfo.InvariantCulture;
             _grid.Columns.Add(modified);
             var size = new DataGridViewTextBoxColumn { Name = "Size", HeaderText = "Size", Width = 80, ValueType = typeof(long) };
             size.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
@@ -455,7 +456,7 @@ namespace NPIC_CARD_APP
                 return;
             }
 
-            string line1 = x.Name + "  ·  " + FormatSize(x.Size) + Lang.F("  ·  modified {0}", x.Modified.ToString("dd/MM/yyyy HH:mm"));
+            string line1 = x.Name + "  ·  " + FormatSize(x.Size) + Lang.F("  ·  modified {0}", AppDate.FormatWithTime(x.Modified));
             if (x.Sheet != null) line1 += Lang.F("  ·  sheet {0}", x.Sheet);
             if (x.HasHeader) line1 += "  ·  " + Plural(x.Columns, "column") + "  ·  " + Plural(x.Students, "student");
             _lblDetails.Text = line1 + Environment.NewLine + Explain(x);

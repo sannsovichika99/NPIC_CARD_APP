@@ -16,7 +16,7 @@ namespace NPIC_CARD_APP.Services
     /// Reads the student list from a Microsoft SQL Server database.
     /// <para>The source is either a table / view name (<c>dbo.Students</c>) or a SELECT query. Column names are the
     /// CSV column names (<see cref="StudentColumns"/>); case, '_' and '-' are ignored, so <c>[NPIC-ID]</c>, <c>NPIC_ID</c> and the
-    /// old <c>student_id</c> / <c>StudentID</c> all mean NPIC-ID, and the other old names (ValidUntil, …) still work. Date columns become dd/MM/yyyy. Only SELECT (or WITH … SELECT) is run, so the database is never changed.</para>
+    /// old <c>student_id</c> / <c>StudentID</c> all mean NPIC-ID, and the other old names (ValidUntil, …) still work. Date columns become dd-MMM-yyyy. Only SELECT (or WITH … SELECT) is run, so the database is never changed.</para>
     /// </summary>
     public static class SqlStudentLoader
     {
@@ -206,8 +206,8 @@ namespace NPIC_CARD_APP.Services
         {
             if (value == null || value is DBNull) return "";
             if (value is string) return (string)value;
-            if (value is DateTime) return ((DateTime)value).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
-            if (value is DateTimeOffset) return ((DateTimeOffset)value).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+            if (value is DateTime) return AppDate.Format((DateTime)value);
+            if (value is DateTimeOffset) return AppDate.Format(((DateTimeOffset)value).DateTime);
             if (value is bool) return (bool)value ? "true" : "false";
             if (value is byte[]) return "";   // photo / binary columns are not card text
             var formattable = value as IFormattable;   // int, decimal, Guid …

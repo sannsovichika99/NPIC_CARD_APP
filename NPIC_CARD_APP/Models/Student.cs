@@ -11,12 +11,12 @@ namespace NPIC_CARD_APP.Models
         public string NameKh { get; set; }       // name_kh     គោត្តនាម-នាម
         public string NameEn { get; set; }       // name_en     អក្សរឡាតាំង
         public string Gender { get; set; }       // gender      M / F / ប្រុស / ស្រី
-        public string DateOfBirth { get; set; }  // dob         dd/MM/yyyy → ២៤ មករា ២០០៨
+        public string DateOfBirth { get; set; }  // dob         dd-MMM-yyyy (24-Jan-2008) → ២៤ មករា ២០០៨
         public string Faculty { get; set; }      // faculty     មហាវិទ្យាល័យ
         public string Level { get; set; }        // degree      កម្រិត
         public string Generation { get; set; }   // gen_no      ជំនាន់ទី
-        public string StartDate { get; set; }    // start_date  dd/MM/yyyy: first day the card is valid
-        public string ValidUntil { get; set; }   // end_date    dd/MM/yyyy → ផុតកំណត់ថ្ងៃទី...
+        public string StartDate { get; set; }    // start_date  dd-MMM-yyyy: first day the card is valid
+        public string ValidUntil { get; set; }   // end_date    dd-MMM-yyyy → ផុតកំណត់ថ្ងៃទី...
 
         private readonly Dictionary<string, string> _columns = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 

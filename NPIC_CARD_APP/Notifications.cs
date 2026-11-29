@@ -92,7 +92,7 @@ namespace NPIC_CARD_APP
             if (age.TotalMinutes < 1) return Lang.T("Just now");
             if (age.TotalHours < 1) return Lang.F("{0} min ago", (int)age.TotalMinutes);
             if (age.TotalHours < 6) return Lang.F("{0} h ago", (int)age.TotalHours);
-            return time.Date == DateTime.Today ? time.ToString("HH:mm") : time.ToString("dd-MM HH:mm");
+            return time.Date == DateTime.Today ? time.ToString("HH:mm") : time.ToString("dd-MMM HH:mm", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         // ---- Look of each kind: icon, colour, soft background ----

@@ -410,7 +410,7 @@ namespace NPIC_CARD_APP
             float left = (A4W - gridW) / 2f;
 
             int total = Math.Max(1, (students.Count + perPage - 1) / perPage);
-            string date = DateTime.Now.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+            string date = AppDate.Format(DateTime.Now);
             string size = string.Format(CultureInfo.InvariantCulture, "{0:0.#} × {1:0.#} mm", cw, ch);
             var pages = new List<SheetPage>();
             for (int p = 0; p < total; p++)
@@ -916,8 +916,8 @@ namespace NPIC_CARD_APP
             return new Student
             {
                 StudentId = "NPIC24001", NameKh = "សុខ សុភា", NameEn = "Sok Sophea", Gender = "F",
-                DateOfBirth = "15/03/2005", Faculty = "បច្ចេកវិទ្យាព័ត៌មាន", Level = "បរិញ្ញាបត្របច្ចេកវិទ្យា",
-                Generation = "17", ValidUntil = "30/12/2027"
+                DateOfBirth = "15-Mar-2005", Faculty = "បច្ចេកវិទ្យាព័ត៌មាន", Level = "បរិញ្ញាបត្របច្ចេកវិទ្យា",
+                Generation = "17", ValidUntil = "30-Dec-2027"
             };
         }
 

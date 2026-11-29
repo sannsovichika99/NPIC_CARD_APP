@@ -229,8 +229,7 @@ namespace NPIC_CARD_APP
 
             int students = shown.Select(r => r.StudentId).Distinct(StringComparer.OrdinalIgnoreCase).Count();
             int fronts = shown.Count(r => r.IsFront), backs = shown.Count(r => r.IsBack);
-            string range = shown.Count == 0 ? "" : string.Format("   ·   {0:yyyy-MM-dd} → {1:yyyy-MM-dd}",
-                shown[shown.Count - 1].PrintedAt, shown[0].PrintedAt);
+            string range = shown.Count == 0 ? "" : "   ·   " + AppDate.Format(shown[shown.Count - 1].PrintedAt) + " → " + AppDate.Format(shown[0].PrintedAt);
             _lblSummary.Text = Lang.F(
                 "{0} card side(s) printed for {1} student(s)  ·  {2} front, {3} back{4}{5}\n{6}",
                 shown.Count, students, fronts, backs, range,
@@ -448,7 +447,7 @@ namespace NPIC_CARD_APP
         {
             var dt = new DateTimePicker
             {
-                Format = DateTimePickerFormat.Custom, CustomFormat = "yyyy-MM-dd", Width = 120, ShowCheckBox = true,
+                Format = DateTimePickerFormat.Custom, CustomFormat = AppDate.DateFormat, Width = 120, ShowCheckBox = true,
                 Value = value, Checked = false, Margin = new Padding(3, 6, 12, 3)
             };
             dt.ValueChanged += (s, e) => ShowRecords();   // also fires when the checkbox is ticked / unticked

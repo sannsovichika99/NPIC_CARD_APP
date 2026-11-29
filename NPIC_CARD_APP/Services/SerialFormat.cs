@@ -139,7 +139,7 @@ namespace NPIC_CARD_APP.Services
             int days = (int)(expires.Value.Date - Epoch).TotalDays;
             if (days < 1 || days > MaxExpiryDays)
                 throw new ArgumentOutOfRangeException("expires", "The expiry date must be between " +
-                    MinExpiry.ToString("yyyy-MM-dd") + " and " + MaxExpiry.ToString("yyyy-MM-dd") + ".");
+                    AppDate.Format(MinExpiry) + " and " + AppDate.Format(MaxExpiry) + ".");
             return days;
         }
 

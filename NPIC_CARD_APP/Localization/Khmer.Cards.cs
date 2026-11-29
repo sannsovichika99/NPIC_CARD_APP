@@ -301,7 +301,7 @@ namespace NPIC_CARD_APP
             A("Name (Latin, as typed)", "ឈ្មោះ (ឡាតាំង ដូចបានវាយ)");
             A("Gender (ប្រុស / ស្រី)", "ភេទ (ប្រុស / ស្រី)");
             A("Gender (as typed)", "ភេទ (ដូចបានវាយ)");
-            A("Date of birth (01/03/2005)", "ថ្ងៃខែឆ្នាំកំណើត (01/03/2005)");
+            A("Date of birth (01-Mar-2005)", "ថ្ងៃខែឆ្នាំកំណើត (01-Mar-2005)");
             A("Date of birth (០១ មីនា ២០០៥)", "ថ្ងៃខែឆ្នាំកំណើត (០១ មីនា ២០០៥)");
             A("Empty (signature, remarks…)", "ទទេ (ហត្ថលេខា កំណត់សម្គាល់…)");
             A("Prepared by", "រៀបចំដោយ");

@@ -135,7 +135,7 @@ namespace CardStudio.SerialGenerator
             };
             _dtpExpires = new DateTimePicker
             {
-                Format = DateTimePickerFormat.Custom, CustomFormat = "yyyy-MM-dd", Width = 130, Font = Mono,
+                Format = DateTimePickerFormat.Custom, CustomFormat = AppDate.DateFormat, Width = 130, Font = Mono,
                 MinDate = DateTime.Today, MaxDate = SerialFormat.MaxExpiry, Value = DateTime.Today.AddYears(1),
                 Margin = new Padding(0, 2, 10, 0)
             };
@@ -373,9 +373,9 @@ namespace CardStudio.SerialGenerator
             SerialRecord before = _log.LastOrDefault(r => SerialFormat.Normalize(r.MachineId) == SerialFormat.Normalize(id));
             if (before != null)
             {
-                _lblMachineHint.Text = "✓ " + id + "  ·  already has a serial (" + before.Date +
+                _lblMachineHint.Text = "✓ " + id + "  ·  already has a serial (" + before.DateText +
                     (string.IsNullOrEmpty(before.Name) ? "" : ", " + before.Name) +
-                    (before.ExpiryDate == null ? ", never expires" : (before.IsExpired ? ", expired " : ", expires ") + before.Expires) +
+                    (before.ExpiryDate == null ? ", never expires" : (before.IsExpired ? ", expired " : ", expires ") + before.ExpiresText) +
                     "). A new one also works: once entered, it replaces the old one on that PC.";
                 _lblMachineHint.ForeColor = Warning;
                 if (_txtName.Text.Length == 0 && !string.IsNullOrEmpty(before.Name)) _txtName.Text = before.Name;
@@ -447,7 +447,7 @@ namespace CardStudio.SerialGenerator
 
             bool copied = TrySetClipboard(record.Serial);
             ShowResult("✓ Serial for " + record.MachineId + (record.Name.Length > 0 ? " (" + record.Name + ")" : "") +
-                       (expires == null ? ", never expires," : ", expires " + record.Expires + ",") +
+                       (expires == null ? ", never expires," : ", expires " + record.ExpiresText + ",") +
                        (copied ? " copied to the clipboard" : "") + "  ·  " + logNote, logNote.StartsWith("NOT") ? Warning : Success);
             OnMachineIdChanged();
         }
@@ -476,7 +476,7 @@ namespace CardStudio.SerialGenerator
         {
             string until = r.ExpiryDate == null
                 ? "Never expires.\r\nមិនផុតកំណត់។"
-                : "Valid until " + r.Expires + " (last day).\r\nមានសុពលភាពរហូតដល់ថ្ងៃ " + r.Expires + "។";
+                : "Valid until " + r.ExpiresText + " (last day).\r\nមានសុពលភាពរហូតដល់ថ្ងៃ " + r.ExpiresText + "។";
             return "Card Studio serial number" + (string.IsNullOrEmpty(r.Name) ? "" : " – " + r.Name) + "\r\n" +
                    "Machine ID: " + r.MachineId + "\r\n" +
                    until + "\r\n\r\n" +
@@ -568,7 +568,7 @@ namespace CardStudio.SerialGenerator
             grid.DefaultCellStyle.SelectionForeColor = TextMain;
             grid.DefaultCellStyle.ForeColor = TextMain;
 
-            grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Date", HeaderText = "DATE", FillWeight = 70 });
+            grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "DateText", HeaderText = "DATE", FillWeight = 70 });
             grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "MachineId", HeaderText = "MACHINE ID", FillWeight = 110, DefaultCellStyle = { Font = Mono } });
             grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Name", HeaderText = "PC / USER", FillWeight = 90 });
             grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "ExpiresText", HeaderText = "EXPIRES", FillWeight = 60, Name = "Expires" });
@@ -579,7 +579,7 @@ namespace CardStudio.SerialGenerator
                 if (r != null && r.IsExpired)
                 {
                     e.CellStyle.ForeColor = Danger;
-                    e.Value = r.Expires + " (expired)";
+                    e.Value = r.ExpiresText + " (expired)";
                 }
             };
             grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Serial", HeaderText = "SERIAL (double-click to copy)", FillWeight = 160, DefaultCellStyle = { Font = Mono, ForeColor = TextSoft } });

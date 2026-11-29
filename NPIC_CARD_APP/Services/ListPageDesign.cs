@@ -198,7 +198,7 @@ namespace NPIC_CARD_APP.Services
                 "[total female]", female.ToString(CultureInfo.InvariantCulture)),
                 "[total]", total.ToString(CultureInfo.InvariantCulture)),
                 "[name]", n),
-                "[date]", DateTime.Now.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
+                "[date]", AppDate.Format(DateTime.Now));
         }
 
         private static string Replace(string text, string key, string value)
@@ -437,7 +437,7 @@ namespace NPIC_CARD_APP.Services
             new Field(NameEn, "Name (Latin, as typed)", "អក្សរឡាតាំង", 38f, ListAlign.Left, (s, i) => s.NameEn),
             new Field(Gender, "Gender (ប្រុស / ស្រី)", "ភេទ", 11f, ListAlign.Center, (s, i) => KhmerText.Gender(s.Gender)),
             new Field(GenderAsTyped, "Gender (as typed)", "ភេទ", 11f, ListAlign.Center, (s, i) => s.Gender),
-            new Field(DateOfBirth, "Date of birth (01/03/2005)", "ថ្ងៃខែឆ្នាំកំណើត", 25f, ListAlign.Center, (s, i) => s.DateOfBirth),
+            new Field(DateOfBirth, "Date of birth (01-Mar-2005)", "ថ្ងៃខែឆ្នាំកំណើត", 25f, ListAlign.Center, (s, i) => s.DateOfBirth),
             new Field(DateOfBirthKh, "Date of birth (០១ មីនា ២០០៥)", "ថ្ងៃខែឆ្នាំកំណើត", 30f, ListAlign.Center,
                 (s, i) => KhmerText.Date(s.DateOfBirth)),
             new Field(Faculty, "Faculty", "មហាវិទ្យាល័យ", 29.6f, ListAlign.Left, (s, i) => s.Faculty),

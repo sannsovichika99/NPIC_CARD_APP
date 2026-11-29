@@ -57,6 +57,9 @@
     <Compile Include="..\NPIC_CARD_APP\Services\SerialFormat.cs">
       <Link>Shared\SerialFormat.cs</Link>
     </Compile>
+    <Compile Include="..\NPIC_CARD_APP\Services\AppDate.cs">
+      <Link>Shared\AppDate.cs</Link>
+    </Compile>
     <Compile Include="..\NPIC_CARD_APP\Services\LicenseService.cs">
       <Link>Shared\LicenseService.cs</Link>
     </Compile>

@@ -674,7 +674,7 @@ namespace NPIC_CARD_APP.Rendering
             {
                 case "no": return Number > 0 ? Number.ToString(CultureInfo.InvariantCulture) : null;
                 case "count": return Count >= 0 ? Count.ToString(CultureInfo.InvariantCulture) : null;
-                case "date": return Today.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+                case "date": return AppDate.Format(Today);
                 case "page": return Page > 0 ? Page.ToString(CultureInfo.InvariantCulture) : null;
                 case "pages": return Pages > 0 ? Pages.ToString(CultureInfo.InvariantCulture) : null;
             }

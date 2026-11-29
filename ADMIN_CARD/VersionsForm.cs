@@ -5,7 +5,8 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
-using NPIC_CARD_APP;
+using NPIC_CARD_APP;
+using NPIC_CARD_APP.Services;
 
 namespace CardStudio.Admin
 {
@@ -319,7 +320,7 @@ namespace CardStudio.Admin
                 Device pc = d;
                 PillButton b = ModalUi.ToolButton((pc.Online ? "● " : "○ ") + pc.Computer, (s, e) => { PcToShow = pc.MachineId; DialogResult = DialogResult.OK; });
                 b.Margin = new Padding(0, 0, 6, 6);
-                _tip.SetToolTip(b, pc.DisplayName + "\n" + (pc.Online ? "Online" : "Offline, last seen " + pc.LastSeen.ToString("yyyy-MM-dd HH:mm")) +
+                _tip.SetToolTip(b, pc.DisplayName + "\n" + (pc.Online ? "Online" : "Offline, last seen " + AppDate.FormatWithTime(pc.LastSeen)) +
                                    " · " + pc.Address + "\nClick to show it in the list");
                 _pcs.Controls.Add(b);
             }

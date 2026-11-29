@@ -212,7 +212,7 @@ namespace NPIC_CARD_APP
             {
                 Template = CardTemplate.Custom, DesignId = d.Id, Name = string.IsNullOrWhiteSpace(d.Name) ? d.Id : d.Name,
                 Description = d.Modified > DateTime.MinValue
-                    ? Lang.F("Your design, made with Card Designer · last saved {0}.", d.Modified.ToString("d MMM yyyy, HH:mm"))
+                    ? Lang.F("Your design, made with Card Designer · last saved {0}.", AppDate.FormatWithTime(d.Modified))
                     : Lang.T("Your design, made with Card Designer."),
                 Front = Shrink(() => CardRenderer.RenderCustomSide(d.Front, _student, _settings, 300f)),
                 Back = Shrink(() => CardRenderer.RenderCustomSide(d.Back, null, _settings, 300f))
@@ -492,8 +492,8 @@ namespace NPIC_CARD_APP
             return new Student
             {
                 StudentId = "NPIC24001", NameKh = "សុខ សុភា", NameEn = "Sok Sophea", Gender = "F",
-                DateOfBirth = "15/03/2005", Faculty = "បច្ចេកវិទ្យាព័ត៌មាន", Level = "បរិញ្ញាបត្របច្ចេកវិទ្យា",
-                Generation = "17", ValidUntil = "30/12/2027"
+                DateOfBirth = "15-Mar-2005", Faculty = "បច្ចេកវិទ្យាព័ត៌មាន", Level = "បរិញ្ញាបត្របច្ចេកវិទ្យា",
+                Generation = "17", ValidUntil = "30-Dec-2027"
             };
         }
 

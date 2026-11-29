@@ -1744,8 +1744,8 @@ namespace NPIC_CARD_APP
             return new Student
             {
                 StudentId = "NPIC24001", NameKh = "សុខ សុភា", NameEn = "Sok Sophea", Gender = "F",
-                DateOfBirth = "15/03/2005", Faculty = "បច្ចេកវិទ្យាព័ត៌មាន", Level = "បរិញ្ញាបត្របច្ចេកវិទ្យា",
-                Generation = "17", ValidUntil = "30/12/2027"
+                DateOfBirth = "15-Mar-2005", Faculty = "បច្ចេកវិទ្យាព័ត៌មាន", Level = "បរិញ្ញាបត្របច្ចេកវិទ្យា",
+                Generation = "17", ValidUntil = "30-Dec-2027"
             };
         }
 

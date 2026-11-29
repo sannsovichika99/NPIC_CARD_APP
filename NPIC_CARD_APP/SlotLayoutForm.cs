@@ -204,7 +204,7 @@ namespace NPIC_CARD_APP
                 Student s = _sample ?? new Student
                 {
                     StudentId = "000000", NameKh = "គោត្តនាម នាម", NameEn = "SAMPLE NAME", Gender = "M",
-                    DateOfBirth = "01/01/2005", Faculty = "Faculty", Level = "Level", Generation = "1", ValidUntil = "01/01/2030"
+                    DateOfBirth = "01-Jan-2005", Faculty = "Faculty", Level = "Level", Generation = "1", ValidUntil = "01-Jan-2030"
                 };
                 _front = CardPrinter.TrayImage(CardRenderer.RenderFront(s, _settings), _settings, _settings.RotateFront180);
                 _back = CardPrinter.TrayImage(CardRenderer.RenderBack(_settings), _settings, _settings.RotateBack180);

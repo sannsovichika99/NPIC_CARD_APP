@@ -25,7 +25,7 @@ namespace NPIC_CARD_APP.Services
     /// <item>CSV text with the same header as the CSV import.</item>
     /// </list>
     /// Field names are the CSV column names (<see cref="StudentColumns"/>). Case, '_' and '-' are ignored, so
-    /// <c>NPIC-ID</c>, <c>npicId</c> and the old <c>student_id</c> / <c>studentId</c> all mean NPIC-ID; the other old names (ValidUntil, …) still work. ISO dates (2007-03-15 or 2007-03-15T00:00:00Z) become dd/MM/yyyy.
+    /// <c>NPIC-ID</c>, <c>npicId</c> and the old <c>student_id</c> / <c>studentId</c> all mean NPIC-ID; the other old names (ValidUntil, …) still work. ISO dates (2007-03-15 or 2007-03-15T00:00:00Z) become dd-MMM-yyyy (15-Mar-2007).
     /// </summary>
     public static class ApiStudentLoader
     {
@@ -337,7 +337,7 @@ namespace NPIC_CARD_APP.Services
             if (value == null) return "";
             if (value is string) return (string)value;
             if (value is bool) return (bool)value ? "true" : "false";
-            if (value is DateTime) return ((DateTime)value).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+            if (value is DateTime) return AppDate.Format((DateTime)value);
 
             // { "faculty": { "id": 3, "name": "…" } } → the name
             var obj = value as Dictionary<string, object>;
@@ -348,14 +348,14 @@ namespace NPIC_CARD_APP.Services
             return formattable != null ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
         }
 
-        /// <summary>"2007-03-15", "2007-03-15T00:00:00Z" or "2007-03-15 00:00:00" → "15/03/2007"; anything else unchanged.</summary>
+        /// <summary>"2007-03-15", "2007-03-15T00:00:00Z" or "2007-03-15 00:00:00" → "15-Mar-2007"; anything else unchanged.</summary>
         private static string NormalizeDate(string text)
         {
             text = (text ?? "").Trim();
             DateTime date;
             if (text.Length >= 10 && (text.Length == 10 || text[10] == 'T' || text[10] == ' ') &&
                 DateTime.TryParseExact(text.Substring(0, 10), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
-                return date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+                return AppDate.Format(date);
             return text;
         }
 

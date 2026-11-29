@@ -14,7 +14,7 @@ namespace NPIC_CARD_APP.Services
     /// Reads students from an Excel workbook (.xlsx / .xlsm) without needing Excel or any extra library:
     /// an .xlsx file is a zip of XML parts, read here with System.IO.Compression + XmlReader.
     /// Uses the first visible worksheet whose header row has an 'NPIC-ID' column. The columns are the
-    /// same as for CSV import. Real Excel date cells in dob / start_date / end_date become dd/MM/yyyy.
+    /// same as for CSV import. Real Excel date cells in dob / start_date / end_date become dd-MMM-yyyy.
     /// </summary>
     public static class ExcelStudentLoader
     {
@@ -35,7 +35,7 @@ namespace NPIC_CARD_APP.Services
 
         /// <summary>
         /// The sheet <see cref="Load"/> reads, as text: the first visible worksheet whose header row has an 'NPIC-ID' column,
-        /// else the first one. Date cells of dob / start_date / end_date are already dd/MM/yyyy. Used by Load and by the
+        /// else the first one. Date cells of dob / start_date / end_date are already dd-MMM-yyyy. Used by Load and by the
         /// Excel Files page, so the page checks exactly what Load Students would read.
         /// </summary>
         /// <exception cref="InvalidDataException">An old .xls file, not a valid workbook (or password-protected), or no worksheets.</exception>
@@ -285,7 +285,7 @@ namespace NPIC_CARD_APP.Services
                 case "d":
                     DateTime iso;
                     return DateTime.TryParse(v, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out iso)
-                        ? iso.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : (v ?? "");
+                        ? AppDate.Format(iso) : (v ?? "");
                 default:
                     return FormatNumber(v);
             }
@@ -324,7 +324,7 @@ namespace NPIC_CARD_APP.Services
             return d.ToString(CultureInfo.InvariantCulture);
         }
 
-        /// <summary>Date cells are stored as day numbers (e.g. 39156 = 15/03/2007); the card expects dd/MM/yyyy.</summary>
+        /// <summary>Date cells are stored as day numbers (e.g. 39156 = 15-Mar-2007); the app shows them as dd-MMM-yyyy.</summary>
         private static void ConvertDateSerials(List<List<string>> rows, bool date1904)
         {
             int headerRow = 0;
@@ -344,7 +344,7 @@ namespace NPIC_CARD_APP.Services
                         serial < 1 || serial > 2958465)
                         continue;
                     if (date1904) serial += 1462;
-                    row[col] = DateTime.FromOADate(serial).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+                    row[col] = AppDate.Format(DateTime.FromOADate(serial));
                 }
             }
         }

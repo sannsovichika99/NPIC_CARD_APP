@@ -16,7 +16,7 @@ namespace NPIC_CARD_APP.Rendering
 
         private static readonly string[] DateFormats =
         {
-            "d/M/yyyy", "dd/MM/yyyy", "d-M-yyyy", "dd-MM-yyyy", "yyyy-MM-dd", "yyyy/MM/dd"
+            "d/M/yyyy", "dd/MM/yyyy", "d-M-yyyy", "dd-MM-yyyy", "yyyy-MM-dd", "yyyy/MM/dd", "dd-MMM-yyyy", "d-MMM-yyyy"
         };
 
         public static string Digits(string text)
@@ -34,7 +34,7 @@ namespace NPIC_CARD_APP.Rendering
                 CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
         }
 
-        /// <summary>24/01/2008 → ២៤ មករា ២០០៨ (other text is returned with Khmer digits).</summary>
+        /// <summary>24-Jan-2008 or 24/01/2008 → ២៤ មករា ២០០៨ (other text is returned with Khmer digits).</summary>
         public static string Date(string text)
         {
             DateTime d;
@@ -42,7 +42,7 @@ namespace NPIC_CARD_APP.Rendering
             return Digits(d.ToString("dd")) + " " + Months[d.Month - 1] + " " + Digits(d.Year.ToString());
         }
 
-        /// <summary>30/12/2027 → ផុតកំណត់ថ្ងៃទី៣០ ខែធ្នូ ឆ្នាំ២០២៧</summary>
+        /// <summary>30-Dec-2027 or 30/12/2027 → ផុតកំណត់ថ្ងៃទី៣០ ខែធ្នូ ឆ្នាំ២០២៧</summary>
         public static string Expiry(string text)
         {
             if (string.IsNullOrWhiteSpace(text)) return "";

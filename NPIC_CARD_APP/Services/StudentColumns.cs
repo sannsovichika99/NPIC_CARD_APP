@@ -34,7 +34,7 @@ namespace NPIC_CARD_APP.Services
         /// <summary>Columns of <see cref="All"/> that never show on the card: a list without them lacks nothing on the card.</summary>
         public static readonly string[] ListOnly = { FeeStatus };
 
-        /// <summary>Columns that hold a date (dd/MM/yyyy).</summary>
+        /// <summary>Columns that hold a date (dd-MMM-yyyy once loaded; dd/MM/yyyy and ISO are read too).</summary>
         public static readonly string[] Dates = { DateOfBirth, StartDate, EndDate };
 
         /// <summary>Header row of a new, empty student CSV.</summary>

@@ -48,7 +48,7 @@ namespace NPIC_CARD_APP.Rendering
         Uppercase,
         /// <summary>Digits as Khmer digits: 2025 → ២០២៥.</summary>
         KhmerDigits,
-        /// <summary>A dd/MM/yyyy date in Khmer: 24/01/2008 → ២៤ មករា ២០០៨.</summary>
+        /// <summary>A date in Khmer: 24-Jan-2008 (or 24/01/2008) → ២៤ មករា ២០០៨.</summary>
         KhmerDate
     }
 

@@ -8,7 +8,7 @@ namespace NPIC_CARD_APP.Services
     /// <summary>
     /// Writes an empty student list workbook (.xlsx) that <see cref="ExcelStudentLoader"/> can import:
     /// sheet "Students" = header row to fill in, sheet "Instructions" = what goes in each column.
-    /// Every Students cell is formatted as Text, so Excel keeps "15/03/2007" and "0012" exactly as typed
+    /// Every Students cell is formatted as Text, so Excel keeps "15-Mar-2007" and "0012" exactly as typed
     /// (no date / number conversion that depends on the PC's regional settings).
     /// </summary>
     public static class ExcelTemplateWriter
@@ -20,12 +20,12 @@ namespace NPIC_CARD_APP.Services
             new[] { StudentColumns.NameKh,      "Full name in Khmer",                                       "សុខ ចាន់ធីតា" },
             new[] { StudentColumns.NameEn,      "Full name in Latin letters",                               "Sok Chanthida" },
             new[] { StudentColumns.Gender,      "M / F / ប្រុស / ស្រី (pick from the list)",                  "F" },
-            new[] { StudentColumns.DateOfBirth, "Date of birth as dd/MM/yyyy",                              "15/03/2007" },
+            new[] { StudentColumns.DateOfBirth, "Date of birth as dd-MMM-yyyy",                             "15-Mar-2007" },
             new[] { StudentColumns.Faculty,     "Faculty / department",                                     "បច្ចេកវិទ្យាព័ត៌មាន" },
             new[] { StudentColumns.Degree,      "Degree / study level",                                     "ជាន់ខ្ពស់បច្ចេកទេស" },
             new[] { StudentColumns.Generation,  "Generation number",                                        "14" },
-            new[] { StudentColumns.StartDate,   "Card start date as dd/MM/yyyy",                            "01/01/2025" },
-            new[] { StudentColumns.EndDate,     "Card expiry date as dd/MM/yyyy",                           "30/12/2027" },
+            new[] { StudentColumns.StartDate,   "Card start date as dd-MMM-yyyy",                           "01-Jan-2025" },
+            new[] { StudentColumns.EndDate,     "Card expiry date as dd-MMM-yyyy",                          "30-Dec-2027" },
             new[] { StudentColumns.FeeStatus,   "Paid / Unpaid (pick from the list). Not printed: for the Gallery's Show filter", "Paid" }
         };
 
@@ -157,7 +157,7 @@ namespace NPIC_CARD_APP.Services
             int r = 1;
             Row(sb, r++, StyleTitle, "Card Studio — student list template");
             Row(sb, r++, 0, "1. Fill in the Students sheet: one student per row. Keep the header row (row 1) unchanged.");
-            Row(sb, r++, 0, "2. Type dates as dd/MM/yyyy, e.g. 15/03/2007. The columns are formatted as Text so Excel keeps them exactly as typed.");
+            Row(sb, r++, 0, "2. Type dates as dd-MMM-yyyy, e.g. 15-Mar-2007 (15/03/2007 also works). The columns are formatted as Text so Excel keeps them exactly as typed.");
             Row(sb, r++, 0, "3. Save the file in the Excel folder, then in Card Studio click  Import Students… → From Excel…  and load it.");
             r++;
 

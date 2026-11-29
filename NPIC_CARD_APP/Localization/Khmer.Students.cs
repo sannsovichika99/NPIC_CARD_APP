@@ -50,7 +50,7 @@ namespace NPIC_CARD_APP
             A("Generation", "ជំនាន់");
             A("Printed", "បានបោះពុម្ព");
             A("Missing — expected {0}.jpg / .png", "ខ្វះ — ត្រូវមាន {0}.jpg / .png");
-            A("Front {0}×, Back {1}×\nLast {2:yyyy-MM-dd HH:mm}", "មុខ {0}× ក្រោយ {1}×\nចុងក្រោយ {2:yyyy-MM-dd HH:mm}");
+            A("Front {0}×, Back {1}×\nLast {2}", "មុខ {0}× ក្រោយ {1}×\nចុងក្រោយ {2}");
             A("Could not open the photo", "មិនអាចបើករូបថតបានទេ");
             A("Could not open the folder", "មិនអាចបើកថតបានទេ");
 

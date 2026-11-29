@@ -169,10 +169,10 @@ namespace NPIC_CARD_APP.Services
         /// <summary>From this many days before the expiry date the app warns (window title, status bar).</summary>
         public const int WarnDays = 30;
 
-        /// <summary>Dates as the app shows them: 2027-10-18.</summary>
+        /// <summary>Dates as the app shows them: 18-Oct-2027 (see <see cref="AppDate"/>).</summary>
         public static string FormatDate(DateTime date)
         {
-            return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return AppDate.Format(date);
         }
 
         /// <summary>The saved serial in use ("" = none): the best of the license files (see <see cref="Check"/>).</summary>
@@ -411,7 +411,7 @@ namespace NPIC_CARD_APP.Services
                     DateTime old;
                     if (!replace && TryReadDate(path, out old) && old >= date) continue;
                     Directory.CreateDirectory(Path.GetDirectoryName(path));
-                    File.WriteAllText(path, FormatDate(date));
+                    File.WriteAllText(path, date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));   // read back by TryReadDate
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {

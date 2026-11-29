@@ -69,19 +69,32 @@ namespace NPIC_CARD_APP.Services
                     NameKh = Get(cells, map, StudentColumns.NameKh),
                     NameEn = Get(cells, map, StudentColumns.NameEn),
                     Gender = Get(cells, map, StudentColumns.Gender),
-                    DateOfBirth = Get(cells, map, StudentColumns.DateOfBirth),
+                    DateOfBirth = DateText(Get(cells, map, StudentColumns.DateOfBirth)),
                     Faculty = faculty != "" ? faculty : Get(cells, map, "Department"),
                     Level = Get(cells, map, StudentColumns.Degree),
                     Generation = Get(cells, map, StudentColumns.Generation),
-                    StartDate = Get(cells, map, StudentColumns.StartDate),
-                    ValidUntil = Get(cells, map, StudentColumns.EndDate)
+                    StartDate = DateText(Get(cells, map, StudentColumns.StartDate)),
+                    ValidUntil = DateText(Get(cells, map, StudentColumns.EndDate))
                 };
                 // Keep every column, so Card Designer custom fields can print columns the app does not know.
                 foreach (KeyValuePair<string, int> col in map)
-                    student.Columns[col.Key] = col.Value < cells.Count ? (cells[col.Value] ?? "").Trim() : "";
+                {
+                    string value = col.Value < cells.Count ? (cells[col.Value] ?? "").Trim() : "";
+                    student.Columns[col.Key] = Array.IndexOf(StudentColumns.Dates, col.Key) >= 0 ? DateText(value) : value;
+                }
                 students.Add(student);
             }
             return students;
+        }
+
+        /// <summary>
+        /// A student date as the app shows dates: 15/03/2007, 15-03-2007, 2007-03-15 … → 15-Mar-2007 (day first, as
+        /// <see cref="Rendering.KhmerText.TryParseDate"/> reads it). Text that is not such a date is kept as typed.
+        /// </summary>
+        internal static string DateText(string text)
+        {
+            DateTime d;
+            return Rendering.KhmerText.TryParseDate(text, out d) ? AppDate.Format(d) : text;
         }
 
         private static bool IsBlank(List<string> cells)

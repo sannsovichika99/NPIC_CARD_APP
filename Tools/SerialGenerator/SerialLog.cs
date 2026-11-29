@@ -2,7 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Text;
+using System.Text;
+using NPIC_CARD_APP.Services;
 
 namespace CardStudio.SerialGenerator
 {
@@ -31,10 +32,16 @@ namespace CardStudio.SerialGenerator
             }
         }
 
-        /// <summary>"2027-10-18" or "never" (also for old log lines without the column).</summary>
+        /// <summary>"18-Oct-2027" or "never" (also for old log lines without the column).</summary>
         public string ExpiresText
         {
-            get { return ExpiryDate == null ? Never : Expires; }
+            get { return ExpiryDate == null ? Never : AppDate.Format(ExpiryDate.Value); }
+        }
+
+        /// <summary>When it was made, as the app shows dates: 29-Nov-2026 14:05.</summary>
+        public string DateText
+        {
+            get { return AppDate.Reformat(Date); }
         }
 
         public bool IsExpired

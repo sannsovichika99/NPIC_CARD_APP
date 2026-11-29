@@ -509,7 +509,7 @@ namespace NPIC_CARD_APP
             {
                 List<BackupFile> made = BackupService.List();
                 backups.Contents = Plural(made.Count, "backup") +
-                    (made.Count > 0 ? "  ·  " + Lang.T("newest") + " " + made[0].Created.ToString("yyyy-MM-dd HH:mm") +
+                    (made.Count > 0 ? "  ·  " + Lang.T("newest") + " " + AppDate.FormatWithTime(made[0].Created) +
                                       "  ·  " + FormatSize(made.Sum(b => b.Size)) : "");
             }
             backups.ChangeHint = "Open Backup & Restore… with Ctrl+Shift+B.";

@@ -691,12 +691,12 @@ namespace NPIC_CARD_APP
             w.Key("name_kh", T("Name in Khmer.", "ឈ្មោះជាអក្សរខ្មែរ។"));
             w.Key("name_en", T("Name in Latin letters (printed in capitals).", "ឈ្មោះជាអក្សរឡាតាំង (បោះពុម្ពជាអក្សរធំ)។"));
             w.Key("gender", T("M / F (or the Khmer words).", "M / F (ឬ ប្រុស / ស្រី)។"));
-            w.Key("dob", T("Date of birth, dd/MM/yyyy, e.g. 17/11/2002.", "ថ្ងៃខែឆ្នាំកំណើត dd/MM/yyyy ឧ. 17/11/2002។"));
+            w.Key("dob", T("Date of birth, dd-MMM-yyyy, e.g. 17-Nov-2002 (17/11/2002 also works).", "ថ្ងៃខែឆ្នាំកំណើត dd-MMM-yyyy ឧ. 17-Nov-2002 (17/11/2002 ក៏បាន)។"));
             w.Key("faculty", T("Faculty / department.", "មហាវិទ្យាល័យ / ដេប៉ាតឺម៉ង់។"));
             w.Key("degree", T("Degree / study level.", "សញ្ញាបត្រ / កម្រិតសិក្សា។"));
             w.Key("gen_no", T("Generation number.", "ជំនាន់ទី។"));
-            w.Key("start_date", T("Card start date, dd/MM/yyyy.", "ថ្ងៃចាប់ផ្ដើមកាត dd/MM/yyyy។"));
-            w.Key("end_date", T("Expiry date, dd/MM/yyyy.", "ថ្ងៃផុតកំណត់ dd/MM/yyyy។"));
+            w.Key("start_date", T("Card start date, dd-MMM-yyyy.", "ថ្ងៃចាប់ផ្ដើមកាត dd-MMM-yyyy។"));
+            w.Key("end_date", T("Expiry date, dd-MMM-yyyy.", "ថ្ងៃផុតកំណត់ dd-MMM-yyyy។"));
             w.Key("fee_status", T("Optional. Paid / Unpaid (or បានបង់ / មិនទាន់បង់). Not printed: the Gallery's Show filter " +
                                   "lists the students who paid or not. A blank cell counts as not paid.",
                                   "ស្រេចចិត្ត។ Paid / Unpaid (ឬ បានបង់ / មិនទាន់បង់)។ មិនបោះពុម្ពលើកាតទេ៖ តម្រង បង្ហាញ ក្នុង Gallery " +
@@ -1096,9 +1096,9 @@ namespace NPIC_CARD_APP
             {
                 using (Process me = Process.GetCurrentProcess())
                     w.Row(T("Running", "កំពុងដំណើរការ"), T(
-                        (Environment.Is64BitProcess ? "64-bit" : "32-bit") + "  ·  since " + me.StartTime.ToString("yyyy-MM-dd HH:mm") +
+                        (Environment.Is64BitProcess ? "64-bit" : "32-bit") + "  ·  since " + AppDate.FormatWithTime(me.StartTime) +
                         "  ·  " + Bytes(me.WorkingSet64) + " memory in use",
-                        (Environment.Is64BitProcess ? "64-bit" : "32-bit") + "  ·  តាំងពី " + me.StartTime.ToString("yyyy-MM-dd HH:mm") +
+                        (Environment.Is64BitProcess ? "64-bit" : "32-bit") + "  ·  តាំងពី " + AppDate.FormatWithTime(me.StartTime) +
                         "  ·  ប្រើអង្គចងចាំ " + Bytes(me.WorkingSet64)));
             }
             catch (Exception) { }
@@ -1157,7 +1157,7 @@ namespace NPIC_CARD_APP
                 : T("Off", "បិទ"));
             w.Row(T("Last checked", "ពិនិត្យចុងក្រោយ"), _settings.LastUpdateCheck == DateTime.MinValue
                 ? T("Never", "មិនដែល")
-                : _settings.LastUpdateCheck.ToString("yyyy-MM-dd HH:mm"));
+                : AppDate.FormatWithTime(_settings.LastUpdateCheck));
             if (!string.IsNullOrEmpty(_settings.SkippedUpdateVersion))
                 w.Row(T("Skipped version", "កំណែដែលបានរំលង"), _settings.SkippedUpdateVersion);
 
@@ -1280,7 +1280,7 @@ namespace NPIC_CARD_APP
                 T("not saved yet", "មិនទាន់រក្សាទុក"));
             if (File.Exists(AppSettings.BackupFilePath))
                 w.Row(T("Settings backup", "ការបម្រុងទុកការកំណត់"), AppSettings.BackupFilePath + "  ·  " +
-                      File.GetLastWriteTime(AppSettings.BackupFilePath).ToString("yyyy-MM-dd HH:mm"));
+                      AppDate.FormatWithTime(File.GetLastWriteTime(AppSettings.BackupFilePath)));
             w.Row(T("Print history", "ប្រវត្តិបោះពុម្ព"), PrintHistory.FilePath, !File.Exists(PrintHistory.FilePath),
                 T("nothing printed yet", "មិនទាន់បោះពុម្ពអ្វីទេ"));
             string rfid = RfidCardWriter.FilePath(_settings);

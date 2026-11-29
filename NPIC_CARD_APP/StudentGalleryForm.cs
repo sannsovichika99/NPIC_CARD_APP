@@ -711,7 +711,7 @@ namespace NPIC_CARD_APP
             if (c == null || (c.Front == 0 && c.Back == 0)) AddField("Printed", Lang.T("Not printed yet"), TextMuted);
             else
                 AddField("Printed",
-                    Lang.F("Front {0}×, Back {1}×\nLast {2:yyyy-MM-dd HH:mm}", c.Front, c.Back, c.Last),
+                    Lang.F("Front {0}×, Back {1}×\nLast {2}", c.Front, c.Back, AppDate.FormatWithTime(c.Last)),
                     c.Front > 0 && c.Back > 0 ? Success : Warning);
 
             _fields.ResumeLayout(true);

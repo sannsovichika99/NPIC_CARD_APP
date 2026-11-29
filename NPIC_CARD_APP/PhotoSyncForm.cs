@@ -509,7 +509,7 @@ namespace NPIC_CARD_APP
                         f.Name,
                         item.StudentId == null ? "—" : item.StudentId + (string.IsNullOrEmpty(item.StudentName) ? "" : "  " + item.StudentName),
                         f.Size > 0 ? Math.Max(1, (f.Size + 512) / 1024) + " KB" : "",
-                        f.Modified.HasValue ? f.Modified.Value.ToString("yyyy-MM-dd") : "",
+                        f.Modified.HasValue ? AppDate.Format(f.Modified.Value) : "",
                         "")];
                     row.Tag = item;
                     row.DefaultCellStyle.BackColor = n++ % 2 == 1 ? SurfaceAlt : Surface;
