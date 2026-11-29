@@ -3385,14 +3385,15 @@ namespace NPIC_CARD_APP
         /// <summary>Folders page: every folder the app uses. A new Photo Folder chosen there is saved and shown here.</summary>
         private void ShowFolders()
         {
-            bool photoFolderChanged;
+            bool photoFolderChanged, settingsChanged;
             using (var form = new FolderManagerForm(_settings))
             {
                 form.ShowDialog(this);
                 photoFolderChanged = form.PhotoFolderChanged;
+                settingsChanged = form.SettingsChanged;
             }
+            if (settingsChanged) SaveSettings(false);   // e.g. the Telegram bot folder
             if (!photoFolderChanged) return;
-            SaveSettings(false);
             UpdatePreview();
             SetStatus("Photo folder: " + _settings.PhotoFolder);
         }

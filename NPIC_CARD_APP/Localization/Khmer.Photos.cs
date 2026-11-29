@@ -250,6 +250,14 @@ namespace NPIC_CARD_APP
             A("Untouched photos kept by Remove Background… so Restore can bring them back. Created on first use.",
                 "រូបថតមិនទាន់កែ ដែល លុបផ្ទៃខាងក្រោយ… រក្សាទុក ដើម្បីឱ្យ ស្ដារ អាចយកមកវិញ។ បង្កើតនៅពេលប្រើលើកដំបូង។");
             A("OneDrive photos", "រូបថត OneDrive");
+            A("Telegram bot", "Telegram bot");
+            A("Telegram bot folder", "ថត Telegram bot");
+            A("Folder of the Telegram bot: its program, the files students send it and its data. Default: the TelegramBot folder in the app data folder.",
+                "ថតរបស់ Telegram bot៖ កម្មវិធីរបស់វា ឯកសារដែលនិស្សិតផ្ញើមក និងទិន្នន័យរបស់វា។ លំនាំដើម៖ ថត TelegramBot ក្នុងថតទិន្នន័យកម្មវិធី។");
+            A("Folder of the Telegram bot (its program, uploads and data)", "ថតរបស់ Telegram bot (កម្មវិធី ឯកសារផ្ញើមក និងទិន្នន័យ)");
+            A("Choose another with Change…, or go back with Use Default.", "ជ្រើសថតផ្សេងដោយ ផ្លាស់ប្ដូរ… ឬត្រឡប់ទៅលំនាំដើមវិញដោយ ប្រើលំនាំដើម។");
+            A("Use the default folder of the selected row (Photo folder or Telegram bot folder) in the app data folder:",
+                "ប្រើថតលំនាំដើមនៃជួរដែលបានជ្រើស (ថតរូបថត ឬថត Telegram bot) ក្នុងថតទិន្នន័យកម្មវិធី៖");
             A("Online — sign-in needed", "អនឡាញ — ត្រូវចូលគណនី");
             A("OneDrive share link that OneDrive Photos… downloads student photos from.",
                 "តំណចែករំលែក OneDrive ដែល រូបថត OneDrive… ទាញយករូបថតនិស្សិតពី។");
