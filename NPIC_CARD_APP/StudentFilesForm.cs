@@ -1167,7 +1167,7 @@ namespace NPIC_CARD_APP
 
         // ===================== Data =====================
         /// <summary>The chosen folder, else the folder of the last student file (if it is of this type); null when neither is set.</summary>
-        private static string ResolveFolder(AppSettings s, StudentFileKind kind)
+        internal static string ResolveFolder(AppSettings s, StudentFileKind kind)
         {
             string folder = (kind.GetFolder(s) ?? "").Trim();
             if (folder.Length == 0 && !string.IsNullOrEmpty(s.LastCsvPath))

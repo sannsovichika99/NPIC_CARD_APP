@@ -36,6 +36,7 @@ namespace NPIC_CARD_APP
             Activation();
             Services();
             Mobile();
+            Reports();
             Dictionary<string, string> d = _d;
             _d = null;
             return d;

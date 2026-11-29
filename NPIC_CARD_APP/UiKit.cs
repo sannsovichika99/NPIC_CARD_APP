@@ -166,6 +166,8 @@ namespace NPIC_CARD_APP
 
         public const string IcoPhone = "";   // CellPhone: Mobile App…
 
+        public const string IcoReport = "", IcoGroup = "";   // ReportDocument / Group: Report menu
+
         // Popup header / message icons
         public const string IcoInfo = "", IcoWarning = "", IcoError = "", IcoQuestion = "",
             IcoLocation = "", IcoMove = "";

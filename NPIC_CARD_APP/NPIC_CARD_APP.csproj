@@ -66,6 +66,7 @@
     <Compile Include="Localization\Khmer.Activation.cs" />
     <Compile Include="Localization\Khmer.Services.cs" />
     <Compile Include="Localization\Khmer.Mobile.cs" />
+    <Compile Include="Localization\Khmer.Reports.cs" />
     <Compile Include="..\Version.cs">
       <Link>Version.cs</Link>
     </Compile>
@@ -188,6 +189,9 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="StudentFileKind.cs" />
+    <Compile Include="StudentReportForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="HelpForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -201,6 +205,7 @@
     <Compile Include="Services\CsvStudentLoader.cs" />
     <Compile Include="Services\ExcelStudentLoader.cs" />
     <Compile Include="Services\ExcelTemplateWriter.cs" />
+    <Compile Include="Services\ReportExcelWriter.cs" />
     <Compile Include="Services\GoogleDrivePhotoSync.cs" />
     <Compile Include="Services\AppDate.cs" />
     <Compile Include="Services\LicenseService.cs" />

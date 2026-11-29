@@ -313,6 +313,15 @@ namespace NPIC_CARD_APP
             AddCommand(card, "PDF Designer…", Theme.IcoEdit, ShowPdfDesigner, "Ctrl+Shift+T",
                 "Design your own PDF page: write text anywhere, add tables and pictures, move and clone them (Ctrl+Shift+T)");
 
+            // Report: fully paid students with / without a photo, read from the workbooks of the Excel Files folder.
+            ToolStripMenuItem report = TopMenu("Report");
+            AddCommand(report, "Photo Report — All Files…", Theme.IcoReport, () => ShowStudentReport(StudentReportMode.AllFiles),
+                "Ctrl+Shift+1", "Fully paid students with and without a photo, over every Excel file together (Ctrl+Shift+1)");
+            AddCommand(report, "Photo Report — By File…", StudentFileKind.Excel.Glyph, () => ShowStudentReport(StudentReportMode.ByFile),
+                "Ctrl+Shift+2", "Fully paid students with and without a photo, one line per Excel file (Ctrl+Shift+2)");
+            AddCommand(report, "Photo Report — By Faculty…", Theme.IcoGroup, () => ShowStudentReport(StudentReportMode.ByFaculty),
+                "Ctrl+Shift+3", "Fully paid students with and without a photo, one line per faculty (Ctrl+Shift+3)");
+
             ToolStripMenuItem app = TopMenu("App");
             AddCommand(app, "Mobile App…", Theme.IcoPhone, ShowMobileLink, "Ctrl+Shift+M",
                 "Connect the Card Studio phone app over Wi-Fi: browse data, take student photos, check printed cards (Ctrl+Shift+M)");
@@ -326,6 +335,7 @@ namespace NPIC_CARD_APP
 
             bar.Items.Add(data);
             bar.Items.Add(card);
+            bar.Items.Add(report);
             bar.Items.Add(app);
             return bar;
         }
@@ -2744,6 +2754,9 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Shift | Keys.X: ShowStudentFiles(StudentFileKind.Excel); return true;
                 case Keys.Control | Keys.Shift | Keys.E: DriverSetup(); return true;
                 case Keys.Control | Keys.Shift | Keys.R: ShowRfidList(); return true;
+                case Keys.Control | Keys.Shift | Keys.D1: ShowStudentReport(StudentReportMode.AllFiles); return true;
+                case Keys.Control | Keys.Shift | Keys.D2: ShowStudentReport(StudentReportMode.ByFile); return true;
+                case Keys.Control | Keys.Shift | Keys.D3: ShowStudentReport(StudentReportMode.ByFaculty); return true;
                 case Keys.Control | Keys.Shift | Keys.M: ShowMobileLink(); return true;
                 case Keys.Control | Keys.Shift | Keys.I: ShowHelp(HelpForm.Page.SystemInfo); return true;
                 case Keys.Control | Keys.U: ShowUpdates(); return true;
@@ -3463,6 +3476,16 @@ namespace NPIC_CARD_APP
             if (loadAll != null) LoadStudents(loadAll);      // also saves the settings
             else if (load != null) LoadStudents(load);
             else if (settingsChanged) SaveSettings(false);   // new folder, or the loaded file was renamed
+        }
+
+        /// <summary>
+        /// Report menu: fully paid students with and without a photo, from every workbook of the Excel Files folder
+        /// (not the list loaded here), as one list, by file or by faculty.
+        /// </summary>
+        private void ShowStudentReport(StudentReportMode mode)
+        {
+            using (var form = new StudentReportForm(_settings, mode))
+                form.ShowDialog(this);
         }
 
         /// <summary>Photo + details gallery of the loaded students; the student chosen there is selected here.</summary>
