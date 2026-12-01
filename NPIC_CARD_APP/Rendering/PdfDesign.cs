@@ -606,6 +606,7 @@ namespace NPIC_CARD_APP.Rendering
     ///   {student_id} {StudentId} {NameKh} … {ValidUntil} work too), any column
     ///   header of the list ({Phone}), and {No} (record / row number), {Count} (records), {Date} (today), {Page} {Pages}.
     /// A format after a colon: {DateOfBirth:KhmerDate}, {StudentId:KhmerDigits}, {NameEn:Upper}, {Gender:KhmerGender}.
+    /// {Gender:Male} / {Gender:Female} are student counts (see <see cref="CountFields"/>), not formats.
     /// A field that cannot be filled (no data chosen, a name the list does not have) stays as it was typed, so it shows.
     /// </summary>
     public sealed class PdfFieldContext
@@ -618,6 +619,25 @@ namespace NPIC_CARD_APP.Rendering
 
         /// <summary>Fields that do not come from the list.</summary>
         public static readonly string[] SpecialFields = { "No", "Count", "Date", "Page", "Pages" };
+
+        /// <summary>
+        /// Student counts of the whole chosen data (before the Data ▾ › Filter), filled from <see cref="Totals"/>:
+        /// name and what it counts. {Count} is the number of records used (after the filter).
+        /// </summary>
+        public static readonly string[][] CountFields =
+        {
+            new[] { "CountAll", "All students" },
+            new[] { "CountPaid", "Fully paid" },
+            new[] { "CountNotPaid", "Not fully paid" },
+            new[] { "CountPhoto", "Has photo" },
+            new[] { "CountNoPhoto", "Missing photo" },
+            new[] { "CountReady", "Fully paid and has a photo" },
+            new[] { "CountPaidNoPhoto", "Fully paid, missing photo" },
+            new[] { "CountPrinted", "Card printed" },
+            new[] { "CountNotPrinted", "Card not printed yet" },
+            new[] { "Gender:Male", "Male" },
+            new[] { "Gender:Female", "Female" }
+        };
 
         public static readonly string[] Formats = { "Upper", "KhmerDigits", "KhmerDate", "KhmerGender" };
 
@@ -642,6 +662,9 @@ namespace NPIC_CARD_APP.Rendering
 
         public DateTime Today { get; set; }
 
+        /// <summary>{CountPaid}, {CountPhoto}… (see <see cref="CountFields"/>); null = unknown, they stay as typed.</summary>
+        public IDictionary<string, int> Totals { get; set; }
+
         /// <summary>The same context for another record (row of a data table, or the next copy of the design).</summary>
         public PdfFieldContext For(Student record, int number)
         {
@@ -663,9 +686,25 @@ namespace NPIC_CARD_APP.Rendering
             if (string.IsNullOrEmpty(text) || text.IndexOf('{') < 0) return text ?? "";
             return Token.Replace(text, m =>
             {
-                string value = Value(m.Groups[1].Value.Trim());
-                return value == null ? m.Value : Format(value, m.Groups[2].Value);
+                string name = m.Groups[1].Value.Trim(), format = m.Groups[2].Value;
+                string count = CountWithFormat(name, format, m.Value);
+                if (count != null) return count;
+                string value = Value(name);
+                return value == null ? m.Value : Format(value, format);
             });
+        }
+
+        /// <summary>
+        /// {Gender:Male} / {Gender:Female} (also {Sex:Female}…): a student count of <see cref="Totals"/>, not a format of the
+        /// record's gender. They stay as typed while there is no data. Null for every other field.
+        /// </summary>
+        private string CountWithFormat(string name, string format, string typed)
+        {
+            if (format.Length == 0) return null;
+            string key = (StudentColumns.Find(name) == StudentColumns.Gender ? "Gender" : name) + ":" + format;
+            if (!CountFields.Any(c => string.Equals(c[0], key, StringComparison.OrdinalIgnoreCase))) return null;
+            int total;
+            return Totals != null && Totals.TryGetValue(key, out total) ? total.ToString(CultureInfo.InvariantCulture) : typed;
         }
 
         private string Value(string name)
@@ -678,6 +717,8 @@ namespace NPIC_CARD_APP.Rendering
                 case "page": return Page > 0 ? Page.ToString(CultureInfo.InvariantCulture) : null;
                 case "pages": return Pages > 0 ? Pages.ToString(CultureInfo.InvariantCulture) : null;
             }
+            int total;
+            if (Totals != null && Totals.TryGetValue(name, out total)) return total.ToString(CultureInfo.InvariantCulture);
             return Record == null ? null : FieldOf(Record, name);
         }
 
@@ -1167,9 +1208,9 @@ namespace NPIC_CARD_APP.Rendering
         /// Writes the whole design as a PDF file, with its fields filled from <paramref name="records"/> (see
         /// <see cref="BuildPages"/>). Returns the number of pages written.
         /// </summary>
-        public static int Export(PdfDesign design, string path, IList<Student> records = null)
+        public static int Export(PdfDesign design, string path, IList<Student> records = null, IDictionary<string, int> totals = null)
         {
-            List<List<PdfItem>> pages = BuildPages(design, records);
+            List<List<PdfItem>> pages = BuildPages(design, records, totals);
             SizeF page = design.PageMm;
             using (var pdf = new PdfWriter(path, design.Name))
             {
@@ -1193,19 +1234,23 @@ namespace NPIC_CARD_APP.Rendering
         ///     objects inside the top or bottom margin (page numbers, running titles) stay put and repeat on the new pages;
         ///   - {Page} / {Pages} count the pages of the copy they are on.
         /// </summary>
-        public static List<List<PdfItem>> BuildPages(PdfDesign design, IList<Student> records)
+        /// <param name="totals">{CountPaid}, {CountPhoto}… (<see cref="PdfFieldContext.CountFields"/>); null = they stay as typed.</param>
+        public static List<List<PdfItem>> BuildPages(PdfDesign design, IList<Student> records, IDictionary<string, int> totals = null)
         {
             design.Normalize();
             records = records ?? new Student[0];
             var output = new List<List<PdfItem>>();
             if (design.OnePerRecord && records.Count > 0)
             {
-                var each = new PdfFieldContext { Count = records.Count };
+                var each = new PdfFieldContext { Count = records.Count, Totals = totals };
                 for (int i = 0; i < records.Count; i++) AddCopy(output, design, records, each.For(records[i], i + 1));
             }
             else
             {
-                var once = new PdfFieldContext { Record = records.Count > 0 ? records[0] : null, Count = records.Count > 0 ? records.Count : -1 };
+                var once = new PdfFieldContext
+                {
+                    Record = records.Count > 0 ? records[0] : null, Count = records.Count > 0 ? records.Count : -1, Totals = totals
+                };
                 AddCopy(output, design, records, once);
             }
             return output;

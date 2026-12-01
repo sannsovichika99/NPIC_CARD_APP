@@ -79,6 +79,21 @@ namespace NPIC_CARD_APP.Services
         /// <summary>Grey background behind the table's header row.</summary>
         public bool ShadeHeader { get; set; }
 
+        /// <summary>Choices of the "Students to show" drop-down (any other whole number can be typed).</summary>
+        public static readonly int[] StudentCounts = { 10, 20, 50, 100, 200 };
+
+        public const int MaxStudentsLimit = 100000;
+
+        /// <summary>How many students the list shows: the first ones of the choice, in list order. 0 = all.</summary>
+        public int MaxStudents { get; set; }
+
+        /// <summary>The students the list prints: all of them, or the first <see cref="MaxStudents"/>.</summary>
+        public List<Student> Shown(List<Student> students)
+        {
+            if (students == null) return new List<Student>();
+            return MaxStudents > 0 && students.Count > MaxStudents ? students.Take(MaxStudents).ToList() : students;
+        }
+
         /// <summary>
         /// The table's columns, left to right. Null or empty = the standard columns (<see cref="ListFields.DefaultColumns"/>).
         /// Not filled in by the constructor: XmlSerializer adds to an existing list instead of replacing it.

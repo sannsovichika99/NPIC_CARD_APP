@@ -46,6 +46,12 @@ namespace NPIC_CARD_APP
         /// <summary>Where the data fields get their values.</summary>
         private enum DataChoice { None, List, Picked, File }
 
+        /// <summary>Data ▾ › Filter: which records of the data are used (each kind can be combined with the others).</summary>
+        private enum FeeFilter { Any, Paid, NotPaid }
+        private enum PhotoFilter { Any, Has, Missing }
+        private enum PrintFilter { Any, Printed, NotPrinted, FrontNotPrinted }
+        private enum GenderFilter { Any, Male, Female }
+
         private readonly AppSettings _settings;
         private PdfDesign _doc;
         private int _page;
@@ -70,6 +76,18 @@ namespace NPIC_CARD_APP
         private int _record;               // the record shown on the page
         private bool _showFieldNames;      // show {NameKh} instead of the record's values
         private PdfFieldContext _fields;   // what the page fills the fields with (null = field names)
+
+        // Filter of the data (fee_status, photo in the photo folder, card printed, gender); the same rules as the Student Gallery
+        private FeeFilter _feeFilter;
+        private PhotoFilter _photoFilter;
+        private PrintFilter _printFilter;
+        private GenderFilter _genderFilter;
+        private List<Student> _filtered, _filteredFrom;   // the filtered records, and the list they were taken from
+        private readonly Dictionary<string, bool> _hasPhoto = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        private HashSet<string> _printedIds;              // both card sides printed (null = history not read yet)
+        private HashSet<string> _frontPrintedIds;         // the front side printed (read together with _printedIds)
+        private Dictionary<string, int> _totals;          // {CountPaid}, {CountPhoto}… of _totalsFrom
+        private List<Student> _totalsFrom;
 
         // Preview (F5): the pages as Export writes them. A data table is filled with every record and, when the list is
         // longer than the page, continues on the next pages (header repeated). Read only: F5 / Esc goes back to editing.
@@ -1595,7 +1613,11 @@ namespace NPIC_CARD_APP
             _canvas.EndTextEdit();
             FlushPending();
             List<Student> records = Records;
-            if (records.Count == 0 && _doc.UsesData() &&
+            bool filteredOut = records.Count == 0 && Filtering && SourceRecords.Count > 0;
+            if (filteredOut && _doc.UsesData() &&
+                !Confirm(Lang.F("No record matches the filter: {0}", FilterName()) + "\n\n" +
+                         Lang.T("Student counts ({CountPaid}…) are still printed; the other fields print as they are typed. Export anyway?"))) return;
+            if (!filteredOut && records.Count == 0 && _doc.UsesData() &&
                 !Confirm(Lang.T("This design has data fields, but no data is chosen: they will print as they are typed ({NameKh}…).") +
                          "\n\n" + Lang.T("Choose the data with Data ▾. Export anyway?"))) return;
             using (var dlg = new SaveFileDialog
@@ -1616,7 +1638,7 @@ namespace NPIC_CARD_APP
                         _status.Text = Lang.F("Writing the PDF for {0} records…", records.Count);
                         _status.Update();
                     }
-                    pages = PdfDesignRenderer.Export(_doc.Clone(), path, _doc.UsesData() ? records : null);
+                    pages = PdfDesignRenderer.Export(_doc.Clone(), path, _doc.UsesData() ? records : null, Totals);
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ExternalException ||
                                            ex is OutOfMemoryException || ex is ArgumentException)
@@ -1674,7 +1696,7 @@ namespace NPIC_CARD_APP
             Cursor = Cursors.WaitCursor;
             try
             {
-                _previewPages = PdfDesignRenderer.BuildPages(_doc.Clone(), _doc.UsesData() ? records : null);
+                _previewPages = PdfDesignRenderer.BuildPages(_doc.Clone(), _doc.UsesData() ? records : null, Totals);
             }
             catch (Exception ex) when (ex is OutOfMemoryException || ex is ArgumentException || ex is ExternalException)
             {
@@ -1730,8 +1752,25 @@ namespace NPIC_CARD_APP
 
         // ===================== Data =====================
 
-        /// <summary>The records the fields are filled from (empty = no data).</summary>
+        /// <summary>The records the fields are filled from, after the filter (empty = no data).</summary>
         private List<Student> Records
+        {
+            get
+            {
+                List<Student> source = SourceRecords;
+                if (!Filtering) return source;
+                if (_filtered == null || !ReferenceEquals(_filteredFrom, source))
+                {
+                    bool hasFee = FeeStatus.ListHasColumn(source);
+                    _filtered = source.Where(s => Passes(s, hasFee, _feeFilter, _photoFilter, _printFilter, _genderFilter)).ToList();
+                    _filteredFrom = source;
+                }
+                return _filtered;
+            }
+        }
+
+        /// <summary>Every record of the chosen data, before the filter.</summary>
+        private List<Student> SourceRecords
         {
             get
             {
@@ -1743,6 +1782,232 @@ namespace NPIC_CARD_APP
                     default: return new List<Student>();
                 }
             }
+        }
+
+        private bool Filtering
+        {
+            get
+            {
+                return _feeFilter != FeeFilter.Any || _photoFilter != PhotoFilter.Any || _printFilter != PrintFilter.Any ||
+                       _genderFilter != GenderFilter.Any;
+            }
+        }
+
+        /// <param name="hasFee">The list has a fee_status column. Without it the fee choices match nobody (as in the Gallery):
+        /// everyone would otherwise look "not paid".</param>
+        private bool Passes(Student s, bool hasFee, FeeFilter fee, PhotoFilter photo, PrintFilter print, GenderFilter gender)
+        {
+            if (fee != FeeFilter.Any && (!hasFee || FeeStatus.IsPaid(s) != (fee == FeeFilter.Paid))) return false;
+            if (photo != PhotoFilter.Any && HasPhoto(s) != (photo == PhotoFilter.Has)) return false;
+            if (gender != GenderFilter.Any && GenderOf(s) != gender) return false;
+            if (print == PrintFilter.FrontNotPrinted) return !IsFrontPrinted(s);
+            if (print != PrintFilter.Any && IsPrinted(s) != (print == PrintFilter.Printed)) return false;
+            return true;
+        }
+
+        /// <summary>M / Male / ប្រុស → Male, F / Female / ស្រី → Female; anything else (empty, typo) → Any, which neither choice matches.</summary>
+        private static GenderFilter GenderOf(Student s)
+        {
+            string g = KhmerText.Gender(s.Gender).Trim();
+            if (g == "ប្រុស" || g == "ប") return GenderFilter.Male;
+            if (g == "ស្រី" || g == "ស") return GenderFilter.Female;
+            return GenderFilter.Any;
+        }
+
+        /// <summary>{NPIC-ID}.jpg / .png… is in the photo folder (Settings), as on the card.</summary>
+        private bool HasPhoto(Student s)
+        {
+            string id = (s.StudentId ?? "").Trim();
+            if (id.Length == 0) return false;
+            bool has;
+            if (!_hasPhoto.TryGetValue(id, out has))
+                _hasPhoto[id] = has = CardRenderer.FindPhoto((_settings.PhotoFolder ?? "").Trim(), id) != null;
+            return has;
+        }
+
+        /// <summary>Both sides of the student's card are in the print history.</summary>
+        private bool IsPrinted(Student s)
+        {
+            LoadPrintHistory();
+            return _printedIds.Contains((s.StudentId ?? "").Trim());
+        }
+
+        /// <summary>The front side of the student's card is in the print history (the back may or may not be).</summary>
+        private bool IsFrontPrinted(Student s)
+        {
+            LoadPrintHistory();
+            return _frontPrintedIds.Contains((s.StudentId ?? "").Trim());
+        }
+
+        /// <summary>Reads the print history once into <see cref="_printedIds"/> and <see cref="_frontPrintedIds"/>.</summary>
+        private void LoadPrintHistory()
+        {
+            if (_printedIds != null && _frontPrintedIds != null) return;
+            _printedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            _frontPrintedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                foreach (IGrouping<string, PrintRecord> g in PrintHistory.Load().GroupBy(r => (r.StudentId ?? "").Trim(), StringComparer.OrdinalIgnoreCase))
+                {
+                    if (g.Key.Length == 0) continue;
+                    bool front = g.Any(r => r.IsFront);
+                    if (front) _frontPrintedIds.Add(g.Key);
+                    if (front && g.Any(r => r.IsBack)) _printedIds.Add(g.Key);
+                }
+            }
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
+            {
+                // Unreadable history: nobody counts as printed
+            }
+        }
+
+        /// <summary>Changes the fee / photo / card filter and keeps the gender filter.</summary>
+        private void SetFilter(FeeFilter fee, PhotoFilter photo, PrintFilter print)
+        {
+            SetFilter(fee, photo, print, _genderFilter);
+        }
+
+        private void SetFilter(FeeFilter fee, PhotoFilter photo, PrintFilter print, GenderFilter gender)
+        {
+            _canvas.EndTextEdit();
+            _feeFilter = fee;
+            _photoFilter = photo;
+            _printFilter = print;
+            _genderFilter = gender;
+            // Read the photo folder and the print history again: photos may have been added since
+            _hasPhoto.Clear();
+            _printedIds = null;
+            _frontPrintedIds = null;
+            _filtered = null;
+            _totals = null;
+            _record = 0;
+            RefreshFields();
+            int all = SourceRecords.Count, shown = Records.Count;
+            _status.Text = !Filtering ? Lang.F("Filter off: all {0} records are used.", all)
+                : !FeeStatus.ListHasColumn(SourceRecords) && fee != FeeFilter.Any
+                    ? Lang.T("This data has no fee_status column (Paid / Unpaid): the fee filter matches nobody.")
+                    : Lang.F("{0} of {1} records match the filter: {2}", shown, all, FilterName());
+        }
+
+        /// <summary>
+        /// {CountAll}, {CountPaid}, {CountPhoto}… over every record of the chosen data (the filter does not change them, so a
+        /// summary can say "45 of 120 fully paid"); null when there is no data.
+        /// </summary>
+        private Dictionary<string, int> Totals
+        {
+            get
+            {
+                List<Student> source = SourceRecords;
+                if (source.Count == 0) return null;
+                if (_totals != null && ReferenceEquals(_totalsFrom, source)) return _totals;
+                bool hasFee = FeeStatus.ListHasColumn(source);
+                int all = 0, paid = 0, notPaid = 0, photo = 0, ready = 0, printed = 0, male = 0, female = 0;
+                foreach (Student s in source)
+                {
+                    all++;
+                    GenderFilter g = GenderOf(s);
+                    if (g == GenderFilter.Male) male++;
+                    else if (g == GenderFilter.Female) female++;
+                    bool p = hasFee && FeeStatus.IsPaid(s), h = HasPhoto(s);
+                    if (p) paid++;
+                    else if (hasFee) notPaid++;
+                    if (h) photo++;
+                    if (p && h) ready++;
+                    if (IsPrinted(s)) printed++;
+                }
+                _totals = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+                {
+                    { "CountAll", all }, { "CountPaid", paid }, { "CountNotPaid", notPaid },
+                    { "CountPhoto", photo }, { "CountNoPhoto", all - photo },
+                    { "CountReady", ready }, { "CountPaidNoPhoto", paid - ready },
+                    { "CountPrinted", printed }, { "CountNotPrinted", all - printed },
+                    { "Gender:Male", male }, { "Gender:Female", female }
+                };
+                _totalsFrom = source;
+                return _totals;
+            }
+        }
+
+        /// <summary>The filter in words: "Fully paid · Has photo".</summary>
+        private string FilterName()
+        {
+            var parts = new List<string>();
+            if (_feeFilter == FeeFilter.Paid) parts.Add(Lang.T("Fully paid"));
+            if (_feeFilter == FeeFilter.NotPaid) parts.Add(Lang.T("Not fully paid"));
+            if (_photoFilter == PhotoFilter.Has) parts.Add(Lang.T("Has photo"));
+            if (_photoFilter == PhotoFilter.Missing) parts.Add(Lang.T("Missing photo"));
+            if (_printFilter == PrintFilter.Printed) parts.Add(Lang.T("Card printed"));
+            if (_printFilter == PrintFilter.NotPrinted) parts.Add(Lang.T("Card not printed yet"));
+            if (_printFilter == PrintFilter.FrontNotPrinted) parts.Add(Lang.T("Front not printed yet"));
+            if (_genderFilter == GenderFilter.Male) parts.Add(Lang.T("Male"));
+            if (_genderFilter == GenderFilter.Female) parts.Add(Lang.T("Female"));
+            return string.Join(" · ", parts);
+        }
+
+        /// <summary>Data ▾ › Filter: every choice shows how many records it leaves, with the other kinds of filter kept.</summary>
+        private ToolStripMenuItem FilterMenu()
+        {
+            List<Student> source = SourceRecords;
+            bool hasFee = FeeStatus.ListHasColumn(source);
+            FeeFilter fee = _feeFilter;
+            PhotoFilter photo = _photoFilter;
+            PrintFilter print = _printFilter;
+            GenderFilter gender = _genderFilter;
+            Func<FeeFilter, PhotoFilter, PrintFilter, GenderFilter, int> countG = (f, p, r, g) => source.Count(s => Passes(s, hasFee, f, p, r, g));
+            Func<FeeFilter, PhotoFilter, PrintFilter, int> count = (f, p, r) => countG(f, p, r, gender);
+
+            ToolStripMenuItem menu = ThemedMenu.SubMenu(Filtering ? Lang.F("Filter: {0}", FilterName()) : Lang.T("Filter: all records"));
+            menu.Enabled = source.Count > 0;
+            if (source.Count == 0) return menu;
+            ToolStripItemCollection items = menu.DropDownItems;
+            items.Add(ThemedMenu.Item(Check(!Filtering) + Lang.F("All records ({0})", source.Count),
+                () => SetFilter(FeeFilter.Any, PhotoFilter.Any, PrintFilter.Any, GenderFilter.Any)));
+            bool ready = fee == FeeFilter.Paid && photo == PhotoFilter.Has && print == PrintFilter.Any;
+            items.Add(ThemedMenu.Item(Check(ready) + Lang.F("Fully paid and has a photo ({0})", count(FeeFilter.Paid, PhotoFilter.Has, PrintFilter.Any)),
+                () => SetFilter(FeeFilter.Paid, PhotoFilter.Has, PrintFilter.Any), hasFee));
+            bool toPrint = fee == FeeFilter.Paid && photo == PhotoFilter.Has && print == PrintFilter.NotPrinted;
+            items.Add(ThemedMenu.Item(Check(toPrint) + Lang.F("Fully paid, has a photo, card not printed yet ({0})",
+                    count(FeeFilter.Paid, PhotoFilter.Has, PrintFilter.NotPrinted)),
+                () => SetFilter(FeeFilter.Paid, PhotoFilter.Has, PrintFilter.NotPrinted), hasFee));
+            bool frontToPrint = fee == FeeFilter.Paid && photo == PhotoFilter.Has && print == PrintFilter.FrontNotPrinted;
+            items.Add(ThemedMenu.Item(Check(frontToPrint) + Lang.F("Fully paid, has a photo, front not printed yet ({0})",
+                    count(FeeFilter.Paid, PhotoFilter.Has, PrintFilter.FrontNotPrinted)),
+                () => SetFilter(FeeFilter.Paid, PhotoFilter.Has, PrintFilter.FrontNotPrinted), hasFee));
+
+            items.Add(new ToolStripSeparator());
+            items.Add(ThemedMenu.Header(Lang.T("FEE")));
+            if (!hasFee)
+                items.Add(ThemedMenu.Item(Lang.T("No fee_status column in this data"), () => { }, false));
+            items.Add(ThemedMenu.Item(Check(fee == FeeFilter.Any) + Lang.T("Any fee status"), () => SetFilter(FeeFilter.Any, photo, print)));
+            items.Add(ThemedMenu.Item(Check(fee == FeeFilter.Paid) + Lang.F("Fully paid ({0})", count(FeeFilter.Paid, photo, print)),
+                () => SetFilter(FeeFilter.Paid, photo, print), hasFee));
+            items.Add(ThemedMenu.Item(Check(fee == FeeFilter.NotPaid) + Lang.F("Not fully paid ({0})", count(FeeFilter.NotPaid, photo, print)),
+                () => SetFilter(FeeFilter.NotPaid, photo, print), hasFee));
+
+            items.Add(ThemedMenu.Header(Lang.T("PHOTO")));
+            items.Add(ThemedMenu.Item(Check(photo == PhotoFilter.Any) + Lang.T("With or without photo"), () => SetFilter(fee, PhotoFilter.Any, print)));
+            items.Add(ThemedMenu.Item(Check(photo == PhotoFilter.Has) + Lang.F("Has photo ({0})", count(fee, PhotoFilter.Has, print)),
+                () => SetFilter(fee, PhotoFilter.Has, print)));
+            items.Add(ThemedMenu.Item(Check(photo == PhotoFilter.Missing) + Lang.F("Missing photo ({0})", count(fee, PhotoFilter.Missing, print)),
+                () => SetFilter(fee, PhotoFilter.Missing, print)));
+
+            items.Add(ThemedMenu.Header(Lang.T("CARD")));
+            items.Add(ThemedMenu.Item(Check(print == PrintFilter.Any) + Lang.T("Printed or not"), () => SetFilter(fee, photo, PrintFilter.Any)));
+            items.Add(ThemedMenu.Item(Check(print == PrintFilter.Printed) + Lang.F("Card printed, both sides ({0})", count(fee, photo, PrintFilter.Printed)),
+                () => SetFilter(fee, photo, PrintFilter.Printed)));
+            items.Add(ThemedMenu.Item(Check(print == PrintFilter.NotPrinted) + Lang.F("Card not printed yet ({0})", count(fee, photo, PrintFilter.NotPrinted)),
+                () => SetFilter(fee, photo, PrintFilter.NotPrinted)));
+            items.Add(ThemedMenu.Item(Check(print == PrintFilter.FrontNotPrinted) + Lang.F("Front not printed yet ({0})", count(fee, photo, PrintFilter.FrontNotPrinted)),
+                () => SetFilter(fee, photo, PrintFilter.FrontNotPrinted)));
+
+            items.Add(ThemedMenu.Header(Lang.T("GENDER")));
+            items.Add(ThemedMenu.Item(Check(gender == GenderFilter.Any) + Lang.T("Male or female"),
+                () => SetFilter(fee, photo, print, GenderFilter.Any)));
+            items.Add(ThemedMenu.Item(Check(gender == GenderFilter.Male) + Lang.F("Male ({0})", countG(fee, photo, print, GenderFilter.Male)),
+                () => SetFilter(fee, photo, print, GenderFilter.Male)));
+            items.Add(ThemedMenu.Item(Check(gender == GenderFilter.Female) + Lang.F("Female ({0})", countG(fee, photo, print, GenderFilter.Female)),
+                () => SetFilter(fee, photo, print, GenderFilter.Female)));
+            return menu;
         }
 
         /// <summary>
@@ -1758,7 +2023,7 @@ namespace NPIC_CARD_APP
             else
             {
                 // No data: {Page} and {Date} still show; list fields stay as typed
-                var f = new PdfFieldContext { Page = _page + 1, Pages = _doc.Pages.Count };
+                var f = new PdfFieldContext { Page = _page + 1, Pages = _doc.Pages.Count, Totals = Totals };
                 if (records.Count > 0)
                 {
                     f = f.For(records[_record], _record + 1);
@@ -1781,7 +2046,12 @@ namespace NPIC_CARD_APP
                 _btnRecordPrev.Enabled = _record > 0;
                 _btnRecordNext.Enabled = _record < records.Count - 1;
             }
-            _btnData.Text = show ? Lang.F("Data: {0} ▾", records.Count) : Lang.T("Data ▾");
+            int all = SourceRecords.Count;
+            _btnData.Text = Filtering && all > 0 ? Lang.F("Data: {0} of {1} ▾", records.Count, all)
+                          : show ? Lang.F("Data: {0} ▾", records.Count) : Lang.T("Data ▾");
+            _tip.SetTip(_btnData, Filtering && all > 0
+                ? Lang.F("Filter: {0}", FilterName()) + "\n" + Lang.T("Data ▾ › Filter changes or turns it off")
+                : Lang.T("Fill text and tables from the student list or an Excel / CSV file: type {NameKh}, {StudentId}… or use Insert field"));
             if (_preview) BuildPreview();   // other data: the table gets the new records, and the pages they need
         }
 
@@ -1834,11 +2104,13 @@ namespace NPIC_CARD_APP
             m.Items.Add(ThemedMenu.Item("Import Excel or CSV file…", ImportDataFile));
             m.Items.Add(ThemedMenu.Item("Paste rows copied from Excel", PasteData));
             m.Items.Add(new ToolStripSeparator());
+            m.Items.Add(FilterMenu());
             ToolStripMenuItem insert = ThemedMenu.SubMenu(Lang.T("Insert field"));
             AddFieldItems(insert.DropDownItems);
             insert.Enabled = !_preview;
             m.Items.Add(insert);
             m.Items.Add(ThemedMenu.Item("Add a list table of the data", AddDataTable, !_preview && PdfFieldContext.FieldsOf(Records).Count > 0));
+            m.Items.Add(ThemedMenu.Item("Add a student count summary", AddCountTable, !_preview));
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add(ThemedMenu.Item(Check(_preview) + Lang.T("Preview the pages with the data") + "\tF5", TogglePreview));
             m.Items.Add(ThemedMenu.Item(Check(_doc.OnePerRecord) + Lang.T("One copy of the design for each record"), ToggleOnePerRecord));
@@ -1873,6 +2145,16 @@ namespace NPIC_CARD_APP
             items.Add(new ToolStripSeparator());
             items.Add(ThemedMenu.Item("{No}\t" + Lang.T("row / record number"), () => InsertField("{No}")));
             items.Add(ThemedMenu.Item("{Count}\t" + Lang.T("number of records"), () => InsertField("{Count}")));
+            ToolStripMenuItem counts = ThemedMenu.SubMenu(Lang.T("Student counts"));
+            Dictionary<string, int> totals = Totals;
+            foreach (string[] c in PdfFieldContext.CountFields)
+            {
+                string token = "{" + c[0] + "}";
+                int n;
+                string value = totals != null && totals.TryGetValue(c[0], out n) ? n.ToString("N0") : "";
+                counts.DropDownItems.Add(ThemedMenu.Item(Lang.T(c[1]) + (value.Length > 0 ? " = " + value : "") + "\t" + token, () => InsertField(token)));
+            }
+            items.Add(counts);
             items.Add(ThemedMenu.Item("{Date}\t" + Lang.T("today"), () => InsertField("{Date}")));
             items.Add(ThemedMenu.Item("{Page} / {Pages}\t" + Lang.T("page numbers"), () => InsertField(Lang.F("Page {0} of {1}", "{Page}", "{Pages}"))));
         }
@@ -2032,6 +2314,35 @@ namespace NPIC_CARD_APP
                            (fields.Count > columns.Count ? "  " + Lang.F("{0} more columns can be added with Insert field.", fields.Count - columns.Count) : "");
         }
 
+        /// <summary>
+        /// A small table that counts the students: one row per count field ({CountAll}, {CountPaid}, {CountPhoto}…), plus
+        /// {Count} for the records used when a filter is on. The numbers fill in on the page, in the preview and in the PDF.
+        /// </summary>
+        private void AddCountTable()
+        {
+            var rows = new List<string[]> { new[] { Lang.T("Students"), Lang.T("Count") } };
+            foreach (string[] c in PdfFieldContext.CountFields) rows.Add(new[] { Lang.T(c[1]), "{" + c[0] + "}" });
+            if (Filtering) rows.Add(new[] { Lang.F("Used in this PDF ({0})", FilterName()), "{Count}" });
+
+            PdfTableItem t = PdfTableItem.Create(rows.Count, 2);
+            for (int r = 0; r < rows.Count; r++)
+                for (int c = 0; c < 2; c++) t.Rows[r].Cells[c] = rows[r][c];
+            t.ColumnWidths[1] = 0.45f;
+            t.Stripes = true;
+            RectangleF box = MarginBox;
+            t.Width = Math.Min(box.Width, 110f);
+            Lay(t);
+            t.X = box.X;
+            float under = Page.Items.Count == 0 ? box.Y : Snap05(Page.Items.Max(i => i.Y + i.Height) + 6f);
+            t.Y = under + t.Height <= box.Bottom ? Math.Max(box.Y, under)
+                : Snap05(Math.Max(box.Y, Math.Min(box.Bottom - t.Height, VisibleCentreMm().Y - t.Height / 2f)));
+            Insert(t);
+            Commit();
+            _status.Text = SourceRecords.Count == 0
+                ? Lang.T("Count summary added: choose the data with Data ▾ and the numbers fill in.")
+                : Lang.T("Count summary added: the numbers are printed in the PDF. Delete the rows you do not need.");
+        }
+
         private void ToggleOnePerRecord()
         {
             _canvas.EndTextEdit();
@@ -2055,6 +2366,11 @@ namespace NPIC_CARD_APP
                           "\n\n" + Lang.T("Objects inside the top or bottom margin (dotted line), such as “Page {Page} of {Pages}”, repeat on every page of a long list.") +
                           "\n\n" + Lang.T("Preview (F5) shows the pages as they are exported: the table with every record, and the next pages a long list needs.") +
                           "\n\n" + Lang.T("Certificates or letters: Data ▾ › One copy of the design for each record.") +
+                          "\n\n" + Lang.T("Only some students: Data ▾ › Filter, for example fully paid and has a photo, missing photo, " +
+                                          "or card not printed yet. The fee filter needs a fee_status column (Paid / Unpaid).") +
+                          "\n\n" + Lang.T("Student counts: {CountAll} {CountPaid} {CountNotPaid} {CountPhoto} {CountNoPhoto} {CountReady} " +
+                                          "{CountPaidNoPhoto} {CountPrinted} {CountNotPrinted} {Gender:Male} {Gender:Female} count every record of the data (the filter does not " +
+                                          "change them); {Count} is the number used. Data ▾ › Add a student count summary puts them in a table.") +
                           "\n\n" + Lang.T("The data is the student list of the main window, its selected students, or an Excel / CSV file " +
                                           "imported here (any columns; the first row is the header). ◀ ▶ at the bottom show another record.");
             AppDialog.Show(this, text, Lang.T("Data fields"), MessageBoxButtons.OK, MessageBoxIcon.Information);

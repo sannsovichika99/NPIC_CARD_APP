@@ -352,7 +352,8 @@ namespace NPIC_CARD_APP
 
         private void Rebuild(bool firstPage)
         {
-            List<Student> students = Students;
+            List<Student> chosen = Students;
+            List<Student> students = ListReport ? ListDesigns.Current(_settings).Shown(chosen) : chosen;
             _pages = ListReport ? ListLayout(students)
                 : CardSizePages ? CardSizeLayout(students, _chkBack.Checked)
                 : SheetLayout(students, _chkBack.Checked, _chkMarks.Checked);
@@ -369,6 +370,7 @@ namespace NPIC_CARD_APP
             string who = students.Count == 1 ? Lang.T("1 student") : Lang.F("{0} students", students.Count);
             if (ListReport)
             {
+                if (students.Count < chosen.Count) who = Lang.F("{0} of {1} students", students.Count, chosen.Count);
                 _status.Text = who + "  ·  " + pages + "  ·  " + PaperText();
                 return;
             }
@@ -866,7 +868,7 @@ namespace NPIC_CARD_APP
 
         private string DefaultFileName()
         {
-            List<Student> students = Students;
+            List<Student> students = ListReport ? ListDesigns.Current(_settings).Shown(Students) : Students;
             string who = students.Count == 1 && !_sample ? (students[0].StudentId ?? "").Trim() : students.Count + " students";
             string name = (ListReport ? "NPIC student list" : "NPIC cards - " + _designName) + (who.Length > 0 ? " - " + who : "") + " - " +
                           DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".pdf";

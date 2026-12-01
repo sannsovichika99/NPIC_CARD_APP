@@ -298,6 +298,64 @@ namespace NPIC_CARD_APP
                 "វិញ្ញាបនបត្រ ឬលិខិត៖ ទិន្នន័យ ▾ › ការរចនាមួយច្បាប់សម្រាប់កំណត់ត្រានីមួយៗ។");
             A("The data is the student list of the main window, its selected students, or an Excel / CSV file imported here (any columns; the first row is the header). ◀ ▶ at the bottom show another record.",
                 "ទិន្នន័យគឺជាបញ្ជីសិស្សនៃផ្ទាំងមេ សិស្សដែលបានជ្រើស ឬឯកសារ Excel / CSV ដែលនាំចូលនៅទីនេះ (ជួរឈរណាក៏បាន; ជួរទីមួយជាក្បាល)។ ◀ ▶ នៅខាងក្រោមបង្ហាញកំណត់ត្រាផ្សេងទៀត។");
+            A("Only some students: Data ▾ › Filter, for example fully paid and has a photo, missing photo, or card not printed yet. The fee filter needs a fee_status column (Paid / Unpaid).",
+                "តែនិស្សិតខ្លះ៖ ទិន្នន័យ ▾ › តម្រង ឧទាហរណ៍ បានបង់ពេញ និងមានរូបថត ខ្វះរូបថត ឬមិនទាន់បោះពុម្ពកាត។ តម្រងបង់ថ្លៃត្រូវការជួរឈរ fee_status (Paid / Unpaid)។");
+
+            // ---- Data ▾ › Filter ----
+            A("Filter: all records", "តម្រង៖ កំណត់ត្រាទាំងអស់");
+            A("Filter: {0}", "តម្រង៖ {0}");
+            A("All records ({0})", "កំណត់ត្រាទាំងអស់ ({0})");
+            A("Fully paid and has a photo ({0})", "បានបង់ពេញ និងមានរូបថត ({0})");
+            A("Fully paid, has a photo, card not printed yet ({0})", "បានបង់ពេញ មានរូបថត និងមិនទាន់បោះពុម្ពកាត ({0})");
+            A("Fully paid, has a photo, front not printed yet ({0})", "បានបង់ពេញ មានរូបថត និងមិនទាន់បោះពុម្ពផ្នែកខាងមុខ ({0})");
+            A("Front not printed yet ({0})", "មិនទាន់បោះពុម្ពផ្នែកខាងមុខ ({0})");
+            A("Front not printed yet", "មិនទាន់បោះពុម្ពផ្នែកខាងមុខ");
+            A("FEE", "ការបង់ថ្លៃ");
+            A("PHOTO", "រូបថត");
+            A("CARD", "កាត");
+            A("No fee_status column in this data", "ទិន្នន័យនេះគ្មានជួរឈរ fee_status");
+            A("Any fee status", "ស្ថានភាពបង់ថ្លៃណាក៏បាន");
+            A("Fully paid ({0})", "បានបង់ពេញ ({0})");
+            A("Not fully paid ({0})", "មិនទាន់បង់ពេញ ({0})");
+            A("Not fully paid", "មិនទាន់បង់ពេញ");
+            A("With or without photo", "មាន ឬគ្មានរូបថត");
+            A("Has photo ({0})", "មានរូបថត ({0})");
+            A("Missing photo ({0})", "ខ្វះរូបថត ({0})");
+            A("Printed or not", "បោះពុម្ព ឬមិនទាន់");
+            A("Card printed, both sides ({0})", "បានបោះពុម្ពកាត ទាំងពីរមុខ ({0})");
+            A("Card not printed yet ({0})", "មិនទាន់បោះពុម្ពកាត ({0})");
+            A("Card printed", "បានបោះពុម្ពកាត");
+            A("Card not printed yet", "មិនទាន់បោះពុម្ពកាត");
+            A("GENDER", "ភេទ");
+            A("Male or female", "ប្រុស ឬស្រី");
+            A("Male ({0})", "ប្រុស ({0})");
+            A("Female ({0})", "ស្រី ({0})");
+            A("Male", "ប្រុស");
+            A("Female", "ស្រី");
+            A("Filter off: all {0} records are used.", "បិទតម្រង៖ ប្រើកំណត់ត្រាទាំង {0}។");
+            A("This data has no fee_status column (Paid / Unpaid): the fee filter matches nobody.",
+                "ទិន្នន័យនេះគ្មានជួរឈរ fee_status (Paid / Unpaid)៖ តម្រងបង់ថ្លៃមិនត្រូវនឹងនរណាម្នាក់ទេ។");
+            A("{0} of {1} records match the filter: {2}", "កំណត់ត្រា {0} នៃ {1} ត្រូវនឹងតម្រង៖ {2}");
+            A("Data: {0} of {1} ▾", "ទិន្នន័យ៖ {0} នៃ {1} ▾");
+            A("Data ▾ › Filter changes or turns it off", "ទិន្នន័យ ▾ › តម្រង ដើម្បីប្ដូរ ឬបិទវា");
+            A("No record matches the filter: {0}", "គ្មានកំណត់ត្រាត្រូវនឹងតម្រង៖ {0}");
+            A("Student counts ({CountPaid}…) are still printed; the other fields print as they are typed. Export anyway?",
+                "ចំនួននិស្សិត ({CountPaid}…) នៅតែបោះពុម្ព; វាលផ្សេងទៀតបោះពុម្ពដូចដែលបានវាយ។ នាំចេញទោះយ៉ាងណា?");
+
+            // ---- Student counts ----
+            A("Student counts", "ចំនួននិស្សិត");
+            A("Count", "ចំនួន");
+            A("Fully paid and has a photo", "បានបង់ពេញ និងមានរូបថត");
+            A("Fully paid, missing photo", "បានបង់ពេញ ខ្វះរូបថត");
+            A("Used in this PDF ({0})", "ប្រើក្នុង PDF នេះ ({0})");
+            A("Add a student count summary", "បន្ថែមតារាងសង្ខេបចំនួននិស្សិត");
+            A("Count summary added: choose the data with Data ▾ and the numbers fill in.",
+                "បានបន្ថែមតារាងសង្ខេបចំនួន៖ ជ្រើសទិន្នន័យដោយ ទិន្នន័យ ▾ ហើយលេខនឹងបំពេញ។");
+            A("Count summary added: the numbers are printed in the PDF. Delete the rows you do not need.",
+                "បានបន្ថែមតារាងសង្ខេបចំនួន៖ លេខត្រូវបានបោះពុម្ពក្នុង PDF។ លុបជួរដែលមិនត្រូវការ។");
+            A("Student counts: {CountAll} {CountPaid} {CountNotPaid} {CountPhoto} {CountNoPhoto} {CountReady} {CountPaidNoPhoto} {CountPrinted} {CountNotPrinted} {Gender:Male} {Gender:Female} count every record of the data (the filter does not change them); {Count} is the number used. Data ▾ › Add a student count summary puts them in a table.",
+                "ចំនួននិស្សិត៖ {CountAll} {CountPaid} {CountNotPaid} {CountPhoto} {CountNoPhoto} {CountReady} {CountPaidNoPhoto} {CountPrinted} {CountNotPrinted} {Gender:Male} {Gender:Female} រាប់កំណត់ត្រាទាំងអស់នៃទិន្នន័យ (តម្រងមិនប្ដូរវាទេ); {Count} គឺចំនួនដែលប្រើ។ ទិន្នន័យ ▾ › បន្ថែមតារាងសង្ខេបចំនួននិស្សិត ដាក់វាក្នុងតារាង។");
+
             A("4. Data", "4. ទិន្នន័យ");
             A("5. Data", "5. ទិន្នន័យ");
             A("One copy per record", "មួយច្បាប់ក្នុងមួយកំណត់ត្រា");

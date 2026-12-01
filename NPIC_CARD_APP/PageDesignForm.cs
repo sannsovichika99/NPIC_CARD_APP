@@ -20,7 +20,7 @@ namespace NPIC_CARD_APP
     /// </summary>
     public class PageDesignForm : ModalForm
     {
-        private readonly ComboBox _paper, _orientation, _latin, _complex;
+        private readonly ComboBox _paper, _orientation, _latin, _complex, _count;
         private readonly NumericUpDown _top, _left, _right, _bottom, _bodySize, _headingSize;
         private readonly TextBox _name, _heading, _footer;
         private readonly AppSettings _settings;
@@ -100,6 +100,22 @@ namespace NPIC_CARD_APP
             _orientation = Combo(new[] { Lang.T("Portrait"), Lang.T("Landscape") }, false);
             Row("Paper size", _paper);
             Row("Orientation", _orientation);
+
+            // ---- Students ----
+            Section("Students");
+            _count = Combo(new[] { Lang.T("All students") }
+                .Concat(ListPageDesign.StudentCounts.Select(n => n.ToString(CultureInfo.InvariantCulture))).ToArray(), true);
+            _count.Width = 160;
+            _count.AutoCompleteMode = AutoCompleteMode.None;
+            Row("Students to show", _count);
+            var countHint = new Label
+            {
+                Text = Lang.T("The first students of the choice, in list order. Pick a number or type one; [total] counts the students shown."),
+                AutoSize = true, MaximumSize = new Size(470, 0), ForeColor = Theme.TextMuted, BackColor = Theme.Surface,
+                Font = Theme.Small, Margin = new Padding(0, 0, 0, 4)
+            };
+            _grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            _grid.Controls.Add(countHint, 1, _row++);
 
             // ---- Margins ----
             Section("Margins (inches)");
@@ -192,6 +208,7 @@ namespace NPIC_CARD_APP
         {
             _paper.SelectedItem = d.PaperName;
             _orientation.SelectedIndex = d.Landscape ? 1 : 0;
+            _count.Text = d.MaxStudents > 0 ? d.MaxStudents.ToString(CultureInfo.InvariantCulture) : Lang.T("All students");
             float[] mm = d.MarginsMm;   // left, top, right, bottom (out-of-range values already put back to 0.5")
             _left.Value = Inches(mm[0]);
             _top.Value = Inches(mm[1]);
@@ -220,6 +237,18 @@ namespace NPIC_CARD_APP
                 return;
             }
 
+            int maxStudents;
+            if (!TryReadCount(out maxStudents))
+            {
+                AppDialog.Show(this, Lang.F("Students to show must be \"All students\" or a whole number from 1 to {0}.",
+                        ListPageDesign.MaxStudentsLimit.ToString(CultureInfo.InvariantCulture)),
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                _tabs.SelectedIndex = 0;
+                _count.Focus();
+                _count.SelectAll();
+                return;
+            }
+
             if (!_cols.EndEdit()) return;   // a width that is not a number stays in edit with its message
             List<ListColumnDesign> columns = ReadColumns();
             if (columns.Count == 0)
@@ -235,6 +264,7 @@ namespace NPIC_CARD_APP
                 Columns = columns,
                 HeadingEveryPage = _chkEveryPage.Checked,
                 ShadeHeader = _chkShade.Checked,
+                MaxStudents = maxStudents,
                 Name = name,
                 Paper = (string)_paper.SelectedItem ?? "A4",
                 Landscape = _orientation.SelectedIndex == 1,
@@ -552,6 +582,20 @@ namespace NPIC_CARD_APP
             };
             box.Height = box.Font.Height * lines + 8;
             return box;
+        }
+
+        /// <summary>"Students to show": 0 for all (the "All students" item or an empty box), else 1 … the limit.</summary>
+        private bool TryReadCount(out int count)
+        {
+            string text = (_count.Text ?? "").Trim();
+            count = 0;
+            if (text.Length == 0 || string.Equals(text, Lang.T("All students"), StringComparison.CurrentCultureIgnoreCase) ||
+                string.Equals(text, "All students", StringComparison.OrdinalIgnoreCase))
+                return true;
+            // Khmer digits (០ … ៩) count too
+            text = new string(text.Select(c => c >= '០' && c <= '៩' ? (char)('0' + (c - '០')) : c).ToArray());
+            return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out count) &&
+                   count >= 1 && count <= ListPageDesign.MaxStudentsLimit;
         }
 
         private static decimal Inches(float mm)

@@ -279,6 +279,11 @@ namespace NPIC_CARD_APP
             A("Table", "តារាង");
             A("Print the text above the table on every page", "បោះពុម្ពអត្ថបទខាងលើតារាងនៅគ្រប់ទំព័រ");
             A("Grey header row", "ជួរចំណងជើងពណ៌ប្រផេះ");
+            A("Students to show", "ចំនួននិស្សិតបង្ហាញ");
+            A("The first students of the choice, in list order. Pick a number or type one; [total] counts the students shown.",
+                "និស្សិតដំបូងៗនៃជម្រើស តាមលំដាប់បញ្ជី។ ជ្រើសចំនួន ឬវាយបញ្ចូល; [total] រាប់តែនិស្សិតដែលបង្ហាញ។");
+            A("Students to show must be \"All students\" or a whole number from 1 to {0}.",
+                "ចំនួននិស្សិតបង្ហាញត្រូវតែជា \"និស្សិតទាំងអស់\" ឬជាចំនួនគត់ពី 1 ដល់ {0}។");
             A("Add column", "បន្ថែមជួរឈរ");
             A("Remove", "ដកចេញ");
             A("Move up", "ផ្លាស់ឡើងលើ");
