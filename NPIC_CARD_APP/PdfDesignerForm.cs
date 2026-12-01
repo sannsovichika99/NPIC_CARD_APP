@@ -2091,6 +2091,25 @@ namespace NPIC_CARD_APP
             items.Add(ThemedMenu.Item(Check(_sqlFilter != null) + (_sqlFilter != null
                     ? Lang.F("SQL: {0} ({1})", SqlShort(), pool.Count) : Lang.T("Write a SQL filter…")), EditSqlFilter));
             if (_sqlFilter != null) items.Add(ThemedMenu.Item("     " + Lang.T("Turn off the SQL filter"), () => SetSqlFilter(null)));
+
+            // The user's saved scripts (SQL filter editor › My scripts): one click uses one as the SQL filter
+            List<SqlScript> scripts = SqlScriptStore.List();
+            if (scripts.Count > 0)
+            {
+                items.Add(ThemedMenu.Header(Lang.T("MY SCRIPTS")));
+                foreach (SqlScript script in scripts)
+                {
+                    SqlScript chosen = script;
+                    bool inUse = _sqlFilter != null && string.Equals(_sqlFilter.Trim(), (script.Sql ?? "").Trim(), StringComparison.Ordinal);
+                    ToolStripMenuItem item = ThemedMenu.Item(Check(inUse) + script.Name, () =>
+                    {
+                        SqlScript fresh = SqlScriptStore.Find(chosen.Name) ?? chosen;   // it may have been edited meanwhile
+                        if (!string.IsNullOrWhiteSpace(fresh.Sql)) SetSqlFilter(fresh.Sql);
+                    });
+                    item.ToolTipText = script.Sql;
+                    items.Add(item);
+                }
+            }
             return menu;
         }
 

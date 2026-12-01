@@ -132,6 +132,19 @@ namespace NPIC_CARD_APP
             A("Change it or turn it off with the bar above the card preview, or Data › SQL Data Filter… (Ctrl+Shift+Q).",
                 "ប្ដូរ ឬបិទវា ដោយរបារខាងលើការមើលកាតជាមុន ឬ ទិន្នន័យ › តម្រងទិន្នន័យ SQL… (Ctrl+Shift+Q)។");
             A("No student matches the SQL data filter", "គ្មាននិស្សិតត្រូវនឹងតម្រងទិន្នន័យ SQL");
+
+            // ---- Data › SQL Scripts ▸ (SqlScriptStore): the user's saved scripts ----
+            A("SQL Scripts", "ស្គ្រីប SQL");
+            A("Your saved SQL scripts: click one to use it as the SQL data filter",
+                "ស្គ្រីប SQL ដែលអ្នកបានរក្សាទុក៖ ចុចមួយ ដើម្បីប្រើវាជាតម្រងទិន្នន័យ SQL");
+            A("No scripts yet: write one in SQL Data Filter…, then Save as…",
+                "មិនទាន់មានស្គ្រីប៖ សរសេរមួយក្នុង តម្រងទិន្នន័យ SQL… រួច រក្សាទុកជា…");
+            A("Write or manage scripts…", "សរសេរ ឬគ្រប់គ្រងស្គ្រីប…");
+            A("Open the scripts folder", "បើកថតស្គ្រីប");
+            A("Turn off the SQL data filter", "បិទតម្រងទិន្នន័យ SQL");
+            A("SQL data filter on: it is used for the next student list loaded · {0}",
+                "តម្រងទិន្នន័យ SQL បើក៖ វានឹងប្រើសម្រាប់បញ្ជីនិស្សិតបន្ទាប់ដែលផ្ទុក · {0}");
+            A("SQL data filter error: the script \"{0}\" has no SQL", "កំហុសតម្រងទិន្នន័យ SQL៖ ស្គ្រីប \"{0}\" គ្មាន SQL");
             A("RFID Cards", "កាត RFID");
             A("Card numbers saved for printed cards, and loaded students who have no card yet (Ctrl+Shift+R)",
                 "លេខកាតដែលបានរក្សាទុកសម្រាប់កាតដែលបានបោះពុម្ព និងនិស្សិតដែលបានផ្ទុកតែមិនទាន់មានកាត (Ctrl+Shift+R)");

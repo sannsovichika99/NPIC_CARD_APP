@@ -207,6 +207,7 @@
     <Compile Include="Services\FeeStatus.cs" />
     <Compile Include="Services\StudentSqlFilter.cs" />
     <Compile Include="Services\GlobalDataFilter.cs" />
+    <Compile Include="Services\SqlScriptStore.cs" />
     <Compile Include="Services\AppSettings.cs" />
     <Compile Include="Services\BackupService.cs" />
     <Compile Include="Services\CardText.cs" />

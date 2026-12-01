@@ -349,6 +349,32 @@ namespace NPIC_CARD_APP
             A("SQL filter error: {0}", "កំហុសតម្រង SQL៖ {0}");
             A("SQL filter", "តម្រង SQL");
             A("SQL Data Filter", "តម្រងទិន្នន័យ SQL");
+
+            // ---- SQL editor › My scripts (SqlScriptStore) ----
+            A("MY SCRIPTS", "ស្គ្រីបរបស់ខ្ញុំ");
+            A("MY SCRIPTS — double-click to use", "ស្គ្រីបរបស់ខ្ញុំ — ចុចពីរដងដើម្បីប្រើ");
+            A("Save as…", "រក្សាទុកជា…");
+            A("Save the SQL above as a script of your own, to use again later (Ctrl+S)",
+                "រក្សាទុក SQL ខាងលើជាស្គ្រីបផ្ទាល់ខ្លួន ដើម្បីប្រើម្ដងទៀតពេលក្រោយ (Ctrl+S)");
+            A("Give the chosen script another name (F2)", "ដាក់ឈ្មោះផ្សេងទៀតឱ្យស្គ្រីបដែលបានជ្រើស (F2)");
+            A("Delete the chosen script (Delete)", "លុបស្គ្រីបដែលបានជ្រើស (Delete)");
+            A("Open the folder of the scripts: one .sql file each, which can also be written in Notepad, copied or shared",
+                "បើកថតស្គ្រីប៖ ឯកសារ .sql មួយសម្រាប់ស្គ្រីបនីមួយៗ ដែលអាចសរសេរក្នុង Notepad ចម្លង ឬចែករំលែកបាន");
+            A("No scripts yet: write the SQL, then Save as…", "មិនទាន់មានស្គ្រីប៖ សរសេរ SQL រួច រក្សាទុកជា…");
+            A("Write the SQL first, then save it as a script.", "សូមសរសេរ SQL ជាមុនសិន រួចរក្សាទុកវាជាស្គ្រីប។");
+            A("This SQL does not work on the data here:", "SQL នេះមិនដំណើរការលើទិន្នន័យនៅទីនេះទេ៖");
+            A("Save it anyway?", "រក្សាទុកទោះយ៉ាងណា?");
+            A("Save script", "រក្សាទុកស្គ្រីប");
+            A("A name for this SQL, to find it again in My scripts", "ឈ្មោះសម្រាប់ SQL នេះ ដើម្បីរកវាឃើញម្ដងទៀតក្នុង ស្គ្រីបរបស់ខ្ញុំ");
+            A("Type a name for the script.", "សូមវាយឈ្មោះសម្រាប់ស្គ្រីប។");
+            A("A script called \"{0}\" already exists. Replace it?", "ស្គ្រីបឈ្មោះ \"{0}\" មានរួចហើយ។ ជំនួសវាឬ?");
+            A("Could not save the script:", "មិនអាចរក្សាទុកស្គ្រីបបានទេ៖");
+            A("Rename script", "ប្ដូរឈ្មោះស្គ្រីប");
+            A("A new name for this script", "ឈ្មោះថ្មីសម្រាប់ស្គ្រីបនេះ");
+            A("A script called \"{0}\" already exists. Choose another name.", "ស្គ្រីបឈ្មោះ \"{0}\" មានរួចហើយ។ សូមជ្រើសឈ្មោះផ្សេង។");
+            A("Could not rename the script:", "មិនអាចប្ដូរឈ្មោះស្គ្រីបបានទេ៖");
+            A("Delete the script \"{0}\"?", "លុបស្គ្រីប \"{0}\" ឬ?");
+            A("Could not delete the script:", "មិនអាចលុបស្គ្រីបបានទេ៖");
             A("Choose and sort the students the whole app works with: WHERE … ORDER BY …",
                 "ជ្រើស និងតម្រៀបនិស្សិតដែលកម្មវិធីទាំងមូលប្រើ៖ WHERE … ORDER BY …");
             A("Text in 'quotes', dates as '2005-01-31', names with - or spaces in [brackets]. Use = <> < > <= >= AND OR NOT, IN ('a', 'b'), BETWEEN 1 AND 5, IS NULL (empty), LIKE 'A%' (starts with A), '%A' (ends with A), '%A%' (contains A). A whole SELECT * FROM students WHERE … ORDER BY … works too (TOP n or LIMIT n keeps the first n). It runs on the loaded student list: nothing is sent to a database. Search, Gallery, previews, PDF, RFID and the phone app then see only these students, also for the next list loaded, until it is turned off. Ctrl+Enter applies.",

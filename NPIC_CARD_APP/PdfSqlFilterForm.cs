@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using NPIC_CARD_APP.Models;
@@ -19,7 +20,11 @@ namespace NPIC_CARD_APP
         private readonly IList<Student> _source;
         private readonly IList<SqlFilterColumn> _computed;
         private readonly SqlEditorBox _txtSql;   // colours keywords, columns, values… while typing
-        private readonly ListBox _lstColumns, _lstExamples;
+        private readonly ListBox _lstColumns, _lstExamples, _lstScripts;
+        private readonly Button _btnRename, _btnDelete;
+        private List<SqlScript> _scripts = new List<SqlScript>();   // the scripts _lstScripts shows, in its order
+        private string _scriptName;                                  // the script last used or saved: Save as… offers its name
+        private readonly ToolTip _tip = new ToolTip();
         private readonly Label _lblResult;
         private readonly List<SqlFilterColumnInfo> _columns;
         private readonly List<string> _examples;
@@ -108,16 +113,45 @@ namespace NPIC_CARD_APP
             _lstExamples.DoubleClick += (s, e) => UseExample();
             _lstExamples.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { UseExample(); e.SuppressKeyPress = true; } };
 
-            var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Margin = new Padding(0) };
+            // ---- Right, below: the user's own saved scripts (SqlScriptStore) ----
+            _lstScripts = Lang.Keep(MakeList());   // script names and SQL are the user's own text
+            _lstScripts.DoubleClick += (s, e) => UseScript();
+            _lstScripts.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Enter) { UseScript(); e.SuppressKeyPress = true; }
+                else if (e.KeyCode == Keys.Delete) { DeleteScript(); e.SuppressKeyPress = true; }
+                else if (e.KeyCode == Keys.F2) { RenameScript(); e.SuppressKeyPress = true; }
+            };
+            _lstScripts.SelectedIndexChanged += (s, e) => UpdateScriptButtons();
+            var scriptButtons = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true,
+                Margin = new Padding(0), Padding = new Padding(0)
+            };
+            Button saveAs = ScriptButton("Save as…", SaveScript, "Save the SQL above as a script of your own, to use again later (Ctrl+S)");
+            _btnRename = ScriptButton("Rename…", RenameScript, "Give the chosen script another name (F2)");
+            _btnDelete = ScriptButton("Delete", DeleteScript, "Delete the chosen script (Delete)");
+            Button folder = ScriptButton("Folder", OpenScriptFolder,
+                "Open the folder of the scripts: one .sql file each, which can also be written in Notepad, copied or shared");
+            scriptButtons.Controls.AddRange(new Control[] { saveAs, _btnRename, _btnDelete, folder });
+            FillScripts(null);
+
+            var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 7, Margin = new Padding(0) };
             right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            right.RowStyles.Add(new RowStyle(SizeType.Percent, 58));
+            right.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
             right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            right.RowStyles.Add(new RowStyle(SizeType.Percent, 42));
+            right.RowStyles.Add(new RowStyle(SizeType.Percent, 27));
+            right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            right.RowStyles.Add(new RowStyle(SizeType.Percent, 33));
+            right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             right.Controls.Add(Heading("COLUMNS — double-click to insert"), 0, 0);
             right.Controls.Add(_lstColumns, 0, 1);
             right.Controls.Add(Heading("EXAMPLES — double-click to use"), 0, 2);
             right.Controls.Add(_lstExamples, 0, 3);
+            right.Controls.Add(Heading("MY SCRIPTS — double-click to use"), 0, 4);
+            right.Controls.Add(_lstScripts, 0, 5);
+            right.Controls.Add(scriptButtons, 0, 6);
 
             var body = new TableLayoutPanel
             {
@@ -185,7 +219,11 @@ namespace NPIC_CARD_APP
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) _checkTimer.Dispose();
+            if (disposing)
+            {
+                _checkTimer.Dispose();
+                _tip.Dispose();
+            }
             base.Dispose(disposing);
         }
 
@@ -202,6 +240,181 @@ namespace NPIC_CARD_APP
             {
                 e.SuppressKeyPress = true;
                 _txtSql.SelectAll();
+            }
+            else if (e.Control && e.KeyCode == Keys.S)
+            {
+                e.SuppressKeyPress = true;
+                SaveScript();
+            }
+        }
+
+        // ===================== My scripts =====================
+
+        private Button ScriptButton(string text, Action action, string tooltip)
+        {
+            PillButton b = ModalUi.ToolButton(text, (s, e) => action());
+            b.Margin = new Padding(0, 6, 6, 0);
+            _tip.SetTip(b, tooltip);
+            return b;
+        }
+
+        /// <summary>Reads the scripts folder again; <paramref name="select"/> is chosen in the list (null = none).</summary>
+        private void FillScripts(string select)
+        {
+            _scripts = SqlScriptStore.List();
+            _lstScripts.BeginUpdate();
+            _lstScripts.Items.Clear();
+            foreach (SqlScript script in _scripts)
+            {
+                string about = script.Description.Length > 0 ? script.Description : script.OneLine(60);
+                _lstScripts.Items.Add(script.Name + (about.Length > 0 ? "  —  " + about : ""));
+            }
+            if (_scripts.Count == 0) _lstScripts.Items.Add(Lang.T("No scripts yet: write the SQL, then Save as…"));
+            int at = select == null ? -1 : _scripts.FindIndex(s => string.Equals(s.Name, select, StringComparison.OrdinalIgnoreCase));
+            _lstScripts.SelectedIndex = at;
+            _lstScripts.EndUpdate();
+            _lstScripts.ForeColor = _scripts.Count == 0 ? Theme.TextMuted : Theme.TextMain;
+            UpdateScriptButtons();
+        }
+
+        private SqlScript SelectedScript()
+        {
+            int i = _lstScripts.SelectedIndex;
+            return i >= 0 && i < _scripts.Count ? _scripts[i] : null;
+        }
+
+        private void UpdateScriptButtons()
+        {
+            bool chosen = SelectedScript() != null;
+            _btnRename.Enabled = chosen;
+            _btnDelete.Enabled = chosen;
+            SqlScript s = SelectedScript();
+            _tip.SetToolTip(_lstScripts, s == null ? "" : s.Sql);
+        }
+
+        /// <summary>Double-click / Enter: the script's SQL goes into the editor (Apply filter then uses it).</summary>
+        private void UseScript()
+        {
+            SqlScript script = SelectedScript();
+            if (script == null) return;
+            SqlScript fresh = SqlScriptStore.Find(script.Name) ?? script;   // it may have been edited in Notepad meanwhile
+            _txtSql.Text = fresh.Sql;
+            _scriptName = fresh.Name;
+            _txtSql.Focus();
+            _txtSql.SelectionStart = _txtSql.TextLength;
+        }
+
+        /// <summary>
+        /// Save as… (Ctrl+S): the SQL of the editor as a script with a name. A script of that name is replaced after asking.
+        /// SQL that does not fit this data can still be saved (it may be meant for another list), after a warning.
+        /// </summary>
+        private void SaveScript()
+        {
+            string sql = _txtSql.Text.Trim();
+            if (sql.Length == 0)
+            {
+                AppDialog.Show(this, "Write the SQL first, then save it as a script.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (Check() < 0 &&
+                AppDialog.Show(this, Lang.T("This SQL does not work on the data here:") + "\n\n" + _lblResult.Text.TrimStart('✖', ' ') +
+                               "\n\n" + Lang.T("Save it anyway?"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return;
+
+            SqlScript chosen = SelectedScript();
+            string name = DesignNamePrompt.Ask(this, "Save script", "A name for this SQL, to find it again in My scripts",
+                _scriptName ?? (chosen != null ? chosen.Name : ""));
+            if (name == null) return;
+            string clean = SqlScriptStore.CleanName(name);
+            if (clean == null)
+            {
+                AppDialog.Show(this, "Type a name for the script.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (SqlScriptStore.Exists(clean) &&
+                AppDialog.Show(this, Lang.F("A script called \"{0}\" already exists. Replace it?", clean), Text,
+                               MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            try
+            {
+                SqlScriptStore.Save(clean, _txtSql.Text);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
+            {
+                AppDialog.Show(this, Lang.T("Could not save the script:") + "\n\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            _scriptName = clean;
+            FillScripts(clean);
+        }
+
+        private void RenameScript()
+        {
+            SqlScript script = SelectedScript();
+            if (script == null) return;
+            string name = DesignNamePrompt.Ask(this, "Rename script", "A new name for this script", script.Name);
+            string clean = SqlScriptStore.CleanName(name);
+            if (clean == null) return;
+            try
+            {
+                if (!SqlScriptStore.Rename(script.Name, clean))
+                {
+                    AppDialog.Show(this, Lang.F("A script called \"{0}\" already exists. Choose another name.", clean), Text,
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                AppDialog.Show(this, Lang.T("Could not rename the script:") + "\n\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (string.Equals(_scriptName, script.Name, StringComparison.OrdinalIgnoreCase)) _scriptName = clean;
+            FillScripts(clean);
+        }
+
+        private void DeleteScript()
+        {
+            SqlScript script = SelectedScript();
+            if (script == null) return;
+            if (AppDialog.Show(this, Lang.F("Delete the script \"{0}\"?", script.Name) + "\n\n" + script.OneLine(200), Text,
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            try
+            {
+                SqlScriptStore.Delete(script.Name);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                AppDialog.Show(this, Lang.T("Could not delete the script:") + "\n\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (string.Equals(_scriptName, script.Name, StringComparison.OrdinalIgnoreCase)) _scriptName = null;
+            FillScripts(null);
+        }
+
+        /// <summary>Folder: the scripts in Explorer (created first, so it can be opened before the first script is saved).</summary>
+        private void OpenScriptFolder()
+        {
+            try
+            {
+                Directory.CreateDirectory(SqlScriptStore.Folder);
+                System.Diagnostics.Process.Start("explorer.exe", "\"" + SqlScriptStore.Folder + "\"");
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.ComponentModel.Win32Exception)
+            {
+                AppDialog.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        protected override void OnActivated(EventArgs e)
+        {
+            base.OnActivated(e);
+            // Back from Explorer / Notepad: scripts may have been added or changed there
+            if (_lstScripts != null && IsHandleCreated)
+            {
+                SqlScript chosen = SelectedScript();
+                FillScripts(chosen != null ? chosen.Name : null);
             }
         }
 

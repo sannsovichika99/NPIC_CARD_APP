@@ -303,6 +303,7 @@ namespace NPIC_CARD_APP
             _miDataFilter = AddCommand(data, "SQL Data Filter…", Theme.IcoDatabase, EditDataFilter, "Ctrl+Shift+Q",
                 "Choose the students the whole app works with by a SQL condition, e.g.  faculty = 'IT' AND HasPhoto = true ORDER BY name_en. " +
                 "Search, Gallery, previews, PDF, RFID and the phone app then show only them, until it is turned off (Ctrl+Shift+Q)");
+            data.DropDownItems.Add(BuildScriptsMenu());
             data.DropDownItems.Add(new ToolStripSeparator());
             _miGallery = AddCommand(data, "Gallery", Theme.IcoPhoto, ShowGallery, "Ctrl+G",
                 "Photos and details of every student; shows missing photos and print status (Ctrl+G)");
@@ -2007,6 +2008,85 @@ namespace NPIC_CARD_APP
             ReapplyDataFilter(false);
         }
 
+        /// <summary>
+        /// Data › SQL Scripts ▸: the user's saved scripts (written and saved in the SQL Data Filter editor, or as .sql files
+        /// in the scripts folder). Clicking one makes it the SQL data filter; the one in use is ticked. Read each time it opens.
+        /// </summary>
+        private ToolStripMenuItem BuildScriptsMenu()
+        {
+            ToolStripMenuItem menu = ThemedMenu.SubMenu("SQL Scripts");
+            menu.Padding = new Padding(0, 3, 0, 3);
+            menu.ToolTipText = "Your saved SQL scripts: click one to use it as the SQL data filter";
+            Image icon = MenuIcon(Theme.IcoDocument);
+            if (icon != null)
+            {
+                menu.Image = icon;
+                menu.ImageScaling = ToolStripItemImageScaling.None;
+            }
+            var drop = (ToolStripDropDownMenu)menu.DropDown;
+            drop.ShowCheckMargin = true;
+            drop.ShowItemToolTips = true;
+            menu.DropDownItems.Add(new ToolStripMenuItem("…"));   // a sub-menu needs an item to open; filled on opening
+            menu.DropDownOpening += (s, e) => FillScriptsMenu(menu.DropDownItems);
+            return menu;
+        }
+
+        private void FillScriptsMenu(ToolStripItemCollection items)
+        {
+            items.Clear();
+            List<SqlScript> scripts = SqlScriptStore.List();
+            string inUse = _dataFilter.On ? NormalSql(_dataFilter.Sql) : null;
+            foreach (SqlScript script in scripts)
+            {
+                SqlScript chosen = script;
+                ToolStripMenuItem item = ThemedMenu.Item(script.Name, () => UseScript(chosen));
+                item.Checked = inUse != null && NormalSql(script.Sql) == inUse;
+                item.ToolTipText = script.Sql;
+                items.Add(item);
+            }
+            if (scripts.Count == 0)
+                items.Add(ThemedMenu.Item(Lang.T("No scripts yet: write one in SQL Data Filter…, then Save as…"), () => { }, false));
+            items.Add(new ToolStripSeparator());
+            items.Add(ThemedMenu.Item(Lang.T("Write or manage scripts…") + "\tCtrl+Shift+Q", EditDataFilter));
+            items.Add(ThemedMenu.Item(Lang.T("Open the scripts folder"), OpenScriptsFolder));
+            if (_dataFilter.On) items.Add(ThemedMenu.Item(Lang.T("Turn off the SQL data filter"), TurnOffDataFilter));
+        }
+
+        /// <summary>The SQL without comments and with single spaces, to see which script is the filter in use.</summary>
+        private static string NormalSql(string sql)
+        {
+            string text = System.Text.RegularExpressions.Regex.Replace(sql ?? "", @"--[^\n]*|/\*.*?(\*/|$)", " ",
+                System.Text.RegularExpressions.RegexOptions.Singleline);
+            return System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim();
+        }
+
+        /// <summary>A saved script becomes the SQL data filter (read again from its file, in case it was edited meanwhile).</summary>
+        private void UseScript(SqlScript script)
+        {
+            SqlScript fresh = SqlScriptStore.Find(script.Name) ?? script;
+            if (string.IsNullOrWhiteSpace(NormalSql(fresh.Sql)))
+            {
+                SetStatus("SQL data filter error: the script \"" + fresh.Name + "\" has no SQL");
+                return;
+            }
+            _dataFilter.Set(fresh.Sql);
+            SaveSettings(false);
+            ReapplyDataFilter(true);
+        }
+
+        private void OpenScriptsFolder()
+        {
+            try
+            {
+                Directory.CreateDirectory(SqlScriptStore.Folder);
+                System.Diagnostics.Process.Start("explorer.exe", "\"" + SqlScriptStore.Folder + "\"");
+            }
+            catch (Exception ex)
+            {
+                ShowError(ex);
+            }
+        }
+
         /// <summary>Bar › Turn off: every loaded student again; the SQL is kept for next time.</summary>
         private void TurnOffDataFilter()
         {
@@ -2028,6 +2108,8 @@ namespace NPIC_CARD_APP
             UpdateStudentInfo();
             UpdatePreview();
             if (_dataFilter.Error != null) SetStatus(string.Format("SQL data filter error: {0}", _dataFilter.Error.Replace("\n", "  ")));
+            else if (_dataFilter.On && _loaded.Count == 0)
+                SetStatus(string.Format("SQL data filter on: it is used for the next student list loaded · {0}", _dataFilter.Short()));
             else if (_dataFilter.On) SetStatus(string.Format("SQL data filter on: {0} of {1} students are used · {2}",
                 _students.Count, _loaded.Count, _dataFilter.Short()));
             else SetStatus(string.Format("SQL data filter off: all {0} students are used.", _loaded.Count));
