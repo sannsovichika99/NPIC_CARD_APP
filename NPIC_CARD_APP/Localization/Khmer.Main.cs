@@ -107,6 +107,31 @@ namespace NPIC_CARD_APP
             A("Excel Files…", "ឯកសារ Excel…");
             A("Student Excel workbooks in one folder: check, preview, create from the template, rename, delete or load them (Ctrl+Shift+X)",
                 "ឯកសារ Excel និស្សិតក្នុងថតតែមួយ៖ ពិនិត្យ មើលជាមុន បង្កើតពីគំរូ ប្ដូរឈ្មោះ លុប ឬផ្ទុកវា (Ctrl+Shift+X)");
+
+            // ---- Data › SQL Data Filter (GlobalDataFilter): one SQL condition over the loaded list for the whole app ----
+            A("SQL Data Filter…", "តម្រងទិន្នន័យ SQL…");
+            A("Choose the students the whole app works with by a SQL condition, e.g.  faculty = 'IT' AND HasPhoto = true ORDER BY name_en. Search, Gallery, previews, PDF, RFID and the phone app then show only them, until it is turned off (Ctrl+Shift+Q)",
+                "ជ្រើសនិស្សិតដែលកម្មវិធីទាំងមូលប្រើ ដោយលក្ខខណ្ឌ SQL ឧ.  faculty = 'IT' AND HasPhoto = true ORDER BY name_en។ ការស្វែងរក វិចិត្រសាល ការមើលជាមុន PDF RFID និងកម្មវិធីទូរសព្ទ បង្ហាញតែនិស្សិតទាំងនោះ រហូតដល់បិទវា (Ctrl+Shift+Q)");
+            A("Edit…", "កែ…");
+            A("Turn off", "បិទ");
+            A("Change the SQL data filter (Ctrl+Shift+Q)", "ប្ដូរតម្រងទិន្នន័យ SQL (Ctrl+Shift+Q)");
+            A("Run the filter again: photos added and cards printed since then count for HasPhoto and Printed",
+                "ដំណើរការតម្រងម្ដងទៀត៖ រូបថតដែលបានបន្ថែម និងកាតដែលបានបោះពុម្ពតាំងពីពេលនោះ រាប់សម្រាប់ HasPhoto និង Printed");
+            A("Use every loaded student again (the SQL is kept for next time)",
+                "ប្រើនិស្សិតដែលបានផ្ទុកទាំងអស់ម្ដងទៀត (SQL ត្រូវបានរក្សាទុកសម្រាប់លើកក្រោយ)");
+            A("SQL data filter: {0}", "តម្រងទិន្នន័យ SQL៖ {0}");
+            A("SQL data filter: {0} of {1} students · {2}", "តម្រងទិន្នន័យ SQL៖ និស្សិត {0} ក្នុងចំណោម {1} នាក់ · {2}");
+            A("SQL data filter error", "កំហុសតម្រងទិន្នន័យ SQL");
+            A("SQL data filter error: {0}", "កំហុសតម្រងទិន្នន័យ SQL៖ {0}");
+            A("SQL data filter on: {0} of {1} students are used · {2}", "តម្រងទិន្នន័យ SQL បើក៖ ប្រើនិស្សិត {0} ក្នុងចំណោម {1} នាក់ · {2}");
+            A("SQL data filter off: all {0} students are used.", "តម្រងទិន្នន័យ SQL បិទ៖ ប្រើនិស្សិតទាំង {0} នាក់។");
+            A("Click to change the SQL data filter (Ctrl+Shift+Q)", "ចុចដើម្បីប្ដូរតម្រងទិន្នន័យ SQL (Ctrl+Shift+Q)");
+            A("Load a student list first (Import Students…, Ctrl+L): the SQL data filter chooses from its students.",
+                "សូមផ្ទុកបញ្ជីនិស្សិតជាមុនសិន (នាំចូលនិស្សិត…, Ctrl+L)៖ តម្រងទិន្នន័យ SQL ជ្រើសពីនិស្សិតក្នុងបញ្ជីនោះ។");
+            A("The SQL data filter keeps none of the loaded students.", "តម្រងទិន្នន័យ SQL មិនរក្សានិស្សិតណាម្នាក់ដែលបានផ្ទុកទេ។");
+            A("Change it or turn it off with the bar above the card preview, or Data › SQL Data Filter… (Ctrl+Shift+Q).",
+                "ប្ដូរ ឬបិទវា ដោយរបារខាងលើការមើលកាតជាមុន ឬ ទិន្នន័យ › តម្រងទិន្នន័យ SQL… (Ctrl+Shift+Q)។");
+            A("No student matches the SQL data filter", "គ្មាននិស្សិតត្រូវនឹងតម្រងទិន្នន័យ SQL");
             A("RFID Cards", "កាត RFID");
             A("Card numbers saved for printed cards, and loaded students who have no card yet (Ctrl+Shift+R)",
                 "លេខកាតដែលបានរក្សាទុកសម្រាប់កាតដែលបានបោះពុម្ព និងនិស្សិតដែលបានផ្ទុកតែមិនទាន់មានកាត (Ctrl+Shift+R)");

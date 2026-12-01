@@ -18,24 +18,26 @@ namespace NPIC_CARD_APP
     {
         private readonly IList<Student> _source;
         private readonly IList<SqlFilterColumn> _computed;
-        private readonly TextBox _txtSql;
+        private readonly SqlEditorBox _txtSql;   // colours keywords, columns, values… while typing
         private readonly ListBox _lstColumns, _lstExamples;
         private readonly Label _lblResult;
         private readonly List<SqlFilterColumnInfo> _columns;
         private readonly List<string> _examples;
         private readonly Timer _checkTimer = new Timer { Interval = 350 };
 
-        private PdfSqlFilterForm(string initial, IList<Student> source, IList<SqlFilterColumn> computed)
+        /// <param name="global">The main window's SQL Data Filter (the whole app's student list), not the PDF Designer's data.</param>
+        private PdfSqlFilterForm(string initial, IList<Student> source, IList<SqlFilterColumn> computed, bool global)
         {
             _source = source;
             _computed = computed;
             _columns = StudentSqlFilter.DescribeColumns(source, computed);
             _examples = Examples(_columns);
 
-            Text = "SQL filter";
-            Subtitle = "Choose and sort the records with SQL: WHERE … ORDER BY …";
+            Text = global ? "SQL Data Filter" : "SQL filter";
+            Subtitle = global ? "Choose and sort the students the whole app works with: WHERE … ORDER BY …"
+                              : "Choose and sort the records with SQL: WHERE … ORDER BY …";
             Glyph = Theme.IcoDatabase;
-            DimOwner = false;   // the designer behind already dims the main window
+            DimOwner = global;  // the designer behind already dims the main window
             Size = new Size(920, 600);
             MinimumSize = new Size(700, 460);
             Font = new Font(CardFonts.UI, 9.75f);
@@ -46,11 +48,18 @@ namespace NPIC_CARD_APP
                 AutoSize = true, Text = "Condition (the part after WHERE), then ORDER BY to sort", ForeColor = Theme.TextSoft,
                 Margin = new Padding(0, 0, 0, 4)
             };
-            _txtSql = new TextBox
+            _txtSql = new SqlEditorBox
             {
-                Dock = DockStyle.Fill, Multiline = true, ScrollBars = ScrollBars.Vertical, AcceptsReturn = true, AcceptsTab = false,
-                Font = new Font("Consolas", 11f), BorderStyle = BorderStyle.FixedSingle, Text = initial ?? "",
+                Dock = DockStyle.Fill, Font = new Font("Consolas", 11f), BorderStyle = BorderStyle.FixedSingle, Text = initial ?? "",
                 Margin = new Padding(0, 0, 0, 6)
+            };
+            // Columns of this data (and their other names: StudentId finds NPIC-ID) are coloured as columns
+            var known = new HashSet<string>(_columns.Select(c => c.Name), StringComparer.OrdinalIgnoreCase);
+            _txtSql.IsColumn = name =>
+            {
+                if (known.Contains(name)) return true;
+                string column = StudentColumns.Find(name);
+                return column != null && known.Contains(column);
             };
             _txtSql.TextChanged += (s, e) =>
             {
@@ -62,11 +71,19 @@ namespace NPIC_CARD_APP
             {
                 AutoSize = true, MaximumSize = new Size(540, 0), ForeColor = Theme.TextMuted, Font = new Font(CardFonts.UI, 8.5f),
                 Margin = new Padding(0, 0, 0, 6),
-                Text = "Text in 'quotes', dates as '2005-01-31', names with - or spaces in [brackets]. " +
-                       "Use = <> < > <= >= AND OR NOT, IN ('a', 'b'), BETWEEN 1 AND 5, IS NULL (empty), " +
-                       "LIKE 'A%' (starts with A), '%A' (ends with A), '%A%' (contains A). " +
-                       "A whole SELECT * FROM students WHERE … ORDER BY … works too (TOP n or LIMIT n keeps the first n). " +
-                       "It runs on the data of this window: nothing is sent to a database. Ctrl+Enter applies."
+                Text = global
+                    ? "Text in 'quotes', dates as '2005-01-31', names with - or spaces in [brackets]. " +
+                      "Use = <> < > <= >= AND OR NOT, IN ('a', 'b'), BETWEEN 1 AND 5, IS NULL (empty), " +
+                      "LIKE 'A%' (starts with A), '%A' (ends with A), '%A%' (contains A). " +
+                      "A whole SELECT * FROM students WHERE … ORDER BY … works too (TOP n or LIMIT n keeps the first n). " +
+                      "It runs on the loaded student list: nothing is sent to a database. Search, Gallery, previews, PDF, " +
+                      "RFID and the phone app then see only these students, also for the next list loaded, until it is turned off. " +
+                      "Ctrl+Enter applies."
+                    : "Text in 'quotes', dates as '2005-01-31', names with - or spaces in [brackets]. " +
+                      "Use = <> < > <= >= AND OR NOT, IN ('a', 'b'), BETWEEN 1 AND 5, IS NULL (empty), " +
+                      "LIKE 'A%' (starts with A), '%A' (ends with A), '%A%' (contains A). " +
+                      "A whole SELECT * FROM students WHERE … ORDER BY … works too (TOP n or LIMIT n keeps the first n). " +
+                      "It runs on the data of this window: nothing is sent to a database. Ctrl+Enter applies."
             };
             _lblResult = new Label { AutoSize = true, MaximumSize = new Size(540, 0), Margin = new Padding(0, 0, 0, 0), ForeColor = Theme.TextMuted };
 
@@ -144,7 +161,17 @@ namespace NPIC_CARD_APP
         /// </summary>
         public static string Ask(IWin32Window owner, string initial, IList<Student> source, IList<SqlFilterColumn> computed)
         {
-            using (var form = new PdfSqlFilterForm(initial, source, computed))
+            using (var form = new PdfSqlFilterForm(initial, source, computed, false))
+                return form.ShowDialog(owner) == DialogResult.OK ? form.Result : null;
+        }
+
+        /// <summary>
+        /// The same editor for the main window's SQL Data Filter (<see cref="GlobalDataFilter"/>), run on every loaded
+        /// student. Returns the SQL to use, "" to turn the filter off, or null when cancelled.
+        /// </summary>
+        public static string AskGlobal(IWin32Window owner, string initial, IList<Student> loaded, IList<SqlFilterColumn> computed)
+        {
+            using (var form = new PdfSqlFilterForm(initial, loaded, computed, true))
                 return form.ShowDialog(owner) == DialogResult.OK ? form.Result : null;
         }
 

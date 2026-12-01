@@ -348,6 +348,11 @@ namespace NPIC_CARD_APP
             A("SQL: {0} ({1})", "SQL៖ {0} ({1})");
             A("SQL filter error: {0}", "កំហុសតម្រង SQL៖ {0}");
             A("SQL filter", "តម្រង SQL");
+            A("SQL Data Filter", "តម្រងទិន្នន័យ SQL");
+            A("Choose and sort the students the whole app works with: WHERE … ORDER BY …",
+                "ជ្រើស និងតម្រៀបនិស្សិតដែលកម្មវិធីទាំងមូលប្រើ៖ WHERE … ORDER BY …");
+            A("Text in 'quotes', dates as '2005-01-31', names with - or spaces in [brackets]. Use = <> < > <= >= AND OR NOT, IN ('a', 'b'), BETWEEN 1 AND 5, IS NULL (empty), LIKE 'A%' (starts with A), '%A' (ends with A), '%A%' (contains A). A whole SELECT * FROM students WHERE … ORDER BY … works too (TOP n or LIMIT n keeps the first n). It runs on the loaded student list: nothing is sent to a database. Search, Gallery, previews, PDF, RFID and the phone app then see only these students, also for the next list loaded, until it is turned off. Ctrl+Enter applies.",
+                "អត្ថបទក្នុង 'សញ្ញាសម្រង់' កាលបរិច្ឆេទជា '2005-01-31' ឈ្មោះដែលមាន - ឬដកឃ្លា ក្នុង [វង់ក្រចក]។ ប្រើ = <> < > <= >= AND OR NOT, IN ('a', 'b'), BETWEEN 1 AND 5, IS NULL (ទទេ), LIKE 'A%' (ចាប់ផ្ដើមដោយ A), '%A' (បញ្ចប់ដោយ A), '%A%' (មាន A)។ SELECT * FROM students WHERE … ORDER BY … ពេញលេញក៏ប្រើបានដែរ (TOP n ឬ LIMIT n យក n ដំបូង)។ វាដំណើរការលើបញ្ជីនិស្សិតដែលបានផ្ទុក៖ គ្មានអ្វីត្រូវបានផ្ញើទៅមូលដ្ឋានទិន្នន័យទេ។ ការស្វែងរក វិចិត្រសាល ការមើលជាមុន PDF RFID និងកម្មវិធីទូរសព្ទ មើលឃើញតែនិស្សិតទាំងនេះ សូម្បីតែបញ្ជីបន្ទាប់ដែលផ្ទុក រហូតដល់បិទវា។ Ctrl+Enter ដើម្បីអនុវត្ត។");
             A("Choose and sort the records with SQL: WHERE … ORDER BY …", "ជ្រើស និងតម្រៀបកំណត់ត្រាដោយ SQL៖ WHERE … ORDER BY …");
             A("Condition (the part after WHERE), then ORDER BY to sort", "លក្ខខណ្ឌ (ផ្នែកបន្ទាប់ពី WHERE) រួច ORDER BY ដើម្បីតម្រៀប");
             A("COLUMNS — double-click to insert", "ជួរឈរ — ចុចពីរដងដើម្បីបញ្ចូល");

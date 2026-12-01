@@ -1365,7 +1365,7 @@ namespace NPIC_CARD_APP
     /// old RichEdit 2.0 that WinForms uses: RichEdit 2.0 cannot shape Khmer (split words, misplaced subscript consonants).
     /// Falls back to the normal control if msftedit.dll cannot be loaded.
     /// </summary>
-    internal sealed class ModernRichTextBox : RichTextBox
+    internal class ModernRichTextBox : RichTextBox
     {
         private static bool _tried, _available;
 

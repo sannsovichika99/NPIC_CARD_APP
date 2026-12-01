@@ -67,6 +67,15 @@ namespace NPIC_CARD_APP.Services
 
         public string LastCsvPath { get; set; }
 
+        /// <summary>
+        /// Data › SQL Data Filter…: the SQL condition (WHERE … ORDER BY …, see <see cref="StudentSqlFilter"/>) that narrows the
+        /// loaded student list for the whole app. Kept when the filter is turned off, so it can be turned on again.
+        /// </summary>
+        public string DataFilterSql { get; set; }
+
+        /// <summary>The SQL data filter is in use (with a non-empty <see cref="DataFilterSql"/>); it stays on after a restart.</summary>
+        public bool DataFilterOn { get; set; }
+
         /// <summary>Folder listed by CSV Files…. Empty (older settings) = <see cref="DefaultCsvFolder"/>, set on load.</summary>
         public string CsvFolder { get; set; }
 
@@ -403,6 +412,8 @@ namespace NPIC_CARD_APP.Services
             PhotoFolder = DefaultPhotoFolder;
             SignaturePath = "";
             LastCsvPath = "";
+            DataFilterSql = "";
+            DataFilterOn = false;
             CsvFolder = DefaultCsvFolder;
             ExcelFolder = DefaultExcelFolder;
             ApiUrl = "";

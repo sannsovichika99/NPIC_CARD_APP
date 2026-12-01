@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using NPIC_CARD_APP.Models;
+using NPIC_CARD_APP.Rendering;
+
+namespace NPIC_CARD_APP.Services
+{
+    /// <summary>
+    /// Data › SQL Data Filter…: one SQL condition over the loaded student list that the whole app then works with — the
+    /// search, ◀ ▶, the Gallery, the previews, Preview &amp; PDF, the PDF Designer, RFID Cards, photo sync and the phone app
+    /// all see only the students it keeps, in its ORDER BY order. The text is the same as the PDF Designer's SQL filter
+    /// (<see cref="StudentSqlFilter"/>: <c>faculty = 'IT' AND HasPhoto = true ORDER BY name_en</c>); it runs in memory,
+    /// nothing is sent to a database. It is saved in the settings (<see cref="AppSettings.DataFilterSql"/>,
+    /// <see cref="AppSettings.DataFilterOn"/>), so it stays on for the next list loaded and after a restart.
+    /// </summary>
+    public sealed class GlobalDataFilter
+    {
+        private readonly AppSettings _settings;
+        private readonly Dictionary<string, bool> _hasPhoto = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        private HashSet<string> _printedIds, _frontPrintedIds;   // null = print history not read yet
+
+        public GlobalDataFilter(AppSettings settings)
+        {
+            if (settings == null) throw new ArgumentNullException("settings");
+            _settings = settings;
+        }
+
+        /// <summary>The saved SQL text ("" = none written yet); kept while the filter is off.</summary>
+        public string Sql
+        {
+            get { return (_settings.DataFilterSql ?? "").Trim(); }
+        }
+
+        /// <summary>The filter is in use.</summary>
+        public bool On
+        {
+            get { return _settings.DataFilterOn && Sql.Length > 0; }
+        }
+
+        /// <summary>Why the last <see cref="Apply"/> failed (an unknown column…), null when it worked or the filter is off.</summary>
+        public string Error { get; private set; }
+
+        /// <summary>Uses <paramref name="sql"/> from now on; null or blank turns the filter off (the last text is kept).</summary>
+        public void Set(string sql)
+        {
+            string text = (sql ?? "").Trim();
+            if (text.Length == 0)
+            {
+                _settings.DataFilterOn = false;
+                return;
+            }
+            _settings.DataFilterSql = text;
+            _settings.DataFilterOn = true;
+        }
+
+        /// <summary>Turns the filter off; the SQL is kept for next time.</summary>
+        public void TurnOff()
+        {
+            _settings.DataFilterOn = false;
+            Error = null;
+        }
+
+        /// <summary>
+        /// The students of <paramref name="loaded"/> the filter keeps, in its ORDER BY order; <paramref name="loaded"/> itself
+        /// when the filter is off. The photo folder and the print history are read again first, so HasPhoto and Printed are
+        /// up to date. When the SQL does not fit this list nobody is kept and <see cref="Error"/> says why (rather than
+        /// quietly showing every student while the user believes only some are in use).
+        /// </summary>
+        public List<Student> Apply(List<Student> loaded)
+        {
+            Error = null;
+            if (loaded == null) return new List<Student>();
+            if (!On) return loaded;
+            Refresh();
+            try
+            {
+                return StudentSqlFilter.Apply(Sql, loaded, Columns(loaded));
+            }
+            catch (SqlFilterException ex)
+            {
+                Error = ex.Message;
+                return new List<Student>();
+            }
+        }
+
+        /// <summary>Forgets what was read from the photo folder and the print history.</summary>
+        public void Refresh()
+        {
+            _hasPhoto.Clear();
+            _printedIds = null;
+            _frontPrintedIds = null;
+        }
+
+        /// <summary>
+        /// The yes/no columns the filter offers besides the list's own (the same rules as the PDF Designer's Filter menu):
+        /// HasPhoto, Paid, Printed, FrontPrinted, Male, Female.
+        /// </summary>
+        public List<SqlFilterColumn> Columns(IEnumerable<Student> list)
+        {
+            bool hasFee = FeeStatus.ListHasColumn(list ?? new Student[0]);
+            return new List<SqlFilterColumn>
+            {
+                new SqlFilterColumn("HasPhoto", typeof(bool), "The photo is in the photo folder", s => HasPhoto(s)),
+                new SqlFilterColumn("Paid", typeof(bool), "fee_status is fully paid", s => hasFee && FeeStatus.IsPaid(s)),
+                new SqlFilterColumn("Printed", typeof(bool), "Both card sides are in the print history", s => IsPrinted(s, false)),
+                new SqlFilterColumn("FrontPrinted", typeof(bool), "The front side is in the print history", s => IsPrinted(s, true)),
+                new SqlFilterColumn("Male", typeof(bool), "gender is male (M / ប្រុស)", s => Gender(s) == 1),
+                new SqlFilterColumn("Female", typeof(bool), "gender is female (F / ស្រី)", s => Gender(s) == 2)
+            };
+        }
+
+        /// <summary>The SQL on one short line, for the status bar, the menu and tooltips.</summary>
+        public string Short(int max = 60)
+        {
+            string one = Regex.Replace(Sql, @"\s+", " ").Trim();
+            return one.Length > max ? one.Substring(0, max - 1) + "…" : one;
+        }
+
+        // ===================== Computed columns =====================
+
+        /// <summary>{NPIC-ID}.jpg / .png… is in the photo folder (Settings), as on the card.</summary>
+        private bool HasPhoto(Student s)
+        {
+            string id = (s.StudentId ?? "").Trim();
+            if (id.Length == 0) return false;
+            bool has;
+            if (!_hasPhoto.TryGetValue(id, out has))
+                _hasPhoto[id] = has = CardRenderer.FindPhoto((_settings.PhotoFolder ?? "").Trim(), id) != null;
+            return has;
+        }
+
+        /// <summary>Both card sides (or, with <paramref name="frontOnly"/>, the front side) are in the print history.</summary>
+        private bool IsPrinted(Student s, bool frontOnly)
+        {
+            LoadPrintHistory();
+            string id = (s.StudentId ?? "").Trim();
+            return (frontOnly ? _frontPrintedIds : _printedIds).Contains(id);
+        }
+
+        private void LoadPrintHistory()
+        {
+            if (_printedIds != null && _frontPrintedIds != null) return;
+            _printedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            _frontPrintedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                foreach (IGrouping<string, PrintRecord> g in PrintHistory.Load().GroupBy(r => (r.StudentId ?? "").Trim(), StringComparer.OrdinalIgnoreCase))
+                {
+                    if (g.Key.Length == 0) continue;
+                    bool front = g.Any(r => r.IsFront);
+                    if (front) _frontPrintedIds.Add(g.Key);
+                    if (front && g.Any(r => r.IsBack)) _printedIds.Add(g.Key);
+                }
+            }
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
+            {
+                // Unreadable history: nobody counts as printed
+            }
+        }
+
+        /// <summary>1 = male, 2 = female, 0 = not given.</summary>
+        private static int Gender(Student s)
+        {
+            string g = KhmerText.Gender(s.Gender).Trim();
+            if (g == "ប្រុស" || g == "ប") return 1;
+            if (g == "ស្រី" || g == "ស") return 2;
+            return 0;
+        }
+    }
+}

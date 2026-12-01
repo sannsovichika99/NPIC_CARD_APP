@@ -45,8 +45,22 @@ namespace NPIC_CARD_APP
 
         // ===================== State =====================
         private readonly AppSettings _settings;
+
+        /// <summary>Every student of the list loaded last (Excel, CSV, API, Google Sheets, SQL Server).</summary>
+        private List<Student> _loaded = new List<Student>();
+
+        /// <summary>
+        /// The students the whole app works with: <see cref="_loaded"/> narrowed and sorted by the SQL data filter
+        /// (<see cref="_dataFilter"/>), or the same list as <see cref="_loaded"/> while that filter is off.
+        /// </summary>
         private List<Student> _students = new List<Student>();
         private List<Student> _view = new List<Student>();   // _students filtered by the search box (and the Gallery pick)
+
+        /// <summary>Data › SQL Data Filter…: one SQL condition over the loaded list for every page of the app (saved in the settings).</summary>
+        private readonly GlobalDataFilter _dataFilter;
+        private Control _dataBar;                              // strip under the search while the SQL data filter is on
+        private Label _lblDataFilter;
+        private ToolStripMenuItem _miDataFilter;
 
         /// <summary>Student whose card is previewed; null until one is picked (the preview stays empty until then).</summary>
         private Student _current;
@@ -124,6 +138,7 @@ namespace NPIC_CARD_APP
         public MainForm()
         {
             _settings = AppSettings.Load();
+            _dataFilter = new GlobalDataFilter(_settings);
 
             UpdateTitle();
             if (Branding.Icon != null) Icon = Branding.Icon;
@@ -285,6 +300,9 @@ namespace NPIC_CARD_APP
                 "Student CSV files in one folder: check, preview, create, rename, delete or load them (Ctrl+Shift+C)");
             AddCommand(data, "Excel Files…", StudentFileKind.Excel.Glyph, () => ShowStudentFiles(StudentFileKind.Excel), "Ctrl+Shift+X",
                 "Student Excel workbooks in one folder: check, preview, create from the template, rename, delete or load them (Ctrl+Shift+X)");
+            _miDataFilter = AddCommand(data, "SQL Data Filter…", Theme.IcoDatabase, EditDataFilter, "Ctrl+Shift+Q",
+                "Choose the students the whole app works with by a SQL condition, e.g.  faculty = 'IT' AND HasPhoto = true ORDER BY name_en. " +
+                "Search, Gallery, previews, PDF, RFID and the phone app then show only them, until it is turned off (Ctrl+Shift+Q)");
             data.DropDownItems.Add(new ToolStripSeparator());
             _miGallery = AddCommand(data, "Gallery", Theme.IcoPhoto, ShowGallery, "Ctrl+G",
                 "Photos and details of every student; shows missing photos and print status (Ctrl+G)");
@@ -791,6 +809,59 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>
+        /// Strip under the student search while the SQL data filter is on: "SQL data filter: 120 of 900 students · faculty = 'IT'"
+        /// (or why it fails, in red) + Edit… / Refresh / Turn off. Every page of the app works with those students only.
+        /// </summary>
+        private Control BuildDataFilterBar()
+        {
+            var bar = new Panel
+            {
+                Dock = DockStyle.Fill, Height = 38, Margin = new Padding(0, 0, 0, 8), Padding = new Padding(36, 3, 10, 3),
+                BackColor = Surface, Visible = false
+            };
+            var inner = new Panel { Dock = DockStyle.Fill, BackColor = AccentSoft, Margin = new Padding(0) };
+            bar.Paint += (s, e) =>
+            {
+                Graphics g = e.Graphics;
+                Theme.HighQuality(g);
+                bool error = _dataFilter.Error != null;
+                var r = new RectangleF(0.5f, 0.5f, bar.Width - 1.5f, bar.Height - 1.5f);
+                using (System.Drawing.Drawing2D.GraphicsPath p = Theme.RoundRect(r, 10))
+                {
+                    using (var b = new SolidBrush(AccentSoft)) g.FillPath(b, p);
+                    using (var pen = new Pen(error ? Danger : Theme.AccentOutline)) g.DrawPath(pen, p);
+                }
+                Theme.DrawIcon(g, Theme.IcoDatabase, 15f, error ? Danger : Accent, new RectangleF(8, 0, 24, bar.Height));
+            };
+
+            _lblDataFilter = Lang.Keep(new Label   // the SQL is the user's own text: the parts around it are translated in code
+            {
+                Dock = DockStyle.Fill, AutoEllipsis = true, UseMnemonic = false, ForeColor = Accent, Font = Theme.UiFont(9f, true),
+                BackColor = Color.Transparent, TextAlign = ContentAlignment.MiddleLeft, Cursor = Cursors.Hand
+            });
+            _lblDataFilter.Click += (s, e) => EditDataFilter();
+            Button edit = MakeButton("Edit…", PillKind.Ghost, (s, e) => EditDataFilter(),
+                "Change the SQL data filter (Ctrl+Shift+Q)");
+            Button refresh = MakeButton("Refresh", PillKind.Ghost, (s, e) => ReapplyDataFilter(true),
+                "Run the filter again: photos added and cards printed since then count for HasPhoto and Printed");
+            Button off = MakeButton("Turn off", PillKind.Ghost, (s, e) => TurnOffDataFilter(),
+                "Use every loaded student again (the SQL is kept for next time)");
+            foreach (Button b in new[] { edit, refresh, off })
+            {
+                b.Dock = DockStyle.Right;
+                b.Margin = new Padding(0);
+            }
+
+            inner.Controls.Add(_lblDataFilter);   // fill first, docked edges last (docking runs in reverse add order)
+            inner.Controls.Add(edit);
+            inner.Controls.Add(refresh);
+            inner.Controls.Add(off);
+            bar.Controls.Add(inner);
+            _dataBar = bar;
+            return bar;
+        }
+
+        /// <summary>
         /// Card preview with the student search on top. Typing lists the matching students under the box; picking one
         /// (click, or ↓ ↑ and Enter) shows that student's front and back. ◀ ▶ (Page Up / Page Down) step through the students.
         /// Front and back sit side by side; the side that will print gets a violet outline.
@@ -848,16 +919,18 @@ namespace NPIC_CARD_APP
             }
             ShowSlotRow2(false);
 
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Margin = new Padding(0) };
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Margin = new Padding(0) };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50f));      // search + ◀ ▶
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));           // SQL data filter bar (hidden = no height)
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));           // selected students (hidden = no height)
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));           // Gallery pick bar (hidden = no height)
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));      // front | back, or slot 1 | slot 2 (| 3 | 4)
             layout.Controls.Add(searchRow, 0, 0);
-            layout.Controls.Add(BuildChosenBar(), 0, 1);
-            layout.Controls.Add(BuildPickBar(), 0, 2);
-            layout.Controls.Add(tiles, 0, 3);
+            layout.Controls.Add(BuildDataFilterBar(), 0, 1);
+            layout.Controls.Add(BuildChosenBar(), 0, 2);
+            layout.Controls.Add(BuildPickBar(), 0, 3);
+            layout.Controls.Add(tiles, 0, 4);
 
             // Matching students drop down over the preview, under the search box
             _suggest = Lang.Keep(new ListBox
@@ -1848,7 +1921,10 @@ namespace NPIC_CARD_APP
             _lblNoStudent.Visible = s == null;
             if (s == null)
             {
-                _lblNoStudent.Text = _students.Count == 0
+                _lblNoStudent.Text = _students.Count == 0 && _loaded.Count > 0
+                    ? "The SQL data filter keeps none of the loaded students.\n\n" +
+                      "Change it or turn it off with the bar above the card preview, or Data › SQL Data Filter… (Ctrl+Shift+Q)."
+                    : _students.Count == 0
                     ? "No students loaded yet.\n\nClick  Import Students…  in the sidebar (Ctrl+L) to load them from Excel, CSV, API or SQL Server.\n" +
                       "No list yet? Save an Excel template there to fill in.\n\nNew to Card Studio? Press F1 for the user guide."
                     : "No student selected.\n\nSearch for a student above the card preview (Ctrl+F) to see their card,\n" +
@@ -1885,13 +1961,100 @@ namespace NPIC_CARD_APP
             // Short, so the Student card title keeps its room (matches and the selection show elsewhere)
             _lblCount.Text = string.Format("{0} students", _students.Count);
 
-            _sumStudents.Text = _students.Count == 0 ? "No list loaded" : string.Format("{0} students", _students.Count.ToString("N0"));
+            bool narrowed = _dataFilter.On && _loaded.Count > 0;
+            _sumStudents.Text = _loaded.Count == 0 ? "No list loaded"
+                : narrowed ? string.Format("{0} of {1} students", _students.Count.ToString("N0"), _loaded.Count.ToString("N0"))
+                : string.Format("{0} students", _students.Count.ToString("N0"));
             string detail = _students.Count == 0 ? ""
                 : _picked != null ? _view.Count.ToString("N0") + " chosen in the Gallery"
                 : _view.Count != _students.Count ? _view.Count.ToString("N0") + " match the search"
                 : _source.Length > 0 ? "from " + _source : "";
+            if (narrowed) detail = string.Format("SQL data filter: {0}", _dataFilter.Short()) + (detail.Length > 0 ? "\n" + detail : "");
             _tip.SetTip(_sumStudents, (detail.Length > 0 ? detail + "\n" : "") + "Open the student gallery (Ctrl+G)");
             SetMenuBadge(_miGallery, _students.Count > 0 ? _students.Count.ToString("N0") : null);
+            UpdateDataFilterBar();
+        }
+
+        // ===================== SQL data filter =====================
+
+        /// <summary>
+        /// A newly loaded list: every student is kept in <see cref="_loaded"/>, and the app works with the ones the SQL data
+        /// filter keeps (all of them while it is off). The caller runs <see cref="ApplyFilter"/> next.
+        /// </summary>
+        private void SetLoaded(List<Student> loaded)
+        {
+            _loaded = loaded ?? new List<Student>();
+            _students = _dataFilter.Apply(_loaded);
+            if (_dataFilter.Error != null)   // the loader's own status message follows: keep the error in the bell (and the bar)
+                _notices.Add(NoticeKind.Warning, Lang.T("SQL data filter error"),
+                    Lang.T(string.Format("SQL data filter error: {0}", _dataFilter.Error.Replace("\n", "  "))), EditDataFilter);
+        }
+
+        /// <summary>Data › SQL Data Filter… (Ctrl+Shift+Q): write, change or turn off the SQL that narrows the whole app's list.</summary>
+        private void EditDataFilter()
+        {
+            if (_loaded.Count == 0)
+            {
+                AppDialog.Show(this, "Load a student list first (Import Students…, Ctrl+L): the SQL data filter chooses from its students.",
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            _dataFilter.Refresh();   // HasPhoto / Printed as they are now, also in the editor's count
+            string sql = PdfSqlFilterForm.AskGlobal(this, _dataFilter.Sql, _loaded, _dataFilter.Columns(_loaded));
+            if (sql == null) return;   // cancelled
+            _dataFilter.Set(sql);      // "" (Clear filter) turns it off
+            SaveSettings(false);
+            ReapplyDataFilter(false);
+        }
+
+        /// <summary>Bar › Turn off: every loaded student again; the SQL is kept for next time.</summary>
+        private void TurnOffDataFilter()
+        {
+            if (!_dataFilter.On) return;
+            _dataFilter.TurnOff();
+            SaveSettings(false);
+            ReapplyDataFilter(false);
+        }
+
+        /// <summary>
+        /// Runs the SQL data filter on the loaded list again (after it changed, or Refresh for new photos / printed cards).
+        /// The search, a Gallery pick and the selection then follow the new list.
+        /// </summary>
+        private void ReapplyDataFilter(bool refresh)
+        {
+            if (refresh) _dataFilter.Refresh();
+            _students = _dataFilter.Apply(_loaded);
+            ApplyFilter();
+            UpdateStudentInfo();
+            UpdatePreview();
+            if (_dataFilter.Error != null) SetStatus(string.Format("SQL data filter error: {0}", _dataFilter.Error.Replace("\n", "  ")));
+            else if (_dataFilter.On) SetStatus(string.Format("SQL data filter on: {0} of {1} students are used · {2}",
+                _students.Count, _loaded.Count, _dataFilter.Short()));
+            else SetStatus(string.Format("SQL data filter off: all {0} students are used.", _loaded.Count));
+        }
+
+        /// <summary>Shows / hides the bar under the search and ticks the Data menu command.</summary>
+        private void UpdateDataFilterBar()
+        {
+            if (_dataBar == null) return;
+            bool show = _dataFilter.On && _loaded.Count > 0;
+            if (show)
+            {
+                bool error = _dataFilter.Error != null;
+                _lblDataFilter.Text = error
+                    ? Lang.F("SQL data filter error: {0}", _dataFilter.Error.Replace("\n", "  "))
+                    : Lang.F("SQL data filter: {0} of {1} students · {2}", _students.Count.ToString("N0"), _loaded.Count.ToString("N0"),
+                             _dataFilter.Short());
+                _lblDataFilter.ForeColor = error ? Danger : Accent;
+                _tip.SetTip(_lblDataFilter, _dataFilter.Sql + "\n\n" + "Click to change the SQL data filter (Ctrl+Shift+Q)");
+                _dataBar.Invalidate();
+            }
+            if (_dataBar.Visible != show) _dataBar.Visible = show;
+            if (_miDataFilter != null)
+            {
+                _miDataFilter.Checked = _dataFilter.On;
+                SetMenuBadge(_miDataFilter, _dataFilter.On && _loaded.Count > 0 ? _students.Count.ToString("N0") : null);
+            }
         }
 
         // ===================== Settings =====================
@@ -2210,14 +2373,14 @@ namespace NPIC_CARD_APP
             Uri uri;
             string source = Uri.TryCreate(url, UriKind.Absolute, out uri) ? uri.Host : url;
             _source = source ?? "";
-            _students = loaded;
+            SetLoaded(loaded);
             ApplyFilter();
             _settings.LastCsvPath = "";   // so the next start doesn't reload an older file over this list
             SaveSettings(false);
 
-            SetStatus(_students.Count == 0
+            SetStatus(_loaded.Count == 0
                 ? "Missing data: the API returned no students (" + source + ")"
-                : string.Format("Loaded {0} student(s) from {1}", _students.Count, source));
+                : string.Format("Loaded {0} student(s) from {1}", _loaded.Count, source));
         }
 
         /// <summary>Opens the Google Sheets page; on Import the list is replaced by the sheet's students.</summary>
@@ -2235,13 +2398,13 @@ namespace NPIC_CARD_APP
             }
 
             _source = "Google Sheets";
-            _students = loaded;
+            SetLoaded(loaded);
             ApplyFilter();
             _settings.LastCsvPath = "";   // so the next start doesn't reload an older file over this list
             SaveSettings(false);
-            SetStatus(_students.Count == 0
+            SetStatus(_loaded.Count == 0
                 ? "Missing data: the Google Sheet has no students"
-                : string.Format("Loaded {0} student(s) from Google Sheets", _students.Count));
+                : string.Format("Loaded {0} student(s) from Google Sheets", _loaded.Count));
         }
 
         /// <summary>Opens the SQL Server connection page; on Load Students the list is replaced by the database's students.</summary>
@@ -2263,13 +2426,13 @@ namespace NPIC_CARD_APP
         private void ShowSqlStudents(List<Student> loaded, string source)
         {
             _source = string.IsNullOrEmpty(source) ? "SQL Server" : source;
-            _students = loaded;
+            SetLoaded(loaded);
             ApplyFilter();
             _settings.LastCsvPath = "";   // so the next start doesn't reload an older file over this list
             SaveSettings(false);
-            SetStatus(_students.Count == 0
+            SetStatus(_loaded.Count == 0
                 ? "Missing data: the SQL query returned no students (" + source + ")"
-                : string.Format("Loaded {0} student(s) from SQL Server {1}", _students.Count, source));
+                : string.Format("Loaded {0} student(s) from SQL Server {1}", _loaded.Count, source));
         }
 
         private void SaveExcelTemplate()
@@ -2353,14 +2516,14 @@ namespace NPIC_CARD_APP
             }
 
             _source = string.Format("{0} files", paths.Count);
-            _students = loaded;
+            SetLoaded(loaded);
             ApplyFilter();
             _settings.LastCsvPath = "";   // several files: the next start doesn't reload one of them over this list
             SaveSettings(false);
             SetStatus(duplicates == 0
-                ? string.Format("Loaded {0} student(s) from {1} files", _students.Count, paths.Count)
+                ? string.Format("Loaded {0} student(s) from {1} files", _loaded.Count, paths.Count)
                 : string.Format("Loaded {0} student(s) from {1} files; {2} already in an earlier file left out",
-                    _students.Count, paths.Count, duplicates));
+                    _loaded.Count, paths.Count, duplicates));
         }
 
         private void LoadStudents(string path)
@@ -2368,13 +2531,13 @@ namespace NPIC_CARD_APP
             try
             {
                 _source = Path.GetFileName(path);
-                _students = ExcelStudentLoader.IsExcelFile(path)
+                SetLoaded(ExcelStudentLoader.IsExcelFile(path)
                     ? ExcelStudentLoader.Load(path)
-                    : CsvStudentLoader.Load(path);
+                    : CsvStudentLoader.Load(path));
                 ApplyFilter();
                 _settings.LastCsvPath = path;
                 SaveSettings(false);
-                SetStatus(string.Format("Loaded {0} student(s) from {1}", _students.Count, Path.GetFileName(path)));
+                SetStatus(string.Format("Loaded {0} student(s) from {1}", _loaded.Count, Path.GetFileName(path)));
             }
             catch (Exception ex)
             {
@@ -2637,7 +2800,8 @@ namespace NPIC_CARD_APP
             ShowSlotRow2(count > 2);
             if (s == null)
             {
-                _tiles[0].EmptyText = _students.Count == 0 ? "No students loaded yet" : "Search for a student to see the card";
+                _tiles[0].EmptyText = _students.Count == 0 && _loaded.Count > 0 ? "No student matches the SQL data filter"
+                                    : _students.Count == 0 ? "No students loaded yet" : "Search for a student to see the card";
                 _tiles[1].EmptyText = "Back side";
             }
 
@@ -2754,6 +2918,7 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Shift | Keys.X: ShowStudentFiles(StudentFileKind.Excel); return true;
                 case Keys.Control | Keys.Shift | Keys.E: DriverSetup(); return true;
                 case Keys.Control | Keys.Shift | Keys.R: ShowRfidList(); return true;
+                case Keys.Control | Keys.Shift | Keys.Q: EditDataFilter(); return true;
                 case Keys.Control | Keys.Shift | Keys.D1: ShowStudentReport(StudentReportMode.AllFiles); return true;
                 case Keys.Control | Keys.Shift | Keys.D2: ShowStudentReport(StudentReportMode.ByFile); return true;
                 case Keys.Control | Keys.Shift | Keys.D3: ShowStudentReport(StudentReportMode.ByFaculty); return true;
@@ -3803,6 +3968,7 @@ namespace NPIC_CARD_APP
                          : null);
 
             _students.RemoveAt(at);
+            if (!ReferenceEquals(_loaded, _students)) _loaded.Remove(s);   // SQL data filter on: two lists
             ApplyFilter();   // drops it from the selection and updates the counts
             if (next != null) MoveTo(next);
 
@@ -3839,6 +4005,7 @@ namespace NPIC_CARD_APP
             // ---- errors ----
             if (text.StartsWith("Preview error")) { title = "Preview error"; return NoticeKind.Error; }
             if (text.StartsWith("Error")) { title = "Something went wrong"; return NoticeKind.Error; }
+            if (text.StartsWith("SQL data filter error")) { title = "SQL data filter error"; action = EditDataFilter; return NoticeKind.Warning; }
 
             // ---- warnings ----
             if (text.StartsWith("Missing in ")) { title = "Card files missing"; action = ShowFolders; return NoticeKind.Warning; }

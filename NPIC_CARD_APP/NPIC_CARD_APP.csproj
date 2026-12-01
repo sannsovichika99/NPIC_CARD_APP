@@ -148,6 +148,9 @@
     <Compile Include="PdfSqlFilterForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="SqlEditorBox.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="BackgroundRemovalForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -203,6 +206,7 @@
     <Compile Include="Services\StudentColumns.cs" />
     <Compile Include="Services\FeeStatus.cs" />
     <Compile Include="Services\StudentSqlFilter.cs" />
+    <Compile Include="Services\GlobalDataFilter.cs" />
     <Compile Include="Services\AppSettings.cs" />
     <Compile Include="Services\BackupService.cs" />
     <Compile Include="Services\CardText.cs" />
