@@ -89,6 +89,12 @@ namespace NPIC_CARD_APP
         private Dictionary<string, int> _totals;          // {CountPaid}, {CountPhoto}… of _totalsFrom
         private List<Student> _totalsFrom;
 
+        // Data ▾ › SQL filter: WHERE … ORDER BY … over the chosen data (StudentSqlFilter), before the Filter menu choices
+        private string _sqlFilter;                        // null = off
+        private string _sqlError;                         // why the SQL filter failed on the current data (null = it works)
+        private List<Student> _sqlPool, _sqlPoolFrom;     // the records the SQL keeps, and the list they were taken from
+        private static string _lastSql;                   // offered again the next time the editor opens
+
         // Preview (F5): the pages as Export writes them. A data table is filled with every record and, when the list is
         // longer than the page, continues on the next pages (header repeated). Read only: F5 / Esc goes back to editing.
         private bool _preview;
@@ -1762,7 +1768,7 @@ namespace NPIC_CARD_APP
                 if (_filtered == null || !ReferenceEquals(_filteredFrom, source))
                 {
                     bool hasFee = FeeStatus.ListHasColumn(source);
-                    _filtered = source.Where(s => Passes(s, hasFee, _feeFilter, _photoFilter, _printFilter, _genderFilter)).ToList();
+                    _filtered = SqlPool(source).Where(s => Passes(s, hasFee, _feeFilter, _photoFilter, _printFilter, _genderFilter)).ToList();
                     _filteredFrom = source;
                 }
                 return _filtered;
@@ -1789,8 +1795,74 @@ namespace NPIC_CARD_APP
             get
             {
                 return _feeFilter != FeeFilter.Any || _photoFilter != PhotoFilter.Any || _printFilter != PrintFilter.Any ||
-                       _genderFilter != GenderFilter.Any;
+                       _genderFilter != GenderFilter.Any || _sqlFilter != null;
             }
+        }
+
+        /// <summary>
+        /// The records the SQL filter keeps, in its ORDER BY order; every record when there is no SQL filter. When the SQL
+        /// does not fit the data (a column the data lacks…) nobody is kept and <see cref="_sqlError"/> says why.
+        /// </summary>
+        private List<Student> SqlPool(List<Student> source)
+        {
+            if (_sqlFilter == null) return source;
+            if (_sqlPool != null && ReferenceEquals(_sqlPoolFrom, source)) return _sqlPool;
+            try
+            {
+                _sqlPool = StudentSqlFilter.Apply(_sqlFilter, source, SqlColumns());
+                _sqlError = null;
+            }
+            catch (SqlFilterException ex)
+            {
+                _sqlPool = new List<Student>();
+                _sqlError = ex.Message;
+            }
+            _sqlPoolFrom = source;
+            return _sqlPool;
+        }
+
+        /// <summary>The yes/no columns the SQL filter offers besides the data's own: the same rules as the Filter menu.</summary>
+        private List<SqlFilterColumn> SqlColumns()
+        {
+            bool hasFee = FeeStatus.ListHasColumn(SourceRecords);
+            return new List<SqlFilterColumn>
+            {
+                new SqlFilterColumn("HasPhoto", typeof(bool), "The photo is in the photo folder", s => HasPhoto(s)),
+                new SqlFilterColumn("Paid", typeof(bool), "fee_status is fully paid", s => hasFee && FeeStatus.IsPaid(s)),
+                new SqlFilterColumn("Printed", typeof(bool), "Both card sides are in the print history", s => IsPrinted(s)),
+                new SqlFilterColumn("FrontPrinted", typeof(bool), "The front side is in the print history", s => IsFrontPrinted(s)),
+                new SqlFilterColumn("Male", typeof(bool), "gender is male (M / ប្រុស)", s => GenderOf(s) == GenderFilter.Male),
+                new SqlFilterColumn("Female", typeof(bool), "gender is female (F / ស្រី)", s => GenderOf(s) == GenderFilter.Female)
+            };
+        }
+
+        /// <summary>Data ▾ › SQL filter…: write or change the SQL filter.</summary>
+        private void EditSqlFilter()
+        {
+            List<Student> source = SourceRecords;
+            if (source.Count == 0) return;
+            _canvas.EndTextEdit();
+            // Read the photo folder and the print history again, as the Filter menu does
+            _hasPhoto.Clear();
+            _printedIds = null;
+            _frontPrintedIds = null;
+            string sql = PdfSqlFilterForm.Ask(this, _sqlFilter ?? _lastSql, source, SqlColumns());
+            if (sql != null) SetSqlFilter(sql);
+        }
+
+        /// <summary>Uses <paramref name="sql"/> as the SQL filter (null or blank turns it off); the Filter menu choices are kept.</summary>
+        private void SetSqlFilter(string sql)
+        {
+            _sqlFilter = string.IsNullOrWhiteSpace(sql) ? null : sql.Trim();
+            if (_sqlFilter != null) _lastSql = _sqlFilter;
+            SetFilter(_feeFilter, _photoFilter, _printFilter, _genderFilter);
+        }
+
+        /// <summary>The SQL filter on one short line, for the status bar and the Data button's tip.</summary>
+        private string SqlShort()
+        {
+            string one = System.Text.RegularExpressions.Regex.Replace(_sqlFilter ?? "", @"\s+", " ").Trim();
+            return one.Length > 60 ? one.Substring(0, 59) + "…" : one;
         }
 
         /// <param name="hasFee">The list has a fee_status column. Without it the fee choices match nobody (as in the Gallery):
@@ -1879,11 +1951,13 @@ namespace NPIC_CARD_APP
             _printedIds = null;
             _frontPrintedIds = null;
             _filtered = null;
+            _sqlPool = null;
             _totals = null;
             _record = 0;
             RefreshFields();
             int all = SourceRecords.Count, shown = Records.Count;
-            _status.Text = !Filtering ? Lang.F("Filter off: all {0} records are used.", all)
+            _status.Text = _sqlFilter != null && _sqlError != null ? Lang.F("SQL filter error: {0}", _sqlError.Replace("\n", "  "))
+                : !Filtering ? Lang.F("Filter off: all {0} records are used.", all)
                 : !FeeStatus.ListHasColumn(SourceRecords) && fee != FeeFilter.Any
                     ? Lang.T("This data has no fee_status column (Paid / Unpaid): the fee filter matches nobody.")
                     : Lang.F("{0} of {1} records match the filter: {2}", shown, all, FilterName());
@@ -1941,6 +2015,7 @@ namespace NPIC_CARD_APP
             if (_printFilter == PrintFilter.FrontNotPrinted) parts.Add(Lang.T("Front not printed yet"));
             if (_genderFilter == GenderFilter.Male) parts.Add(Lang.T("Male"));
             if (_genderFilter == GenderFilter.Female) parts.Add(Lang.T("Female"));
+            if (_sqlFilter != null) parts.Add(Lang.F("SQL: {0}", SqlShort()));
             return string.Join(" · ", parts);
         }
 
@@ -1953,15 +2028,19 @@ namespace NPIC_CARD_APP
             PhotoFilter photo = _photoFilter;
             PrintFilter print = _printFilter;
             GenderFilter gender = _genderFilter;
-            Func<FeeFilter, PhotoFilter, PrintFilter, GenderFilter, int> countG = (f, p, r, g) => source.Count(s => Passes(s, hasFee, f, p, r, g));
+            List<Student> pool = SqlPool(source);   // the counts are of the records the SQL filter keeps
+            Func<FeeFilter, PhotoFilter, PrintFilter, GenderFilter, int> countG = (f, p, r, g) => pool.Count(s => Passes(s, hasFee, f, p, r, g));
             Func<FeeFilter, PhotoFilter, PrintFilter, int> count = (f, p, r) => countG(f, p, r, gender);
 
             ToolStripMenuItem menu = ThemedMenu.SubMenu(Filtering ? Lang.F("Filter: {0}", FilterName()) : Lang.T("Filter: all records"));
             menu.Enabled = source.Count > 0;
             if (source.Count == 0) return menu;
             ToolStripItemCollection items = menu.DropDownItems;
-            items.Add(ThemedMenu.Item(Check(!Filtering) + Lang.F("All records ({0})", source.Count),
-                () => SetFilter(FeeFilter.Any, PhotoFilter.Any, PrintFilter.Any, GenderFilter.Any)));
+            items.Add(ThemedMenu.Item(Check(!Filtering) + Lang.F("All records ({0})", source.Count), () =>
+            {
+                _sqlFilter = null;
+                SetFilter(FeeFilter.Any, PhotoFilter.Any, PrintFilter.Any, GenderFilter.Any);
+            }));
             bool ready = fee == FeeFilter.Paid && photo == PhotoFilter.Has && print == PrintFilter.Any;
             items.Add(ThemedMenu.Item(Check(ready) + Lang.F("Fully paid and has a photo ({0})", count(FeeFilter.Paid, PhotoFilter.Has, PrintFilter.Any)),
                 () => SetFilter(FeeFilter.Paid, PhotoFilter.Has, PrintFilter.Any), hasFee));
@@ -2007,6 +2086,11 @@ namespace NPIC_CARD_APP
                 () => SetFilter(fee, photo, print, GenderFilter.Male)));
             items.Add(ThemedMenu.Item(Check(gender == GenderFilter.Female) + Lang.F("Female ({0})", countG(fee, photo, print, GenderFilter.Female)),
                 () => SetFilter(fee, photo, print, GenderFilter.Female)));
+
+            items.Add(ThemedMenu.Header(Lang.T("SQL")));
+            items.Add(ThemedMenu.Item(Check(_sqlFilter != null) + (_sqlFilter != null
+                    ? Lang.F("SQL: {0} ({1})", SqlShort(), pool.Count) : Lang.T("Write a SQL filter…")), EditSqlFilter));
+            if (_sqlFilter != null) items.Add(ThemedMenu.Item("     " + Lang.T("Turn off the SQL filter"), () => SetSqlFilter(null)));
             return menu;
         }
 
@@ -2083,7 +2167,9 @@ namespace NPIC_CARD_APP
             RefreshFields();
             List<Student> records = Records;
             List<string> fields = PdfFieldContext.FieldsOf(records);
-            _status.Text = records.Count == 0
+            _status.Text = _sqlFilter != null && _sqlError != null && SourceRecords.Count > 0
+                ? Lang.F("SQL filter error: {0}", _sqlError.Replace("\n", "  "))
+                : records.Count == 0
                 ? Lang.T("No data: the fields show their names.")
                 : Lang.F("{0} records. Fields: {1}", records.Count, string.Join(", ", fields.Take(12).Select(f => "{" + f + "}")) +
                          (fields.Count > 12 ? " …" : ""));
@@ -2105,6 +2191,8 @@ namespace NPIC_CARD_APP
             m.Items.Add(ThemedMenu.Item("Paste rows copied from Excel", PasteData));
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add(FilterMenu());
+            m.Items.Add(ThemedMenu.Item(Check(_sqlFilter != null) + Lang.T("SQL filter (WHERE … ORDER BY)…"), EditSqlFilter,
+                SourceRecords.Count > 0));
             ToolStripMenuItem insert = ThemedMenu.SubMenu(Lang.T("Insert field"));
             AddFieldItems(insert.DropDownItems);
             insert.Enabled = !_preview;
@@ -2368,6 +2456,8 @@ namespace NPIC_CARD_APP
                           "\n\n" + Lang.T("Certificates or letters: Data ▾ › One copy of the design for each record.") +
                           "\n\n" + Lang.T("Only some students: Data ▾ › Filter, for example fully paid and has a photo, missing photo, " +
                                           "or card not printed yet. The fee filter needs a fee_status column (Paid / Unpaid).") +
+                          "\n\n" + Lang.T("Your own rule: Data ▾ › SQL filter, for example  faculty = 'IT' AND gen_no >= 15 ORDER BY name_en  or  " +
+                                          "HasPhoto = true AND Printed = false. It chooses and sorts the records of this data; nothing is sent to a database.") +
                           "\n\n" + Lang.T("Student counts: {CountAll} {CountPaid} {CountNotPaid} {CountPhoto} {CountNoPhoto} {CountReady} " +
                                           "{CountPaidNoPhoto} {CountPrinted} {CountNotPrinted} {Gender:Male} {Gender:Female} count every record of the data (the filter does not " +
                                           "change them); {Count} is the number used. Data ▾ › Add a student count summary puts them in a table.") +

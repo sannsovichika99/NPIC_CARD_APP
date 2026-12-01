@@ -339,6 +339,39 @@ namespace NPIC_CARD_APP
             A("Data: {0} of {1} ▾", "ទិន្នន័យ៖ {0} នៃ {1} ▾");
             A("Data ▾ › Filter changes or turns it off", "ទិន្នន័យ ▾ › តម្រង ដើម្បីប្ដូរ ឬបិទវា");
             A("No record matches the filter: {0}", "គ្មានកំណត់ត្រាត្រូវនឹងតម្រង៖ {0}");
+
+            // ---- Data ▾ › SQL filter (PdfSqlFilterForm) ----
+            A("SQL filter (WHERE … ORDER BY)…", "តម្រង SQL (WHERE … ORDER BY)…");
+            A("Write a SQL filter…", "សរសេរតម្រង SQL…");
+            A("Turn off the SQL filter", "បិទតម្រង SQL");
+            A("SQL: {0}", "SQL៖ {0}");
+            A("SQL: {0} ({1})", "SQL៖ {0} ({1})");
+            A("SQL filter error: {0}", "កំហុសតម្រង SQL៖ {0}");
+            A("SQL filter", "តម្រង SQL");
+            A("Choose and sort the records with SQL: WHERE … ORDER BY …", "ជ្រើស និងតម្រៀបកំណត់ត្រាដោយ SQL៖ WHERE … ORDER BY …");
+            A("Condition (the part after WHERE), then ORDER BY to sort", "លក្ខខណ្ឌ (ផ្នែកបន្ទាប់ពី WHERE) រួច ORDER BY ដើម្បីតម្រៀប");
+            A("COLUMNS — double-click to insert", "ជួរឈរ — ចុចពីរដងដើម្បីបញ្ចូល");
+            A("EXAMPLES — double-click to use", "ឧទាហរណ៍ — ចុចពីរដងដើម្បីប្រើ");
+            A("Apply filter", "អនុវត្តតម្រង");
+            A("Clear filter", "សម្អាតតម្រង");
+            A("Empty: all {0} records are used.", "ទទេ៖ ប្រើកំណត់ត្រាទាំង {0}។");
+            A("{0} of {1} records match.", "កំណត់ត្រា {0} នៃ {1} ត្រូវនឹងលក្ខខណ្ឌ។");
+            A("e.g. {0}", "ឧ. {0}");
+            A("text", "អត្ថបទ");
+            A("number", "លេខ");
+            A("date", "កាលបរិច្ឆេទ");
+            A("yes/no", "បាទ/ទេ");
+            A("Position of the record in the list (1, 2, 3…)", "លំដាប់កំណត់ត្រាក្នុងបញ្ជី (1, 2, 3…)");
+            A("The photo is in the photo folder", "មានរូបថតក្នុងថតរូបថត");
+            A("fee_status is fully paid", "fee_status បានបង់ពេញ");
+            A("Both card sides are in the print history", "កាតទាំងពីរមុខមានក្នុងប្រវត្តិបោះពុម្ព");
+            A("The front side is in the print history", "ផ្នែកខាងមុខមានក្នុងប្រវត្តិបោះពុម្ព");
+            A("gender is male (M / ប្រុស)", "ភេទប្រុស (M / ប្រុស)");
+            A("gender is female (F / ស្រី)", "ភេទស្រី (F / ស្រី)");
+            A("Text in 'quotes', dates as '2005-01-31', names with - or spaces in [brackets]. Use = <> < > <= >= AND OR NOT, IN ('a', 'b'), BETWEEN 1 AND 5, IS NULL (empty), LIKE 'A%' (starts with A), '%A' (ends with A), '%A%' (contains A). A whole SELECT * FROM students WHERE … ORDER BY … works too (TOP n or LIMIT n keeps the first n). It runs on the data of this window: nothing is sent to a database. Ctrl+Enter applies.",
+                "អត្ថបទក្នុង 'សញ្ញាសម្រង់' កាលបរិច្ឆេទជា '2005-01-31' ឈ្មោះដែលមាន - ឬដកឃ្លា ក្នុង [វង់ក្រចក]។ ប្រើ = <> < > <= >= AND OR NOT, IN ('a', 'b'), BETWEEN 1 AND 5, IS NULL (ទទេ), LIKE 'A%' (ចាប់ផ្ដើមដោយ A), '%A' (បញ្ចប់ដោយ A), '%A%' (មាន A)។ SELECT * FROM students WHERE … ORDER BY … ពេញលេញក៏ប្រើបានដែរ (TOP n ឬ LIMIT n យក n ដំបូង)។ វាដំណើរការលើទិន្នន័យនៃផ្ទាំងនេះ៖ គ្មានអ្វីត្រូវបានផ្ញើទៅមូលដ្ឋានទិន្នន័យទេ។ Ctrl+Enter ដើម្បីអនុវត្ត។");
+            A("Your own rule: Data ▾ › SQL filter, for example  faculty = 'IT' AND gen_no >= 15 ORDER BY name_en  or  HasPhoto = true AND Printed = false. It chooses and sorts the records of this data; nothing is sent to a database.",
+                "ច្បាប់ផ្ទាល់ខ្លួន៖ ទិន្នន័យ ▾ › តម្រង SQL ឧទាហរណ៍  faculty = 'IT' AND gen_no >= 15 ORDER BY name_en  ឬ  HasPhoto = true AND Printed = false។ វាជ្រើស និងតម្រៀបកំណត់ត្រានៃទិន្នន័យនេះ; គ្មានអ្វីត្រូវបានផ្ញើទៅមូលដ្ឋានទិន្នន័យទេ។");
             A("Student counts ({CountPaid}…) are still printed; the other fields print as they are typed. Export anyway?",
                 "ចំនួននិស្សិត ({CountPaid}…) នៅតែបោះពុម្ព; វាលផ្សេងទៀតបោះពុម្ពដូចដែលបានវាយ។ នាំចេញទោះយ៉ាងណា?");
 
