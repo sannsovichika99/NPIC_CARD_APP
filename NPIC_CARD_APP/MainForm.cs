@@ -139,6 +139,7 @@ namespace NPIC_CARD_APP
         {
             _settings = AppSettings.Load();
             _dataFilter = new GlobalDataFilter(_settings);
+            SqlScriptSamples.InstallOnce(_settings);   // ready-made scripts in Data › SQL Scripts (saved with the settings)
 
             UpdateTitle();
             if (Branding.Icon != null) Icon = Branding.Icon;
@@ -2049,6 +2050,7 @@ namespace NPIC_CARD_APP
             items.Add(new ToolStripSeparator());
             items.Add(ThemedMenu.Item(Lang.T("Write or manage scripts…") + "\tCtrl+Shift+Q", EditDataFilter));
             items.Add(ThemedMenu.Item(Lang.T("Open the scripts folder"), OpenScriptsFolder));
+            items.Add(ThemedMenu.Item(Lang.T("Add the sample scripts"), AddSampleScripts));
             if (_dataFilter.On) items.Add(ThemedMenu.Item(Lang.T("Turn off the SQL data filter"), TurnOffDataFilter));
         }
 
@@ -2072,6 +2074,24 @@ namespace NPIC_CARD_APP
             _dataFilter.Set(fresh.Sql);
             SaveSettings(false);
             ReapplyDataFilter(true);
+        }
+
+        /// <summary>SQL Scripts › Add the sample scripts: puts back the samples that are missing; changed ones are kept.</summary>
+        private void AddSampleScripts()
+        {
+            int written;
+            try
+            {
+                written = SqlScriptSamples.InstallMissing();
+            }
+            catch (Exception ex)
+            {
+                ShowError(ex);
+                return;
+            }
+            SetStatus(written == 0
+                ? string.Format("All {0} sample scripts are already in Data › SQL Scripts.", SqlScriptSamples.Count)
+                : string.Format("Added {0} sample script(s) to Data › SQL Scripts.", written));
         }
 
         private void OpenScriptsFolder()

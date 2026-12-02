@@ -375,6 +375,46 @@ namespace NPIC_CARD_APP
             A("Could not rename the script:", "មិនអាចប្ដូរឈ្មោះស្គ្រីបបានទេ៖");
             A("Delete the script \"{0}\"?", "លុបស្គ្រីប \"{0}\" ឬ?");
             A("Could not delete the script:", "មិនអាចលុបស្គ្រីបបានទេ៖");
+
+            // ---- Sample scripts (SqlScriptSamples): the comment lines written into each .sql file ----
+            A("Fully paid, has a photo, card not printed yet: the next cards to print",
+                "បង់ពេញ មានរូបថត កាតមិនទាន់បោះពុម្ព៖ កាតបន្ទាប់ដែលត្រូវបោះពុម្ព");
+            A("Paid needs a fee_status column (Paid / Unpaid); without it nobody counts as paid.",
+                "Paid ត្រូវការជួរឈរ fee_status (Paid / Unpaid); បើគ្មាន គ្មាននរណាម្នាក់រាប់ថាបានបង់ទេ។");
+            A("Students whose card is not in the print history yet", "និស្សិតដែលកាតមិនទាន់មានក្នុងប្រវត្តិបោះពុម្ព");
+            A("Students whose card front and back are in the print history", "និស្សិតដែលកាតខាងមុខ និងខាងក្រោយមានក្នុងប្រវត្តិបោះពុម្ព");
+            A("The front was printed but the back was not: print the backs", "បានបោះពុម្ពខាងមុខ តែមិនទាន់ខាងក្រោយ៖ បោះពុម្ពខាងក្រោយ");
+            A("No photo in the photo folder yet", "មិនទាន់មានរូបថតក្នុងថតរូបថត");
+            A("Fully paid students who still need a photo taken", "និស្សិតបង់ពេញ ដែលនៅត្រូវថតរូប");
+            A("Needs a fee_status column (Paid / Unpaid).", "ត្រូវការជួរឈរ fee_status (Paid / Unpaid)។");
+            A("Students who have not fully paid", "និស្សិតដែលមិនទាន់បង់ពេញ");
+            A("Needs a fee_status column (Paid / Unpaid); without it every student is listed.",
+                "ត្រូវការជួរឈរ fee_status (Paid / Unpaid); បើគ្មាន និស្សិតទាំងអស់ត្រូវបានរាយ។");
+            A("Female students (F / ស្រី)", "និស្សិតស្រី (F / ស្រី)");
+            A("Male students (M / ប្រុស)", "និស្សិតប្រុស (M / ប្រុស)");
+            A("Students whose gender is empty or not M / F", "និស្សិតដែលភេទទទេ ឬមិនមែន M / F");
+            A("The students of one faculty, by name", "និស្សិតនៃមហាវិទ្យាល័យមួយ តាមឈ្មោះ");
+            A("Change 'IT' to the faculty as it is written in your list.", "ប្ដូរ 'IT' ទៅជាមហាវិទ្យាល័យ ដូចដែលបានសរសេរក្នុងបញ្ជីរបស់អ្នក។");
+            A("Every student, by faculty, newest generation first, then by name",
+                "និស្សិតទាំងអស់ តាមមហាវិទ្យាល័យ ជំនាន់ថ្មីបំផុតមុន រួចតាមឈ្មោះ");
+            A("Needs the faculty and gen_no columns.", "ត្រូវការជួរឈរ faculty និង gen_no។");
+            A("Students of generations 15, 16 and 17", "និស្សិតជំនាន់ទី 15, 16 និង 17");
+            A("Change the numbers to the generations you need.", "ប្ដូរលេខទៅជាជំនាន់ដែលអ្នកត្រូវការ។");
+            A("The first 50 students of the list, to print in batches", "និស្សិត 50 នាក់ដំបូងក្នុងបញ្ជី ដើម្បីបោះពុម្ពជាក្រុម");
+            A("For the next batch change the numbers: 51 AND 100, 101 AND 150…", "សម្រាប់ក្រុមបន្ទាប់ ប្ដូរលេខ៖ 51 AND 100, 101 AND 150…");
+            A("English names that start with A", "ឈ្មោះអង់គ្លេសដែលចាប់ផ្ដើមដោយ A");
+            A("Change 'A%' to another letter; '%sok%' finds names that contain sok.",
+                "ប្ដូរ 'A%' ទៅអក្សរផ្សេង; '%sok%' រកឈ្មោះដែលមាន sok។");
+            A("Students without a Khmer or an English name: fix the list before printing",
+                "និស្សិតដែលគ្មានឈ្មោះខ្មែរ ឬឈ្មោះអង់គ្លេស៖ កែបញ្ជីមុនបោះពុម្ព");
+            A("Needs the name_kh and name_en columns.", "ត្រូវការជួរឈរ name_kh និង name_en។");
+            A("Students born in 2004, 2005 or 2006, oldest first", "និស្សិតកើតឆ្នាំ 2004, 2005 ឬ 2006 ចាស់ជាងមុន");
+            A("Change the dates (year-month-day). Needs the dob column.", "ប្ដូរកាលបរិច្ឆេទ (ឆ្នាំ-ខែ-ថ្ងៃ)។ ត្រូវការជួរឈរ dob។");
+            A("Cards valid until before 1 January 2027", "កាតដែលមានសុពលភាពត្រឹមមុនថ្ងៃទី 1 មករា 2027");
+            A("Change the date (year-month-day). Needs the end_date column.", "ប្ដូរកាលបរិច្ឆេទ (ឆ្នាំ-ខែ-ថ្ងៃ)។ ត្រូវការជួរឈរ end_date។");
+            A("Only the students whose NPIC-ID is in the list", "តែនិស្សិតដែល NPIC-ID មានក្នុងបញ្ជីប៉ុណ្ណោះ");
+            A("Put the IDs you need between the brackets, each in 'quotes', separated by commas.",
+                "ដាក់ ID ដែលអ្នកត្រូវការក្នុងវង់ក្រចក ម្នាក់ៗក្នុង 'សញ្ញាសម្រង់' បំបែកដោយក្បៀស។");
             A("Choose and sort the students the whole app works with: WHERE … ORDER BY …",
                 "ជ្រើស និងតម្រៀបនិស្សិតដែលកម្មវិធីទាំងមូលប្រើ៖ WHERE … ORDER BY …");
             A("Text in 'quotes', dates as '2005-01-31', names with - or spaces in [brackets]. Use = <> < > <= >= AND OR NOT, IN ('a', 'b'), BETWEEN 1 AND 5, IS NULL (empty), LIKE 'A%' (starts with A), '%A' (ends with A), '%A%' (contains A). A whole SELECT * FROM students WHERE … ORDER BY … works too (TOP n or LIMIT n keeps the first n). It runs on the loaded student list: nothing is sent to a database. Search, Gallery, previews, PDF, RFID and the phone app then see only these students, also for the next list loaded, until it is turned off. Ctrl+Enter applies.",

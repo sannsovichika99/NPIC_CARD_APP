@@ -76,6 +76,12 @@ namespace NPIC_CARD_APP.Services
         /// <summary>The SQL data filter is in use (with a non-empty <see cref="DataFilterSql"/>); it stays on after a restart.</summary>
         public bool DataFilterOn { get; set; }
 
+        /// <summary>
+        /// The <see cref="SqlScriptSamples.Version"/> whose sample scripts were put in the scripts folder (0 = none yet), so
+        /// they are installed once and a sample the user deleted does not come back by itself.
+        /// </summary>
+        public int SqlSamplesVersion { get; set; }
+
         /// <summary>Folder listed by CSV Files…. Empty (older settings) = <see cref="DefaultCsvFolder"/>, set on load.</summary>
         public string CsvFolder { get; set; }
 

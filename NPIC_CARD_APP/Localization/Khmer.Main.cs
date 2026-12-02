@@ -141,6 +141,9 @@ namespace NPIC_CARD_APP
                 "មិនទាន់មានស្គ្រីប៖ សរសេរមួយក្នុង តម្រងទិន្នន័យ SQL… រួច រក្សាទុកជា…");
             A("Write or manage scripts…", "សរសេរ ឬគ្រប់គ្រងស្គ្រីប…");
             A("Open the scripts folder", "បើកថតស្គ្រីប");
+            A("Add the sample scripts", "បន្ថែមស្គ្រីបគំរូ");
+            A("All {0} sample scripts are already in Data › SQL Scripts.", "ស្គ្រីបគំរូទាំង {0} មានរួចហើយក្នុង ទិន្នន័យ › ស្គ្រីប SQL។");
+            A("Added {0} sample script(s) to Data › SQL Scripts.", "បានបន្ថែមស្គ្រីបគំរូ {0} ទៅ ទិន្នន័យ › ស្គ្រីប SQL។");
             A("Turn off the SQL data filter", "បិទតម្រងទិន្នន័យ SQL");
             A("SQL data filter on: it is used for the next student list loaded · {0}",
                 "តម្រងទិន្នន័យ SQL បើក៖ វានឹងប្រើសម្រាប់បញ្ជីនិស្សិតបន្ទាប់ដែលផ្ទុក · {0}");
