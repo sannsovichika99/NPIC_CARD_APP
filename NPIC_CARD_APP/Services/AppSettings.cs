@@ -397,6 +397,13 @@ namespace NPIC_CARD_APP.Services
         /// <summary>Id of the Student list design in use (ListDesigns.DefaultId = the standard NPIC list).</summary>
         public string ListDesignId { get; set; }
 
+        /// <summary>Card sheet designs saved by the user ("My designs"; the built-in ones are in SheetDesigns).</summary>
+        [XmlArray("SheetDesigns"), XmlArrayItem("Design")]
+        public System.Collections.Generic.List<SheetPageDesign> SheetDesigns { get; set; }
+
+        /// <summary>Id of the Card sheet design in use (SheetDesigns.DefaultId = the standard A4 sheet).</summary>
+        public string SheetDesignId { get; set; }
+
         /// <summary>PDF Designer: the design opened last (file in %AppData%\NPIC_CARD_APP\PdfDesigns), "" = none.</summary>
         public string PdfDesignId { get; set; }
 
@@ -465,6 +472,8 @@ namespace NPIC_CARD_APP.Services
             ListPreparedBy = "";
             ListDesigns = new System.Collections.Generic.List<ListPageDesign>();
             ListDesignId = NPIC_CARD_APP.Services.ListDesigns.DefaultId;
+            SheetDesigns = new System.Collections.Generic.List<SheetPageDesign>();
+            SheetDesignId = NPIC_CARD_APP.Services.SheetDesigns.DefaultId;
         }
 
         public bool IsCardPrinter(string printerName)

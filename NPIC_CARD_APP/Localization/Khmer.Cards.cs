@@ -316,6 +316,64 @@ namespace NPIC_CARD_APP
             A("Gender", "ភេទ");
             A("Date of birth", "ថ្ងៃខែឆ្នាំកំណើត");
             A("Gen.", "ជំនាន់");
+
+            // ---- Card sheet designs (Sheet Design) ----
+            A("Card sheet", "សន្លឹកកាត");
+            A("Sheet Design", "រចនាសន្លឹកកាត");
+            A("Card sheet: paper, margins, how the cards are arranged, cut marks and the texts on the sheet",
+                "សន្លឹកកាត៖ ក្រដាស គែម របៀបរៀបកាត សញ្ញាកាត់ និងអត្ថបទលើសន្លឹក");
+            A("Paper, margins, how the cards are arranged, cut marks and the texts on the sheet (Ctrl+D)",
+                "ក្រដាស គែម របៀបរៀបកាត សញ្ញាកាត់ និងអត្ថបទលើសន្លឹក (Ctrl+D)");
+            A("Standard sheet (A4)", "សន្លឹកស្តង់ដារ (A4)");
+            A("Back under front (A4)", "ខាងក្រោយនៅក្រោមខាងមុខ (A4)");
+            A("Double-sided printing (A4)", "បោះពុម្ពពីរមុខ (A4)");
+            A("Most cards per A4, no text (double-sided)", "កាតច្រើនបំផុតក្នុង A4 គ្មានអត្ថបទ (ពីរមុខ)");
+            A("Standard sheet (Letter)", "សន្លឹកស្តង់ដារ (Letter)");
+            A("Student ID cards — [design]", "ប័ណ្ណសម្គាល់ខ្លួននិស្សិត — [design]");
+            A("[total] student(s)  ·  card [size]  ·  print at 100%  ·  [date]",
+                "និស្សិត [total] នាក់  ·  កាត [size]  ·  បោះពុម្ព 100%  ·  [date]");
+            A("Page [page] of [pages]", "ទំព័រ [page] នៃ [pages]");
+            A("Margin top (mm)", "គែមលើ (mm)");
+            A("Margin left (mm)", "គែមឆ្វេង (mm)");
+            A("Cards", "កាត");
+            A("Front and back", "ខាងមុខ និងខាងក្រោយ");
+            A("Side by side", "នៅក្បែរគ្នា");
+            A("Back under the front", "ខាងក្រោយនៅក្រោមខាងមុខ");
+            A("Double-sided: backs on the next page", "ពីរមុខ៖ ខាងក្រោយនៅទំព័របន្ទាប់");
+            A("Back pages", "ទំព័រខាងក្រោយ");
+            A("Mirrored left ↔ right (flip on long edge)", "ឆ្លុះឆ្វេង ↔ ស្ដាំ (ត្រឡប់តាមគែមវែង)");
+            A("Mirrored top ↔ bottom (flip on short edge)", "ឆ្លុះលើ ↔ ក្រោម (ត្រឡប់តាមគែមខ្លី)");
+            A("Cards across", "កាតផ្ដេក");
+            A("0 = as many as fit. A number larger than what fits is lowered to fit.",
+                "0 = ច្រើនតាមដែលអាចដាក់បាន។ ចំនួនលើសពីដែលអាចដាក់បាន នឹងត្រូវបន្ថយឱ្យសម។");
+            A("Gap across (mm)", "ចន្លោះផ្ដេក (mm)");
+            A("Front to back (mm)", "ចន្លោះមុខ-ក្រោយ (mm)");
+            A("Centre the cards on the page from top to bottom", "ដាក់កាតនៅកណ្ដាលទំព័រពីលើចុះក្រោម");
+            A("Length (mm)", "ប្រវែង (mm)");
+            A("Distance from card", "ចម្ងាយពីកាត");
+            A("Cut marks are turned on and off with the Cut marks box of the Design Preview window.",
+                "បើក ឬបិទសញ្ញាកាត់ដោយប្រអប់ សញ្ញាកាត់ នៃផ្ទាំងមើលការរចនាជាមុន។");
+            A("Title", "ចំណងជើង");
+            A("Subtitle", "ចំណងជើងរង");
+            A("Footer", "បាតទំព័រ");
+            A("Above each front", "ពីលើខាងមុខនីមួយៗ");
+            A("Above each back", "ពីលើខាងក្រោយនីមួយៗ");
+            A("Title size (pt)", "ទំហំចំណងជើង (pt)");
+            A("Captions", "ចំណងជើងកាត");
+            A("Title, subtitle and footer: [design]  [total]  [size]  [date]  [page]  [pages]",
+                "ចំណងជើង ចំណងជើងរង និងបាតទំព័រ៖ [design]  [total]  [size]  [date]  [page]  [pages]");
+            A("Captions: [id]  [name]  [name kh]  [name en]  [no]", "ចំណងជើងកាត៖ [id]  [name]  [name kh]  [name en]  [no]");
+            A("An empty text is not printed and leaves no space. Double-sided back pages carry only the cards.",
+                "អត្ថបទទទេមិនត្រូវបោះពុម្ព និងមិនទុកកន្លែង។ ទំព័រខាងក្រោយនៃការបោះពុម្ពពីរមុខមានតែកាតប៉ុណ្ណោះ។");
+            A("A4 portrait, front and back side by side, a title, captions and the page number",
+                "A4 បញ្ឈរ ខាងមុខ និងខាងក្រោយនៅក្បែរគ្នា ចំណងជើង ចំណងជើងកាត និងលេខទំព័រ");
+            A("The cards do not fit inside the margins. Make the margins, gaps or texts smaller, or choose a larger paper.",
+                "កាតមិនសមនៅក្នុងគែមទេ។ សូមបន្ថយគែម ចន្លោះ ឬអត្ថបទ ឬជ្រើសក្រដាសធំជាងនេះ។");
+            A("front + back pairs", "គូមុខ + ក្រោយ");
+            A("cards", "កាត");
+            A("{0} across × {1} down = {2} {3} per page", "ផ្ដេក {0} × បញ្ឈរ {1} = {2} {3} ក្នុងមួយទំព័រ");
+            A("at most {0} × {1} fit", "អាចដាក់បានច្រើនបំផុត {0} × {1}");
+            A("mouse wheel turns the pages", "កង់កណ្ដុរបង្វិលទំព័រ");
         }
     }
 }
