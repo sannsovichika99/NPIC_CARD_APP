@@ -15,6 +15,9 @@ namespace NPIC_CARD_APP.Services
         public string Sql { get; internal set; }
         public DateTime Modified { get; internal set; }
 
+        /// <summary>Pinned as a favourite (<see cref="SqlScriptStore.FavoritesFile"/>): listed before the others everywhere.</summary>
+        public bool Pinned { get; internal set; }
+
         /// <summary>The first -- comment line of the script (what it is for), "" when it has none.</summary>
         public string Description
         {
@@ -33,9 +36,15 @@ namespace NPIC_CARD_APP.Services
         /// <summary>The SQL on one line without its comments, for lists and menus.</summary>
         public string OneLine(int max)
         {
-            string text = Regex.Replace(Sql ?? "", @"--[^\n]*|/\*.*?(\*/|$)", " ", RegexOptions.Singleline);
-            text = Regex.Replace(text, @"\s+", " ").Trim();
+            string text = Normalize(Sql);
             return text.Length > max ? text.Substring(0, max - 1) + "…" : text;
+        }
+
+        /// <summary>SQL without comments, on one line with single spaces: two texts that run the same compare equal.</summary>
+        public static string Normalize(string sql)
+        {
+            string text = Regex.Replace(sql ?? "", @"--[^\n]*|/\*.*?(\*/|$)", " ", RegexOptions.Singleline);
+            return Regex.Replace(text, @"\s+", " ").Trim();
         }
     }
 
@@ -55,8 +64,105 @@ namespace NPIC_CARD_APP.Services
             get { return System.IO.Path.Combine(System.IO.Path.GetDirectoryName(AppSettings.FilePath), "SqlScripts"); }
         }
 
-        /// <summary>Every script of the folder, by name; files that cannot be read are left out.</summary>
+        /// <summary>
+        /// order.txt in the scripts folder: the order the user dragged the script cards into, one script name per line
+        /// (lines starting with # are notes). Scripts it does not name (new ones) follow, by name.
+        /// </summary>
+        public static string OrderFile
+        {
+            get { return System.IO.Path.Combine(Folder, "order.txt"); }
+        }
+
+        /// <summary>favorites.txt in the scripts folder: the pinned scripts, one name per line (lines starting with # are notes).</summary>
+        public static string FavoritesFile
+        {
+            get { return System.IO.Path.Combine(Folder, "favorites.txt"); }
+        }
+
+        /// <summary>
+        /// Every script of the folder: the pinned ones first, each part in the user's order (<see cref="OrderFile"/>), then
+        /// by name. Files that cannot be read are left out.
+        /// </summary>
         public static List<SqlScript> List()
+        {
+            List<SqlScript> byName = ListByName();
+            var pinned = new HashSet<string>(ReadNames(FavoritesFile), StringComparer.OrdinalIgnoreCase);
+            foreach (SqlScript s in byName) s.Pinned = pinned.Contains(s.Name);
+            List<string> order = ReadNames(OrderFile);
+            var rank = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < order.Count; i++)
+                if (!rank.ContainsKey(order[i])) rank[order[i]] = i;
+            // OrderBy is stable: the scripts order.txt does not name keep their order by name, after the others
+            return byName.OrderBy(s => s.Pinned ? 0 : 1)
+                         .ThenBy(s => { int r; return rank.TryGetValue(s.Name, out r) ? r : int.MaxValue; }).ToList();
+        }
+
+        /// <summary>Pins the script (a favourite, listed first) or unpins it. Throws IOException when Windows refuses.</summary>
+        public static void SetPinned(string name, bool pinned)
+        {
+            string clean = CleanName(name);
+            if (clean == null) return;
+            List<string> names = ReadNames(FavoritesFile);
+            names.RemoveAll(n => string.Equals(n, clean, StringComparison.OrdinalIgnoreCase));
+            if (pinned) names.Add(clean);
+            WriteNames(FavoritesFile, names,
+                "# Pinned SQL scripts (★ on the script cards): listed first everywhere. One script name per line.");
+        }
+
+        /// <summary>Saves the order of the script cards (the names, first to last). Throws IOException when Windows refuses.</summary>
+        public static void SaveOrder(IEnumerable<string> names)
+        {
+            WriteNames(OrderFile, names,
+                "# Order of the SQL script cards (Data › SQL Scripts › Show as cards): one script name per line.",
+                "# Written when the cards are dragged; scripts not named here come last, by name.");
+        }
+
+        /// <summary>The names of a list file (order.txt, favorites.txt); none when it is missing or unreadable.</summary>
+        private static List<string> ReadNames(string file)
+        {
+            try
+            {
+                if (!File.Exists(file)) return new List<string>();
+                return File.ReadAllLines(file, Encoding.UTF8).Select(l => l.Trim())
+                           .Where(l => l.Length > 0 && !l.StartsWith("#", StringComparison.Ordinal)).ToList();
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return new List<string>();
+            }
+        }
+
+        private static void WriteNames(string file, IEnumerable<string> names, params string[] notes)
+        {
+            Directory.CreateDirectory(Folder);
+            var lines = new List<string>(notes);
+            lines.AddRange(names.Where(n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.OrdinalIgnoreCase));
+            File.WriteAllLines(file, lines, new UTF8Encoding(false));
+        }
+
+        /// <summary>
+        /// A renamed script keeps its place and its pin; a deleted one (<paramref name="newName"/> null) leaves order.txt
+        /// and favorites.txt.
+        /// </summary>
+        private static void UpdateLists(string oldName, string newName)
+        {
+            foreach (string file in new[] { OrderFile, FavoritesFile })
+            {
+                List<string> names = ReadNames(file);
+                int at = names.FindIndex(n => string.Equals(n, oldName, StringComparison.OrdinalIgnoreCase));
+                if (at < 0) continue;
+                if (newName == null) names.RemoveAt(at);
+                else names[at] = newName;
+                try
+                {
+                    if (file == OrderFile) SaveOrder(names);
+                    else WriteNames(file, names, "# Pinned SQL scripts (★ on the script cards): listed first everywhere. One script name per line.");
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }   // only the order / pin is lost
+            }
+        }
+
+        private static List<SqlScript> ListByName()
         {
             var list = new List<SqlScript>();
             string[] files;
@@ -134,13 +240,16 @@ namespace NPIC_CARD_APP.Services
                 File.Move(temp, toPath);
             }
             else File.Move(fromPath, toPath);
+            UpdateLists(from, to);   // the card keeps its place and its pin
             return true;
         }
 
         public static void Delete(string name)
         {
             string clean = CleanName(name);
-            if (clean != null && File.Exists(PathOf(clean))) File.Delete(PathOf(clean));
+            if (clean == null || !File.Exists(PathOf(clean))) return;
+            File.Delete(PathOf(clean));
+            UpdateLists(clean, null);
         }
 
         private static string PathOf(string cleanName)

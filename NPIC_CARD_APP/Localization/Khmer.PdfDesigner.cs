@@ -376,6 +376,46 @@ namespace NPIC_CARD_APP
             A("Delete the script \"{0}\"?", "លុបស្គ្រីប \"{0}\" ឬ?");
             A("Could not delete the script:", "មិនអាចលុបស្គ្រីបបានទេ៖");
 
+            // ---- Script cards (ScriptGalleryForm) ----
+            A("Show as cards…", "បង្ហាញជាកាត…");
+            A("SQL script cards…", "កាតស្គ្រីប SQL…");
+            A("Click a card to use the script · no student list loaded yet", "ចុចកាតមួយ ដើម្បីប្រើស្គ្រីប · មិនទាន់ផ្ទុកបញ្ជីនិស្សិត");
+            A("Click a card to use the script for the whole app · {0} students loaded",
+                "ចុចកាតមួយ ដើម្បីប្រើស្គ្រីបសម្រាប់កម្មវិធីទាំងមូល · បានផ្ទុកនិស្សិត {0} នាក់");
+            A("Click a card to use the script in this design · {0} records", "ចុចកាតមួយ ដើម្បីប្រើស្គ្រីបក្នុងការរចនានេះ · កំណត់ត្រា {0}");
+            A("Search the scripts by name, description or SQL…", "ស្វែងរកស្គ្រីបតាមឈ្មោះ ការពិពណ៌នា ឬ SQL…");
+            A("Put back the sample scripts that are missing (changed ones are kept)",
+                "ដាក់ស្គ្រីបគំរូដែលបាត់ត្រឡប់មកវិញ (ស្គ្រីបដែលបានកែ ត្រូវបានរក្សាទុក)");
+            A("No script matches the search.", "គ្មានស្គ្រីបត្រូវនឹងការស្វែងរកទេ។");
+            A("Write a new script…", "សរសេរស្គ្រីបថ្មី…");
+            A("Write a new script", "សរសេរស្គ្រីបថ្មី");
+            A("Opens the SQL editor", "បើកកម្មវិធីកែ SQL");
+            A("Write a new script in the SQL editor, then save it with Save as…", "សរសេរស្គ្រីបថ្មីក្នុងកម្មវិធីកែ SQL រួចរក្សាទុកដោយ រក្សាទុកជា…");
+            A("Click to use this script · ☆ pins it to the top · drag to change the order · right-click for more",
+                "ចុចដើម្បីប្រើស្គ្រីបនេះ · ☆ ខ្ទាស់វានៅខាងលើ · អូសដើម្បីប្ដូរលំដាប់ · ចុចកណ្ដុរស្ដាំសម្រាប់ច្រើនទៀត");
+            A("★  PINNED", "★  បានខ្ទាស់");
+            A("ALL SCRIPTS", "ស្គ្រីបទាំងអស់");
+            A("☆ Pin to the top", "☆ ខ្ទាស់នៅខាងលើ");
+            A("★ Unpin", "★ ឈប់ខ្ទាស់");
+            A("Could not save the pinned scripts:", "មិនអាចរក្សាទុកស្គ្រីបដែលបានខ្ទាស់បានទេ៖");
+            A("Pinned", "បានខ្ទាស់");
+            A("Show the scripts of every topic", "បង្ហាញស្គ្រីបនៃប្រធានបទទាំងអស់");
+            A("Show only the scripts of this topic; click more topics to add them",
+                "បង្ហាញតែស្គ្រីបនៃប្រធានបទនេះ; ចុចប្រធានបទផ្សេងទៀត ដើម្បីបន្ថែមវា");
+            A("No script has this topic.", "គ្មានស្គ្រីបណាមានប្រធានបទនេះទេ។");
+            A("Move to the start", "ផ្លាស់ទីទៅដើម");
+            A("Move to the end", "ផ្លាស់ទីទៅចុង");
+            A("Could not save the order of the scripts:", "មិនអាចរក្សាទុកលំដាប់ស្គ្រីបបានទេ៖");
+            A("Use this script", "ប្រើស្គ្រីបនេះ");
+            A("Edit in the SQL editor…", "កែក្នុងកម្មវិធីកែ SQL…");
+            A("The script \"{0}\" has no SQL yet. Right-click it and choose Edit in the SQL editor….",
+                "ស្គ្រីប \"{0}\" មិនទាន់មាន SQL ទេ។ ចុចកណ្ដុរស្ដាំលើវា ហើយជ្រើស កែក្នុងកម្មវិធីកែ SQL…។");
+            A("My script", "ស្គ្រីបរបស់ខ្ញុំ");
+            A("No student list loaded", "មិនទាន់ផ្ទុកបញ្ជីនិស្សិត");
+            A("Counting…", "កំពុងរាប់…");
+            A("Does not fit this data", "មិនត្រូវនឹងទិន្នន័យនេះ");
+            A("No student matches", "គ្មាននិស្សិតត្រូវនឹងលក្ខខណ្ឌ");
+
             // ---- Sample scripts (SqlScriptSamples): the comment lines written into each .sql file ----
             A("Fully paid, has a photo, card not printed yet: the next cards to print",
                 "បង់ពេញ មានរូបថត កាតមិនទាន់បោះពុម្ព៖ កាតបន្ទាប់ដែលត្រូវបោះពុម្ព");

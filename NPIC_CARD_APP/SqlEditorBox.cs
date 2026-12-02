@@ -7,6 +7,23 @@ using System.Windows.Forms;
 
 namespace NPIC_CARD_APP
 {
+    /// <summary>A coloured part of a SQL text (<see cref="SqlEditorBox.Spans"/>).</summary>
+    internal struct SqlSpan
+    {
+        public SqlSpan(int start, int length, Color color, bool bold = false, bool italic = false)
+        {
+            Start = start;
+            Length = length;
+            Color = color;
+            Bold = bold;
+            Italic = italic;
+        }
+
+        public readonly int Start, Length;
+        public readonly Color Color;
+        public readonly bool Bold, Italic;
+    }
+
     /// <summary>
     /// Text box for a SQL filter that colours the SQL while it is typed: keywords (WHERE, AND, ORDER BY…) in bold blue,
     /// functions (LEN, UPPER…) violet, columns of the data teal, 'text' and #dates# red-brown, numbers green, operators
@@ -273,15 +290,10 @@ namespace NPIC_CARD_APP
             try
             {
                 Format(SCF_ALL, ForeColor, false, false);
-                string text = Text;
-                foreach (Match m in Token.Matches(text))
+                foreach (SqlSpan span in Spans(Text, _isColumn))
                 {
-                    if (m.Groups["comment"].Success) Tint(m.Index, m.Length, CommentColor, false, true);
-                    else if (m.Groups["string"].Success || m.Groups["date"].Success) Tint(m.Index, m.Length, StringColor, false, false);
-                    else if (m.Groups["column"].Success) Tint(m.Index, m.Length, ColumnColor, false, false);
-                    else if (m.Groups["number"].Success) Tint(m.Index, m.Length, NumberColor, false, false);
-                    else if (m.Groups["op"].Success) Tint(m.Index, m.Length, Theme.TextSoft, false, false);
-                    else Word(text, m.Index, m.Value);
+                    Select(span.Start, span.Length);
+                    Format(SCF_SELECTION, span.Color, span.Bold, span.Italic);
                 }
                 Select(start, length);
             }
@@ -295,10 +307,33 @@ namespace NPIC_CARD_APP
             }
         }
 
-        /// <summary>A name: keyword, function (before "("), refused command or column; NPIC-ID is one word when it is a column.</summary>
-        private void Word(string text, int index, string word)
+        // ===================== Tokens (also drawn by the script cards) =====================
+
+        /// <summary>
+        /// The coloured parts of <paramref name="text"/>, in order; text between them keeps the normal colour.
+        /// <paramref name="isColumn"/> says which names are columns of the data (null = none known).
+        /// </summary>
+        public static List<SqlSpan> Spans(string text, Func<string, bool> isColumn)
         {
-            if (word.IndexOf('-') > 0 && !_isColumn(word))
+            var spans = new List<SqlSpan>();
+            text = text ?? "";
+            Func<string, bool> column = isColumn ?? (name => false);
+            foreach (Match m in Token.Matches(text))
+            {
+                if (m.Groups["comment"].Success) spans.Add(new SqlSpan(m.Index, m.Length, CommentColor, false, true));
+                else if (m.Groups["string"].Success || m.Groups["date"].Success) spans.Add(new SqlSpan(m.Index, m.Length, StringColor));
+                else if (m.Groups["column"].Success) spans.Add(new SqlSpan(m.Index, m.Length, ColumnColor));
+                else if (m.Groups["number"].Success) spans.Add(new SqlSpan(m.Index, m.Length, NumberColor));
+                else if (m.Groups["op"].Success) spans.Add(new SqlSpan(m.Index, m.Length, Theme.TextSoft));
+                else Word(spans, text, m.Index, m.Value, column);
+            }
+            return spans;
+        }
+
+        /// <summary>A name: keyword, function (before "("), refused command or column; NPIC-ID is one word when it is a column.</summary>
+        private static void Word(List<SqlSpan> spans, string text, int index, string word, Func<string, bool> isColumn)
+        {
+            if (word.IndexOf('-') > 0 && !isColumn(word))
             {
                 // gen_no-1 or name_en-x: the parts on their own
                 int at = 0;
@@ -307,10 +342,10 @@ namespace NPIC_CARD_APP
                     if (part.Length > 0)
                     {
                         long n;
-                        if (long.TryParse(part, out n)) Tint(index + at, part.Length, NumberColor, false, false);
-                        else Word(text, index + at, part);
+                        if (long.TryParse(part, out n)) spans.Add(new SqlSpan(index + at, part.Length, NumberColor));
+                        else Word(spans, text, index + at, part, isColumn);
                     }
-                    if (at + part.Length < word.Length) Tint(index + at + part.Length, 1, Theme.TextSoft, false, false);
+                    if (at + part.Length < word.Length) spans.Add(new SqlSpan(index + at + part.Length, 1, Theme.TextSoft));
                     at += part.Length + 1;
                 }
                 return;
@@ -320,16 +355,10 @@ namespace NPIC_CARD_APP
             while (next < text.Length && (text[next] == ' ' || text[next] == '\t')) next++;
             bool call = next < text.Length && text[next] == '(';
 
-            if (call && Functions.Contains(word)) Tint(index, word.Length, FunctionColor, true, false);
-            else if (Keywords.Contains(word)) Tint(index, word.Length, KeywordColor, true, false);
-            else if (Blocked.Contains(word)) Tint(index, word.Length, BlockedColor, true, false);
-            else if (_isColumn(word)) Tint(index, word.Length, ColumnColor, false, false);
-        }
-
-        private void Tint(int start, int length, Color color, bool bold, bool italic)
-        {
-            Select(start, length);
-            Format(SCF_SELECTION, color, bold, italic);
+            if (call && Functions.Contains(word)) spans.Add(new SqlSpan(index, word.Length, FunctionColor, true, false));
+            else if (Keywords.Contains(word)) spans.Add(new SqlSpan(index, word.Length, KeywordColor, true, false));
+            else if (Blocked.Contains(word)) spans.Add(new SqlSpan(index, word.Length, BlockedColor, true, false));
+            else if (isColumn(word)) spans.Add(new SqlSpan(index, word.Length, ColumnColor));
         }
 
         /// <summary>Colour, bold and italic only: the font face stays as RichEdit chose it (Khmer keeps its font).</summary>

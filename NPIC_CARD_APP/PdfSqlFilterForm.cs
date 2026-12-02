@@ -267,7 +267,7 @@ namespace NPIC_CARD_APP
             foreach (SqlScript script in _scripts)
             {
                 string about = script.Description.Length > 0 ? script.Description : script.OneLine(60);
-                _lstScripts.Items.Add(script.Name + (about.Length > 0 ? "  —  " + about : ""));
+                _lstScripts.Items.Add((script.Pinned ? "★ " : "") + script.Name + (about.Length > 0 ? "  —  " + about : ""));
             }
             if (_scripts.Count == 0) _lstScripts.Items.Add(Lang.T("No scripts yet: write the SQL, then Save as…"));
             int at = select == null ? -1 : _scripts.FindIndex(s => string.Equals(s.Name, select, StringComparison.OrdinalIgnoreCase));

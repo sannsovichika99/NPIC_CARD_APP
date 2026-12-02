@@ -844,17 +844,20 @@ namespace NPIC_CARD_APP
             _lblDataFilter.Click += (s, e) => EditDataFilter();
             Button edit = MakeButton("Edit…", PillKind.Ghost, (s, e) => EditDataFilter(),
                 "Change the SQL data filter (Ctrl+Shift+Q)");
+            Button scripts = MakeButton("Scripts", PillKind.Ghost, (s, e) => ShowScriptCards(),
+                "Your saved scripts as cards: click one to use it instead (Ctrl+Shift+K)");
             Button refresh = MakeButton("Refresh", PillKind.Ghost, (s, e) => ReapplyDataFilter(true),
                 "Run the filter again: photos added and cards printed since then count for HasPhoto and Printed");
             Button off = MakeButton("Turn off", PillKind.Ghost, (s, e) => TurnOffDataFilter(),
                 "Use every loaded student again (the SQL is kept for next time)");
-            foreach (Button b in new[] { edit, refresh, off })
+            foreach (Button b in new[] { scripts, edit, refresh, off })
             {
                 b.Dock = DockStyle.Right;
                 b.Margin = new Padding(0);
             }
 
             inner.Controls.Add(_lblDataFilter);   // fill first, docked edges last (docking runs in reverse add order)
+            inner.Controls.Add(scripts);
             inner.Controls.Add(edit);
             inner.Controls.Add(refresh);
             inner.Controls.Add(off);
@@ -1995,6 +1998,12 @@ namespace NPIC_CARD_APP
         /// <summary>Data › SQL Data Filter… (Ctrl+Shift+Q): write, change or turn off the SQL that narrows the whole app's list.</summary>
         private void EditDataFilter()
         {
+            EditDataFilter(null);
+        }
+
+        /// <param name="initial">The SQL the editor opens with ("" = empty, for a new script); null = the filter's own SQL.</param>
+        private void EditDataFilter(string initial)
+        {
             if (_loaded.Count == 0)
             {
                 AppDialog.Show(this, "Load a student list first (Import Students…, Ctrl+L): the SQL data filter chooses from its students.",
@@ -2002,7 +2011,7 @@ namespace NPIC_CARD_APP
                 return;
             }
             _dataFilter.Refresh();   // HasPhoto / Printed as they are now, also in the editor's count
-            string sql = PdfSqlFilterForm.AskGlobal(this, _dataFilter.Sql, _loaded, _dataFilter.Columns(_loaded));
+            string sql = PdfSqlFilterForm.AskGlobal(this, initial ?? _dataFilter.Sql, _loaded, _dataFilter.Columns(_loaded));
             if (sql == null) return;   // cancelled
             _dataFilter.Set(sql);      // "" (Clear filter) turns it off
             SaveSettings(false);
@@ -2035,13 +2044,17 @@ namespace NPIC_CARD_APP
         private void FillScriptsMenu(ToolStripItemCollection items)
         {
             items.Clear();
+            items.Add(ThemedMenu.Item(Lang.T("Show as cards…") + "\tCtrl+Shift+K", ShowScriptCards));
+            items.Add(new ToolStripSeparator());
             List<SqlScript> scripts = SqlScriptStore.List();
-            string inUse = _dataFilter.On ? NormalSql(_dataFilter.Sql) : null;
-            foreach (SqlScript script in scripts)
+            string inUse = _dataFilter.On ? SqlScript.Normalize(_dataFilter.Sql) : null;
+            for (int i = 0; i < scripts.Count; i++)
             {
+                SqlScript script = scripts[i];
+                if (i > 0 && scripts[i - 1].Pinned && !script.Pinned) items.Add(new ToolStripSeparator());   // after the pinned ones
                 SqlScript chosen = script;
-                ToolStripMenuItem item = ThemedMenu.Item(script.Name, () => UseScript(chosen));
-                item.Checked = inUse != null && NormalSql(script.Sql) == inUse;
+                ToolStripMenuItem item = ThemedMenu.Item((script.Pinned ? "★  " : "") + script.Name, () => UseScript(chosen));
+                item.Checked = inUse != null && SqlScript.Normalize(script.Sql) == inUse;
                 item.ToolTipText = script.Sql;
                 items.Add(item);
             }
@@ -2054,19 +2067,37 @@ namespace NPIC_CARD_APP
             if (_dataFilter.On) items.Add(ThemedMenu.Item(Lang.T("Turn off the SQL data filter"), TurnOffDataFilter));
         }
 
-        /// <summary>The SQL without comments and with single spaces, to see which script is the filter in use.</summary>
-        private static string NormalSql(string sql)
+        /// <summary>
+        /// Data › SQL Scripts › Show as cards (Ctrl+Shift+K): every saved script as a card with the number of students it
+        /// keeps; clicking a card makes it the SQL data filter.
+        /// </summary>
+        private void ShowScriptCards()
         {
-            string text = System.Text.RegularExpressions.Regex.Replace(sql ?? "", @"--[^\n]*|/\*.*?(\*/|$)", " ",
-                System.Text.RegularExpressions.RegexOptions.Singleline);
-            return System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim();
+            _dataFilter.Refresh();   // HasPhoto / Printed as they are now, also in the cards' counts
+            string sql;
+            ScriptChoice choice = ScriptGalleryForm.Ask(this, true, _loaded, _dataFilter.Columns(_loaded),
+                _dataFilter.On ? _dataFilter.Sql : null, out sql);
+            switch (choice)
+            {
+                case ScriptChoice.Use:
+                    _dataFilter.Set(sql);
+                    SaveSettings(false);
+                    ReapplyDataFilter(false);
+                    break;
+                case ScriptChoice.Edit:
+                    EditDataFilter(sql);
+                    break;
+                case ScriptChoice.TurnOff:
+                    TurnOffDataFilter();
+                    break;
+            }
         }
 
         /// <summary>A saved script becomes the SQL data filter (read again from its file, in case it was edited meanwhile).</summary>
         private void UseScript(SqlScript script)
         {
             SqlScript fresh = SqlScriptStore.Find(script.Name) ?? script;
-            if (string.IsNullOrWhiteSpace(NormalSql(fresh.Sql)))
+            if (string.IsNullOrWhiteSpace(SqlScript.Normalize(fresh.Sql)))
             {
                 SetStatus("SQL data filter error: the script \"" + fresh.Name + "\" has no SQL");
                 return;
@@ -3021,6 +3052,7 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Shift | Keys.E: DriverSetup(); return true;
                 case Keys.Control | Keys.Shift | Keys.R: ShowRfidList(); return true;
                 case Keys.Control | Keys.Shift | Keys.Q: EditDataFilter(); return true;
+                case Keys.Control | Keys.Shift | Keys.K: ShowScriptCards(); return true;
                 case Keys.Control | Keys.Shift | Keys.D1: ShowStudentReport(StudentReportMode.AllFiles); return true;
                 case Keys.Control | Keys.Shift | Keys.D2: ShowStudentReport(StudentReportMode.ByFile); return true;
                 case Keys.Control | Keys.Shift | Keys.D3: ShowStudentReport(StudentReportMode.ByFaculty); return true;

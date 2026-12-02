@@ -142,6 +142,9 @@ namespace NPIC_CARD_APP
             A("Write or manage scripts…", "សរសេរ ឬគ្រប់គ្រងស្គ្រីប…");
             A("Open the scripts folder", "បើកថតស្គ្រីប");
             A("Add the sample scripts", "បន្ថែមស្គ្រីបគំរូ");
+            A("Scripts", "ស្គ្រីប");
+            A("Your saved scripts as cards: click one to use it instead (Ctrl+Shift+K)",
+                "ស្គ្រីបដែលបានរក្សាទុកជាកាត៖ ចុចមួយ ដើម្បីប្រើវាជំនួស (Ctrl+Shift+K)");
             A("All {0} sample scripts are already in Data › SQL Scripts.", "ស្គ្រីបគំរូទាំង {0} មានរួចហើយក្នុង ទិន្នន័យ › ស្គ្រីប SQL។");
             A("Added {0} sample script(s) to Data › SQL Scripts.", "បានបន្ថែមស្គ្រីបគំរូ {0} ទៅ ទិន្នន័យ › ស្គ្រីប SQL។");
             A("Turn off the SQL data filter", "បិទតម្រងទិន្នន័យ SQL");

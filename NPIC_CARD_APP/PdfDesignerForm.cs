@@ -1839,6 +1839,12 @@ namespace NPIC_CARD_APP
         /// <summary>Data ▾ › SQL filter…: write or change the SQL filter.</summary>
         private void EditSqlFilter()
         {
+            EditSqlFilter(null);
+        }
+
+        /// <param name="initial">The SQL the editor opens with ("" = empty, for a new script); null = the filter in use.</param>
+        private void EditSqlFilter(string initial)
+        {
             List<Student> source = SourceRecords;
             if (source.Count == 0) return;
             _canvas.EndTextEdit();
@@ -1846,8 +1852,24 @@ namespace NPIC_CARD_APP
             _hasPhoto.Clear();
             _printedIds = null;
             _frontPrintedIds = null;
-            string sql = PdfSqlFilterForm.Ask(this, _sqlFilter ?? _lastSql, source, SqlColumns());
+            string sql = PdfSqlFilterForm.Ask(this, initial ?? _sqlFilter ?? _lastSql, source, SqlColumns());
             if (sql != null) SetSqlFilter(sql);
+        }
+
+        /// <summary>Data ▾ › SQL script cards…: the saved scripts as cards with their counts on this data; a click uses one.</summary>
+        private void ShowScriptCards()
+        {
+            List<Student> source = SourceRecords;
+            if (source.Count == 0) return;
+            _canvas.EndTextEdit();
+            _hasPhoto.Clear();
+            _printedIds = null;
+            _frontPrintedIds = null;
+            string sql;
+            ScriptChoice choice = ScriptGalleryForm.Ask(this, false, source, SqlColumns(), _sqlFilter, out sql);
+            if (choice == ScriptChoice.Use) SetSqlFilter(sql);
+            else if (choice == ScriptChoice.Edit) EditSqlFilter(sql);
+            else if (choice == ScriptChoice.TurnOff) SetSqlFilter(null);
         }
 
         /// <summary>Uses <paramref name="sql"/> as the SQL filter (null or blank turns it off); the Filter menu choices are kept.</summary>
@@ -2097,11 +2119,12 @@ namespace NPIC_CARD_APP
             if (scripts.Count > 0)
             {
                 items.Add(ThemedMenu.Header(Lang.T("MY SCRIPTS")));
+                items.Add(ThemedMenu.Item("     " + Lang.T("Show as cards…"), ShowScriptCards));
                 foreach (SqlScript script in scripts)
                 {
                     SqlScript chosen = script;
                     bool inUse = _sqlFilter != null && string.Equals(_sqlFilter.Trim(), (script.Sql ?? "").Trim(), StringComparison.Ordinal);
-                    ToolStripMenuItem item = ThemedMenu.Item(Check(inUse) + script.Name, () =>
+                    ToolStripMenuItem item = ThemedMenu.Item(Check(inUse) + (script.Pinned ? "★ " : "") + script.Name, () =>
                     {
                         SqlScript fresh = SqlScriptStore.Find(chosen.Name) ?? chosen;   // it may have been edited meanwhile
                         if (!string.IsNullOrWhiteSpace(fresh.Sql)) SetSqlFilter(fresh.Sql);
@@ -2212,6 +2235,7 @@ namespace NPIC_CARD_APP
             m.Items.Add(FilterMenu());
             m.Items.Add(ThemedMenu.Item(Check(_sqlFilter != null) + Lang.T("SQL filter (WHERE … ORDER BY)…"), EditSqlFilter,
                 SourceRecords.Count > 0));
+            m.Items.Add(ThemedMenu.Item("     " + Lang.T("SQL script cards…"), ShowScriptCards, SourceRecords.Count > 0));
             ToolStripMenuItem insert = ThemedMenu.SubMenu(Lang.T("Insert field"));
             AddFieldItems(insert.DropDownItems);
             insert.Enabled = !_preview;
