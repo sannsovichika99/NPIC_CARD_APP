@@ -1,3 +1,90 @@
+### v1.0.1.3
+
+Release date: 2026-12-03
+
+This version replaces the sidebar with a menu bar, prints up to 4 cards per tray load, and adds Data Workspaces, a SQL Data Filter for the whole app, Excel Files, a Student Photo Report, card sheets in Preview & PDF and the PDF Designer, and a fee_status column. The student ID column is now called NPIC-ID, and dates are shown as 29-Nov-2026.
+
+## Feature
+* Menu bar: every command is in four menus at the top, Data, Card, Report and App, each with its icon and shortcut
+* Data: Find Student, Import Students…, CSV Files…, Excel Files…, SQL Data Filter…, SQL Scripts, Data Workspaces…, Gallery, Print History, RFID Cards, Print Queue
+* Card: Photo Folder…, Remove Background…, Card Template…, Card Designer…, Card Text…, Preview & PDF…, PDF Designer…
+* Report: Photo Report — All Files… (Ctrl+Shift+1), By File… (Ctrl+Shift+2), By Faculty… (Ctrl+Shift+3)
+* App: Mobile App…, Full Screen, Settings & Help…
+* Up to 4 cards per tray load: tray slots 3 and 4 are added, with their own X / Y. Print Selected, Print Back and the phone app can use all 4
+* Tray page: pick the slot to edit under Position, or click it on the map. Cards per tray load: 1, 2, 3, 4 or Auto (one card per slot that is set up)
+* Main window: up to 4 students can be selected, shown as chips ①–④. Empty slots are shown, and Clear removes every student
+* Summary line under the greeting, instead of the tiles: students loaded (click: Gallery), "2 selected · 1 tray load(s) · front side", and cards printed today (click: Print History)
+* Data Workspaces… (Ctrl+Shift+W): keep separate sets of data on one PC, for example 2025 and 2026. Each prefix has its own settings, student list, photos, CSV and Excel folders, card designs, print history, RFID cards and backups
+* New Prefix… starts an empty workspace. Card designs, card text, theme and SQL scripts can come along; students, photos, print history and RFID cards never do
+* Switching to a workspace restarts Card Studio in it. The title shows "— Prefix: 2026". The default workspace cannot be deleted, nor the one in use
+* Workspaces are kept in %AppData%\NPIC_CARD_APP\Workspaces. The license is shared by all of them
+* SQL Data Filter… (Ctrl+Shift+Q): one SQL condition chooses and sorts the students the whole app works with, for example  faculty = 'IT' AND HasPhoto = true ORDER BY name_en
+* While it is on, search, Gallery, previews, PDF, RFID and the phone app show only those students. A bar above the card preview shows "SQL data filter: 120 of 850 students", with Edit…, Refresh and Turn off
+* The filter is remembered, and is used again for the next student list loaded
+* The SQL editor colours the keywords, lists the columns and examples (double-click to insert), and checks the condition while you type
+* Extra columns for SQL: HasPhoto, Printed, FrontPrinted, Paid, Male, Female and RowNo (position in the list)
+* SQL Scripts: save a condition with Save as… (Ctrl+S), then rename (F2) or delete it. Data › SQL Scripts lists them; a click uses one as the filter
+* Each script is a .sql file in the SqlScripts folder, so it can be edited in Notepad, copied or shared
+* 19 sample scripts can be added: ready to print, backs to print, missing photo, not fully paid, one faculty, generations 15–17, rows 1 to 50, born in 2004–2006 and more
+* SQL script cards (Ctrl+Shift+K): every script as a card with how many students it keeps. Search, pin (☆) to the top, drag to change the order, filter by topic
+* Excel Files… (Ctrl+Shift+X): the CSV Files page for Excel workbooks. Check, preview, create from the template (Ctrl+N), add, rename, delete, open in Excel (Ctrl+E) or load
+* Excel Files shows the sheets of a workbook and loads the first sheet whose first row has an NPIC-ID column. Old .xls files are marked "Old .xls format"
+* CSV Files and Excel Files: Open Other File… (Ctrl+O) loads a file from another folder (USB drive, Downloads…) without copying it
+* CSV Files and Excel Files: Show All Students previews every file of the list together, with the file each student is in. Load All Students loads them as one list
+* A student whose NPIC-ID is already in an earlier file is loaded once. Files that cannot be loaded are left out and named
+* The preview can show every student of a file, not only the first 200
+* New column fee_status (Paid / Unpaid, or បានបង់ / មិនទាន់បង់). It is never printed: it is used by the filters and reports. The Excel template has a drop-down list for it
+* Student Gallery: Show → Fee paid, Fee not paid, No fee status, and the student details show the fee status
+* Student Photo Report (Report menu): fully paid students with and without a photo, read from the workbooks of the Excel folder. All Files, By File (one line per workbook) or By Faculty
+* The report shows the photo coverage of each line, the students without a photo, and notes for files that cannot be read, students not fully paid and students in more than one file
+* Export to Excel… (Ctrl+S) saves the report as a workbook with a Summary sheet and the students with and without a photo
+* Preview & PDF → Sheet Design… (Ctrl+D): design the card sheet. Paper, margins, front and back side by side, back under the front, or double-sided (backs on the next page, mirrored for long- or short-edge flip)
+* Sheet Design: cards across (0 = as many as fit), gaps, centring, cut mark length and distance, and a title, subtitle, footer and caption above each card
+* Sheet Design texts can use [design] [total] [size] [date] [page] [pages], and captions [id] [name] [name kh] [name en] [no]
+* Built-in sheets: Standard (A4), Back under front (A4), Double-sided printing (A4), Most cards per A4 (no text), Standard (Letter). Copy one to change it
+* PDF Designer: + Card adds a student ID card at real size. Double-click it to turn it over. It can be rotated (0, 90, 180, 270°), with rounded corners, black and white and a cut line
+* A PDF Designer card uses the card design of Card Template…, or always Classic, Modern, Minimal, Ribbon or Custom, and shows the record shown or a chosen student
+* PDF Designer: + Card sheet fills the page with cards (2 × 4 on A4), each with its number and name above it and the page number at the bottom. Every record gets a place, page after page
+* PDF Designer: Data ▾ › Filter chooses the records by fee, photo, card printed and gender, for example "Fully paid, has a photo, card not printed yet"
+* PDF Designer: Data ▾ › SQL filter (WHERE … ORDER BY) chooses and sorts the records of any table with SQL, and can use the saved scripts
+* PDF Designer: student counts {CountAll} {CountPaid} {CountNotPaid} {CountPhoto} {CountNoPhoto} {CountReady} {CountPaidNoPhoto} {CountPrinted} {CountNotPrinted} {Gender:Male} {Gender:Female}, and "Add a student count summary"
+* Page Design (student list): Students to show, all students or the first N of the choice
+* Folders…: Excel folder and Telegram bot folder, each with Change… and Use Default. Defaults: %AppData%\NPIC_CARD_APP\Excel and \TelegramBot
+* Khmer translations for all of the above
+
+## Change
+* The sidebar is removed. Its commands are in the menu bar
+* The student ID column is now NPIC-ID (was student_id). Lists with student_id, StudentId, NPIC_ID or npicId still load
+* In SQL Server queries, write the column as [NPIC-ID], e.g.  SELECT code AS [NPIC-ID], …
+* The sample CSV and the Excel template have the columns NPIC-ID, name_kh, name_en, gender, dob, faculty, degree, gen_no, start_date, end_date, fee_status
+* Import Students… → Excel now opens the Excel Files page, where each workbook is checked and previewed before it is loaded
+* Dates are shown as 29-Nov-2026 (and 29-Nov-2026 14:05) on every screen and printed page, whatever the Windows region. Files and logs keep their own format
+* The Serial Generator and Card Studio Admin show dates the same way
+* Backups belong to a workspace. A backup of the default workspace does not include the other workspaces
+* Preview & PDF: the A4 sheet is now made from the chosen Sheet Design
+
+## Known issue
+* Card Studio Admin only sees PCs that run v1.0.1.2 or later, and only while Card Studio is open there
+* A PC that got Card Studio without the setup has no "Card Studio Admin" firewall rule. Add it by hand (see ADMIN_CARD\README.md)
+* If two Windows users run Card Studio on the same PC at the same time, only the first one can be seen by Card Studio Admin
+* The ADMIN_CARD Versions page shows the release notes it was built with. Rebuild ADMIN_CARD after each change to this file
+* A new workspace starts with no students: import the data again after switching to it
+* The fee filters and the Photo Report need a fee_status column. Without it, nobody counts as paid
+* The Photo Report reads only the Excel folder, not CSV files or other sources
+* Print Selected sends at most 4 students at a time. For a large batch, pick the next ones after each tray load
+* Print Back does not add anything to the print history, because the cards belong to no student yet
+* The Mobile App link uses plain HTTP (not encrypted). Use it only on a trusted private Wi-Fi, and show the QR code only to staff
+* After an RFID card is saved, that student is gone from the list until the next start. To reprint a card first, reload the list with Import Students… (Ctrl+L). Print both sides before saving RFID numbers
+* Cards printed in Classic before and after v1.0.0.8 look slightly different
+* Export video needs Windows Media Foundation. Windows N / KN editions need the Media Feature Pack first
+* Notifications are kept only until Card Studio is closed
+* The user guide (F1 → Overview) lists three menus and leaves out Report. It does not explain Data Workspaces, the SQL Data Filter, SQL Scripts, Excel Files, Sheet Design or the Photo Report yet
+* The user guide (F1) does not explain Card Template…, Card Designer…, Backup & Restore…, Preview & PDF…, PDF Designer…, Mobile App… or the administrator's commands yet, and notifications only appear in the shortcut list
+* The user guide (F1 → Printing) still says to select students in the list with Ctrl+click or Shift+click, which no longer works
+* The user guide (F1) does not mention that a student leaves the list after the RFID card is saved
+
+---
+
 ### v1.0.1.2
 
 Release date: 2026-11-04
