@@ -8,6 +8,7 @@ using System.Drawing.Text;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Serialization;
@@ -73,16 +74,41 @@ namespace NPIC_CARD_APP.Rendering
             }
         }
 
+        /// <summary>
+        /// Records on one copy of the design: the highest place on the card sheet (<see cref="PdfItem.Slot"/>), 1 when the
+        /// design is not a card sheet.
+        /// </summary>
+        [XmlIgnore]
+        public int SlotCount
+        {
+            get
+            {
+                int most = (Pages ?? new List<PdfDesignPage>()).SelectMany(p => p.Items ?? new List<PdfItem>())
+                    .Where(i => i != null).Select(i => i.Slot).DefaultIfEmpty(0).Max();
+                return Math.Max(1, most);
+            }
+        }
+
+        /// <summary>True when some object has a place on a card sheet: the design repeats for the records, a page of them at a time.</summary>
+        [XmlIgnore]
+        public bool IsSheet
+        {
+            get { return (Pages ?? new List<PdfDesignPage>()).Any(p => (p.Items ?? new List<PdfItem>()).Any(i => i != null && i.Slot > 0)); }
+        }
+
         /// <summary>True when some text or table cell has a data field ({NameKh}…) or a table repeats for each record.</summary>
         public bool UsesData()
         {
             foreach (PdfDesignPage p in Pages ?? new List<PdfDesignPage>())
                 foreach (PdfItem item in p.Items ?? new List<PdfItem>())
                 {
+                    if (item.Slot > 0) return true;   // a card sheet
                     var text = item as PdfTextItem;
                     if (text != null && PdfFieldContext.HasFields(text.Text)) return true;
                     var table = item as PdfTableItem;
                     if (table != null && (table.DataRows || table.Rows.Any(r => r.Cells.Any(PdfFieldContext.HasFields)))) return true;
+                    var card = item as PdfCardItem;
+                    if (card != null && card.Side == PdfCardSide.Front) return true;   // the front shows the record
                 }
             return false;
         }
@@ -155,7 +181,8 @@ namespace NPIC_CARD_APP.Rendering
         [XmlArray("Items"),
          XmlArrayItem("Text", typeof(PdfTextItem)),
          XmlArrayItem("Table", typeof(PdfTableItem)),
-         XmlArrayItem("Image", typeof(PdfImageItem))]
+         XmlArrayItem("Image", typeof(PdfImageItem)),
+         XmlArrayItem("Card", typeof(PdfCardItem))]
         public List<PdfItem> Items { get; set; }
 
         public PdfDesignPage Clone()
@@ -183,6 +210,15 @@ namespace NPIC_CARD_APP.Rendering
         /// <summary>Height in mm. Text and tables set it themselves from their content (<see cref="PdfDesignRenderer.Layout"/>).</summary>
         [Browsable(false)]
         public float Height { get; set; }
+
+        /// <summary>
+        /// Card sheet: 0 = the record of the page (Data ▾); 1, 2, 3… = the 1st, 2nd, 3rd… record of the page. A design with
+        /// places repeats until every record has one (see <see cref="PdfDesign.SlotCount"/>).
+        /// </summary>
+        [Category("9. Card sheet"), DisplayName("Place on the sheet"),
+         Description("0 = the record of the page (Data ▾). 1, 2, 3… = the 1st, 2nd, 3rd… record on this page of a card sheet: " +
+                     "the design repeats until every record has a place, and {Page} / {Pages} count the whole PDF. + Card sheet sets them.")]
+        public int Slot { get; set; }
 
         [Browsable(false), XmlIgnore]
         public abstract string Kind { get; }
@@ -566,6 +602,220 @@ namespace NPIC_CARD_APP.Rendering
         public override string Describe() { return Lang.T("Picture"); }
     }
 
+    public enum PdfCardSide { Front, Back }
+
+    /// <summary>Card design of a <see cref="PdfCardItem"/>: the one chosen in Card Template…, or a fixed one.</summary>
+    public enum PdfCardDesign { CardTemplate, Classic, Modern, Minimal, Ribbon, Custom }
+
+    /// <summary>
+    /// A student ID card drawn by <see cref="CardRenderer"/>, exactly as it prints: the front with the data of the record
+    /// (Data ▾; a sample student when there is none) or of one chosen student, or the back. Its height follows its width
+    /// (84.6 × 54 mm; 54 × 84.6 mm when turned a quarter).
+    /// </summary>
+    public sealed class PdfCardItem : PdfItem
+    {
+        public const float Ratio = CardRenderer.CardHeightMm / CardRenderer.CardWidthMm;
+        public static readonly Color DefaultCutLineColor = Color.FromArgb(160, 160, 160);
+
+        /// <summary>
+        /// The student a card shows on screen (set by the PDF Designer from the record shown): the "Student on the card"
+        /// rows of the property list. Null = the rows stay empty.
+        /// </summary>
+        public static Func<PdfCardItem, Student> ShownStudent { get; set; }
+
+        public PdfCardItem()
+        {
+            Width = CardRenderer.CardWidthMm;
+            Height = CardRenderer.CardHeightMm;
+            StudentId = "";
+            Rounded = true;
+            CutLine = true;
+            CutLineColor = DefaultCutLineColor;
+            CutLinePt = 0.25f;
+        }
+
+        // ---- 1. Position ----
+
+        [Category("1. Position"), DisplayName("Height (mm)"), XmlIgnore,
+         Description("Follows the width: a card keeps its proportions. Real size is 84.6 × 54 mm.")]
+        public float HeightMm { get { return Height; } }
+
+        [Category("1. Position"), DisplayName("Rotation (°)"), TypeConverter(typeof(CardRotationConverter)),
+         Description("Turns the card on the page: 0, 90 (clockwise), 180 or 270. At 90 and 270 the card stands upright.")]
+        public int Rotation { get; set; }
+
+        /// <summary>Turned a quarter: the card stands upright (taller than wide).</summary>
+        [Browsable(false), XmlIgnore]
+        public bool Upright { get { return ((Rotation % 360) + 360) % 360 % 180 == 90; } }
+
+        // ---- 2. Card ----
+
+        [Category("2. Card"), DisplayName("Side"),
+         Description("Front: the student's data and photo. Back: the same for every student. Double-click the card to turn it over.")]
+        public PdfCardSide Side { get; set; }
+
+        [Category("2. Card"), DisplayName("Card design"),
+         Description("CardTemplate = the design chosen in Card Template…; or always Classic, Modern, Minimal, Ribbon or Custom (Card Designer).")]
+        public PdfCardDesign Design { get; set; }
+
+        [Category("2. Card"), DisplayName("Student"), TypeConverter(typeof(CardStudentConverter)),
+         Description("(record shown) = the record of Data ▾ (◀ ▶ turns it; every record with One copy per record). " +
+                     "Or pick one student from the list: this card always shows that student.")]
+        public string StudentId { get; set; }
+
+        // ---- 3. Look ----
+
+        [Category("3. Look"), DisplayName("Rounded corners"), Description("Round corners like a printed PVC card (3.18 mm).")]
+        public bool Rounded { get; set; }
+
+        [Category("3. Look"), DisplayName("Black and white"), Description("Prints the card in shades of grey.")]
+        public bool Grayscale { get; set; }
+
+        [Category("3. Look"), DisplayName("Cut line"), Description("A thin line around the card, to cut it out after printing.")]
+        public bool CutLine { get; set; }
+
+        [Category("3. Look"), DisplayName("Cut line colour"), XmlIgnore]
+        public Color CutLineColor { get; set; }
+
+        [Browsable(false), XmlElement("CutLineColor")]
+        public string CutLineColorHex
+        {
+            get { return ToHex(CutLineColor); }
+            set { CutLineColor = string.IsNullOrWhiteSpace(value) ? DefaultCutLineColor : FromHex(value); }
+        }
+
+        [Category("3. Look"), DisplayName("Cut line (pt)"), Description("Thickness of the cut line.")]
+        public float CutLinePt { get; set; }
+
+        // ---- 4. Student on the card (read only) ----
+
+        private Student Shown { get { return ShownStudent == null ? null : ShownStudent(this); } }
+
+        private string Info(Func<Student, string> value)
+        {
+            Student s = Shown;
+            return s == null ? "" : value(s) ?? "";
+        }
+
+        [Category("4. Student on the card"), DisplayName("Student ID"), XmlIgnore,
+         Description("The student this card shows now (the record shown, or the student picked above).")]
+        public string InfoId { get { return Info(s => s.StudentId); } }
+
+        [Category("4. Student on the card"), DisplayName("Name (Khmer)"), XmlIgnore]
+        public string InfoNameKh { get { return Info(s => s.NameKh); } }
+
+        [Category("4. Student on the card"), DisplayName("Name (Latin)"), XmlIgnore]
+        public string InfoNameEn { get { return Info(s => s.NameEn); } }
+
+        [Category("4. Student on the card"), DisplayName("Gender"), XmlIgnore]
+        public string InfoGender { get { return Info(s => s.Gender); } }
+
+        [Category("4. Student on the card"), DisplayName("Date of birth"), XmlIgnore]
+        public string InfoDateOfBirth { get { return Info(s => s.DateOfBirth); } }
+
+        [Category("4. Student on the card"), DisplayName("Faculty"), XmlIgnore]
+        public string InfoFaculty { get { return Info(s => s.Faculty); } }
+
+        [Category("4. Student on the card"), DisplayName("Degree"), XmlIgnore]
+        public string InfoDegree { get { return Info(s => s.Level); } }
+
+        [Category("4. Student on the card"), DisplayName("Generation"), XmlIgnore]
+        public string InfoGeneration { get { return Info(s => s.Generation); } }
+
+        [Category("4. Student on the card"), DisplayName("Valid until"), XmlIgnore]
+        public string InfoValidUntil { get { return Info(s => s.ValidUntil); } }
+
+        [Category("4. Student on the card"), DisplayName("Photo"), XmlIgnore,
+         Description("The photo file of the student in the photo folder (Settings), or missing.")]
+        public string InfoPhoto
+        {
+            get
+            {
+                Student s = Shown;
+                if (s == null) return "";
+                string file = CardRenderer.FindPhoto(PdfDesignRenderer.CardPhotoFolder, s.StudentId);
+                return file == null ? Lang.T("missing") : Path.GetFileName(file);
+            }
+        }
+
+        /// <summary>The student on the front of an exported page (set by <see cref="PdfDesignRenderer.BuildPages"/>).</summary>
+        [Browsable(false), XmlIgnore]
+        public Student Record { get; set; }
+
+        public override string Kind { get { return "Card"; } }
+
+        public override string Describe() { return Lang.T(Side == PdfCardSide.Back ? "Card (back)" : "Card (front)"); }
+    }
+
+    /// <summary>Rotation of a card: 0, 90, 180 or 270 degrees.</summary>
+    public sealed class CardRotationConverter : Int32Converter
+    {
+        public override bool GetStandardValuesSupported(ITypeDescriptorContext context) { return true; }
+        public override bool GetStandardValuesExclusive(ITypeDescriptorContext context) { return true; }
+
+        public override StandardValuesCollection GetStandardValues(ITypeDescriptorContext context)
+        {
+            return new StandardValuesCollection(new[] { 0, 90, 180, 270 });
+        }
+    }
+
+    /// <summary>
+    /// The Student drop-down of a card: "(record shown)" and every student of the chosen data, shown as "ID — name" and
+    /// saved as the ID. An ID can also be typed.
+    /// </summary>
+    public sealed class CardStudentConverter : StringConverter
+    {
+        private const string Dash = " — ";
+        private const int MaxListed = 3000;
+
+        /// <summary>The students to choose from (set by the PDF Designer: the data of Data ▾).</summary>
+        public static Func<IList<Student>> Students { get; set; }
+
+        private static string RecordShown { get { return Lang.T("(record shown)"); } }
+
+        public override bool GetStandardValuesSupported(ITypeDescriptorContext context) { return true; }
+        public override bool GetStandardValuesExclusive(ITypeDescriptorContext context) { return false; }
+
+        public override StandardValuesCollection GetStandardValues(ITypeDescriptorContext context)
+        {
+            var ids = new List<string> { "" };
+            IList<Student> all = Students == null ? null : Students();
+            if (all != null)
+                ids.AddRange(all.Select(s => (s.StudentId ?? "").Trim()).Where(id => id.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxListed));
+            return new StandardValuesCollection(ids);
+        }
+
+        /// <summary>The student with this ID in the chosen data, or null.</summary>
+        public static Student Find(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id) || Students == null) return null;
+            IList<Student> all = Students();
+            return all == null ? null : all.FirstOrDefault(s => string.Equals((s.StudentId ?? "").Trim(), id.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+
+        public override object ConvertTo(ITypeDescriptorContext context, CultureInfo culture, object value, Type destinationType)
+        {
+            if (destinationType != typeof(string)) return base.ConvertTo(context, culture, value, destinationType);
+            string id = (value as string ?? "").Trim();
+            if (id.Length == 0) return RecordShown;
+            Student s = Find(id);
+            if (s == null) return id;
+            string name = new[] { s.NameKh, s.NameEn }.FirstOrDefault(n => !string.IsNullOrWhiteSpace(n));
+            return name == null ? id : id + Dash + name.Trim();
+        }
+
+        public override object ConvertFrom(ITypeDescriptorContext context, CultureInfo culture, object value)
+        {
+            string text = value as string;
+            if (text == null) return base.ConvertFrom(context, culture, value);
+            text = text.Trim();
+            if (text.Length == 0 || text == RecordShown || text.StartsWith("(", StringComparison.Ordinal)) return "";
+            int dash = text.IndexOf(Dash, StringComparison.Ordinal);
+            return dash >= 0 ? text.Substring(0, dash).Trim() : text;
+        }
+    }
+
     /// <summary>Drop-down of the fonts installed on this PC (a name can still be typed).</summary>
     public sealed class InstalledFontConverter : StringConverter
     {
@@ -665,12 +915,34 @@ namespace NPIC_CARD_APP.Rendering
         /// <summary>{CountPaid}, {CountPhoto}… (see <see cref="CountFields"/>); null = unknown, they stay as typed.</summary>
         public IDictionary<string, int> Totals { get; set; }
 
+        /// <summary>
+        /// Card sheet: the records of the data and the place of <see cref="Record"/> in them, so an object in place k of the
+        /// sheet (<see cref="PdfItem.Slot"/>) reads the record k − 1 after it. Null = no data.
+        /// </summary>
+        public IList<Student> Records { get; set; }
+        public int Index { get; set; }
+
         /// <summary>The same context for another record (row of a data table, or the next copy of the design).</summary>
         public PdfFieldContext For(Student record, int number)
         {
             var c = (PdfFieldContext)MemberwiseClone();
             c.Record = record;
             c.Number = number;
+            return c;
+        }
+
+        /// <summary>
+        /// The fields of an object in place <paramref name="slot"/> of a card sheet: the record that many places after
+        /// <see cref="Index"/> ({No} = its number in the data). This context itself for place 0 or without data; null when
+        /// the data has no record left for the place (the last page of the sheet).
+        /// </summary>
+        public PdfFieldContext ForSlot(int slot)
+        {
+            if (slot <= 0 || Records == null || Records.Count == 0) return this;
+            int i = Index + slot - 1;
+            if (i < 0 || i >= Records.Count) return null;
+            PdfFieldContext c = For(Records[i], i + 1);
+            c.Index = i;
             return c;
         }
 
@@ -1018,7 +1290,8 @@ namespace NPIC_CARD_APP.Rendering
         /// </summary>
         public static void Layout(PdfItem item, PdfFieldContext fields = null)
         {
-            item.Width = Math.Max(PdfItem.MinSizeMm, float.IsNaN(item.Width) ? 50f : item.Width);
+            fields = FieldsOf(item, fields);
+            item.Width =Math.Max(PdfItem.MinSizeMm, float.IsNaN(item.Width) ? 50f : item.Width);
             var text = item as PdfTextItem;
             if (text != null)
             {
@@ -1048,6 +1321,12 @@ namespace NPIC_CARD_APP.Rendering
                 }
                 table.RowHeights = heights;
                 table.Height = heights.Sum();
+                return;
+            }
+            var cardItem = item as PdfCardItem;
+            if (cardItem != null)
+            {
+                item.Height = cardItem.Upright ? item.Width / PdfCardItem.Ratio : item.Width * PdfCardItem.Ratio;
                 return;
             }
             item.Height = Math.Max(PdfItem.MinSizeMm, float.IsNaN(item.Height) ? 40f : item.Height);
@@ -1117,8 +1396,18 @@ namespace NPIC_CARD_APP.Rendering
                 if (item != skip) DrawItem(g, item, fields);
         }
 
+        /// <summary>
+        /// The fields an object shows: those of its place on a card sheet (<see cref="PdfItem.Slot"/>), as typed when the data
+        /// has no record left for that place.
+        /// </summary>
+        public static PdfFieldContext FieldsOf(PdfItem item, PdfFieldContext fields)
+        {
+            return fields == null || item.Slot <= 0 ? fields : fields.ForSlot(item.Slot);
+        }
+
         public static void DrawItem(Graphics g, PdfItem item, PdfFieldContext fields = null)
         {
+            fields = FieldsOf(item, fields);
             var text = item as PdfTextItem;
             if (text != null)
             {
@@ -1151,6 +1440,272 @@ namespace NPIC_CARD_APP.Rendering
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 g.DrawImage(pic, image.Bounds);
                 g.InterpolationMode = old;
+                return;
+            }
+            var card = item as PdfCardItem;
+            if (card != null) DrawCard(g, card, fields);
+        }
+
+        // ---------- Cards ----------
+
+        /// <summary>Settings the cards are drawn with (photo folder, card texts, Card Template…). Set by the PDF Designer.</summary>
+        public static AppSettings CardSettings { get; set; }
+
+        /// <summary>The folder the student photos are found in (the "Photo" row of a card's property list).</summary>
+        public static string CardPhotoFolder { get { return Settings.PhotoFolder; } }
+
+        /// <summary>On the front of a card while no data is chosen.</summary>
+        private static readonly Student SampleStudent = new Student
+        {
+            StudentId = "NPIC24001", NameKh = "សុខ សុភា", NameEn = "Sok Sophea", Gender = "F",
+            DateOfBirth = "15-Mar-2005", Faculty = "បច្ចេកវិទ្យាព័ត៌មាន", Level = "បរិញ្ញាបត្របច្ចេកវិទ្យា",
+            Generation = "17", ValidUntil = "30-Dec-2027"
+        };
+
+        private const int CardCacheSize = 24;
+        private const int ScreenCardPx = 1100;   // long side: ~330 dpi at real size, sharp on screen up to ~350% zoom
+        private const float CornerMm = 3.18f;    // corner radius of a CR80 card (85.6 mm long side)
+        private static readonly Dictionary<string, Bitmap> CardCache = new Dictionary<string, Bitmap>();
+        private static readonly LinkedList<string> CardOrder = new LinkedList<string>();   // most recently used first
+
+        /// <summary>Forgets the cards drawn so far (a photo, the card texts or the card design may have changed).</summary>
+        public static void ClearCardCache()
+        {
+            foreach (Bitmap b in CardCache.Values) if (b != null) b.Dispose();
+            CardCache.Clear();
+            CardOrder.Clear();
+        }
+
+        private static AppSettings Settings { get { return CardSettings ?? (CardSettings = new AppSettings()); } }
+
+        private static CardTemplate TemplateOf(PdfCardItem c)
+        {
+            switch (c.Design)
+            {
+                case PdfCardDesign.Classic: return CardTemplate.Classic;
+                case PdfCardDesign.Modern: return CardTemplate.Modern;
+                case PdfCardDesign.Minimal: return CardTemplate.Minimal;
+                case PdfCardDesign.Ribbon: return CardTemplate.Ribbon;
+                case PdfCardDesign.Custom: return CardTemplate.Custom;
+                default: return Settings.CardTemplate;
+            }
+        }
+
+        /// <summary>
+        /// The student of a card (either side): the record of an exported page, else the student picked in its property
+        /// list, else the record shown (<paramref name="fields"/>), else a sample.
+        /// </summary>
+        public static Student StudentOf(PdfCardItem c, PdfFieldContext fields)
+        {
+            return c.Record ?? CardStudentConverter.Find(c.StudentId) ?? (fields != null ? fields.Record : null) ?? SampleStudent;
+        }
+
+        /// <summary>The student drawn on the card: none on the back.</summary>
+        private static Student CardStudent(PdfCardItem c, PdfFieldContext fields)
+        {
+            return c.Side == PdfCardSide.Back ? null : StudentOf(c, fields);
+        }
+
+        private static int RotationOf(PdfCardItem c) { return ((c.Rotation % 360) + 360) % 360 / 90 * 90; }
+
+        /// <summary>Same key = same picture: design, side, look and (front) every value of the student.</summary>
+        private static string CardKey(PdfCardItem c, Student s)
+        {
+            CardTemplate t = TemplateOf(c);
+            string key = t + "|" + (t == CardTemplate.Custom ? Settings.CustomDesignId : "") + "|" + c.Side + "|" +
+                         RotationOf(c) + "|" + c.Rounded + "|" + c.Grayscale;
+            if (s == null) return key;
+            var parts = new List<string>
+            {
+                s.StudentId, s.NameKh, s.NameEn, s.Gender, s.DateOfBirth, s.Faculty, s.Level, s.Generation, s.StartDate, s.ValidUntil
+            };
+            foreach (KeyValuePair<string, string> col in s.Columns) parts.Add(col.Key + "=" + col.Value);
+            return key + "|" + string.Join("\u001f", parts);
+        }
+
+        /// <summary>
+        /// The card as it is placed: drawn by <see cref="CardRenderer"/> (600 dpi), made at most <paramref name="maxLongPx"/>
+        /// pixels long, black and white, with white rounded corners, then turned. Null when it cannot be drawn.
+        /// </summary>
+        private static Bitmap RenderCard(PdfCardItem c, Student s, int maxLongPx)
+        {
+            Bitmap full = null;
+            try
+            {
+                CardTemplate t = TemplateOf(c);
+                full = c.Side == PdfCardSide.Back ? CardRenderer.RenderBack(Settings, t) : CardRenderer.RenderFront(s, Settings, t);
+                if (full == null) return null;
+                int w = Math.Max(1, Math.Min(full.Width, maxLongPx));
+                int h = Math.Max(1, (int)Math.Round(full.Height * w / (double)full.Width));
+                var bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+                using (Graphics g = Graphics.FromImage(bmp))
+                {
+                    g.Clear(Color.White);
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    var dest = new Rectangle(0, 0, w, h);
+                    if (c.Grayscale)
+                        using (var attrs = new ImageAttributes())
+                        {
+                            attrs.SetColorMatrix(GrayMatrix());
+                            g.DrawImage(full, dest, 0, 0, full.Width, full.Height, GraphicsUnit.Pixel, attrs);
+                        }
+                    else g.DrawImage(full, dest);
+                    if (c.Rounded)
+                    {
+                        // White outside the rounded edge (the paper colour): the rectangle and the rounded card, filled
+                        // alternately, leave the four corners
+                        g.SmoothingMode = SmoothingMode.AntiAlias;
+                        using (var corners = new GraphicsPath(FillMode.Alternate))
+                        {
+                            corners.AddRectangle(new RectangleF(-1f, -1f, w + 2f, h + 2f));
+                            corners.AddPolygon(RoundedOutline(new RectangleF(0f, 0f, w, h), w * CornerMm / CardRenderer.CardWidthMm).ToArray());
+                            g.FillPath(Brushes.White, corners);
+                        }
+                    }
+                }
+                switch (RotationOf(c))
+                {
+                    case 90: bmp.RotateFlip(RotateFlipType.Rotate90FlipNone); break;
+                    case 180: bmp.RotateFlip(RotateFlipType.Rotate180FlipNone); break;
+                    case 270: bmp.RotateFlip(RotateFlipType.Rotate270FlipNone); break;
+                }
+                return bmp;
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is ExternalException || ex is IOException ||
+                                       ex is OutOfMemoryException || ex is InvalidOperationException)
+            {
+                return null;
+            }
+            finally
+            {
+                if (full != null) full.Dispose();
+            }
+        }
+
+        private static ColorMatrix GrayMatrix()
+        {
+            const float r = 0.299f, g = 0.587f, b = 0.114f;
+            return new ColorMatrix(new[]
+            {
+                new[] { r, r, r, 0f, 0f },
+                new[] { g, g, g, 0f, 0f },
+                new[] { b, b, b, 0f, 0f },
+                new[] { 0f, 0f, 0f, 1f, 0f },
+                new[] { 0f, 0f, 0f, 0f, 1f }
+            });
+        }
+
+        /// <summary>
+        /// The edge of a rectangle with rounded corners as points (each corner 8 short lines): filled for the corners of
+        /// the picture, and drawn as the cut line on screen and in the PDF (which has no curves).
+        /// </summary>
+        private static List<PointF> RoundedOutline(RectangleF r, float radius)
+        {
+            const int Steps = 8;
+            radius = Math.Max(0f, Math.Min(radius, Math.Min(r.Width, r.Height) / 2f));
+            var pts = new List<PointF>();
+            // Corner centres clockwise from the top left, with the angle each arc starts at
+            var corners = new[]
+            {
+                new { X = r.Left + radius, Y = r.Top + radius, From = 180.0 },
+                new { X = r.Right - radius, Y = r.Top + radius, From = 270.0 },
+                new { X = r.Right - radius, Y = r.Bottom - radius, From = 0.0 },
+                new { X = r.Left + radius, Y = r.Bottom - radius, From = 90.0 }
+            };
+            foreach (var c in corners)
+                for (int i = 0; i <= Steps; i++)
+                {
+                    double a = (c.From + 90.0 * i / Steps) * Math.PI / 180.0;
+                    pts.Add(new PointF(c.X + (float)(radius * Math.Cos(a)), c.Y + (float)(radius * Math.Sin(a))));
+                }
+            return pts;
+        }
+
+        /// <summary>The cut line around a card on the page, in mm (closed: the first point repeated at the end).</summary>
+        private static List<PointF> CutOutline(PdfCardItem c)
+        {
+            RectangleF r = c.Bounds;
+            if (!c.Rounded)
+                return new List<PointF> { new PointF(r.Left, r.Top), new PointF(r.Right, r.Top), new PointF(r.Right, r.Bottom),
+                                          new PointF(r.Left, r.Bottom), new PointF(r.Left, r.Top) };
+            float longSide = Math.Max(r.Width, r.Height);
+            List<PointF> pts = RoundedOutline(r, longSide * CornerMm / CardRenderer.CardWidthMm);
+            pts.Add(pts[0]);
+            return pts;
+        }
+
+        private static bool HasCutLine(PdfCardItem c) { return c.CutLine && c.CutLinePt > 0f && PdfItem.Visible(c.CutLineColor); }
+
+        /// <summary>The card for the screen, kept for the next paint (a few dozen at most).</summary>
+        private static Bitmap ScreenCard(PdfCardItem c, Student s)
+        {
+            string key = CardKey(c, s);
+            Bitmap bmp;
+            if (CardCache.TryGetValue(key, out bmp))
+            {
+                CardOrder.Remove(key);
+                CardOrder.AddFirst(key);
+                return bmp;
+            }
+            bmp = RenderCard(c, s, ScreenCardPx);
+            CardCache[key] = bmp;   // null too: a card that failed is not drawn again on every paint
+            CardOrder.AddFirst(key);
+            while (CardOrder.Count > CardCacheSize)
+            {
+                string old = CardOrder.Last.Value;
+                CardOrder.RemoveLast();
+                Bitmap gone;
+                if (CardCache.TryGetValue(old, out gone) && gone != null) gone.Dispose();
+                CardCache.Remove(old);
+            }
+            return bmp;
+        }
+
+        private static void DrawCard(Graphics g, PdfCardItem c, PdfFieldContext fields)
+        {
+            Bitmap bmp = ScreenCard(c, CardStudent(c, fields));
+            RectangleF r = c.Bounds;
+            if (bmp == null)
+            {
+                using (var b = new SolidBrush(Color.FromArgb(236, 238, 243))) g.FillRectangle(b, r);
+                DrawString(g, Lang.T("The card could not be drawn."), CardFonts.UI, 9f, FontStyle.Regular, Color.Gray, r,
+                    PdfTextAlign.Center, true);
+            }
+            else
+            {
+                InterpolationMode old = g.InterpolationMode;
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(bmp, r);
+                g.InterpolationMode = old;
+            }
+            if (HasCutLine(c))
+                using (var pen = new Pen(Opaque(c.CutLineColor, Ink), c.CutLinePt * MmPerPt))
+                    g.DrawLines(pen, CutOutline(c).ToArray());
+        }
+
+        /// <summary>The card in the PDF: a JPEG at the export resolution, stored once for the same student, side and look.</summary>
+        private static void WriteCard(PdfWriter pdf, PdfCardItem c, Dictionary<string, int> cards)
+        {
+            Student s = CardStudent(c, null);
+            string key = CardKey(c, s);
+            int id;
+            if (!cards.TryGetValue(key, out id))
+            {
+                float longMm = Math.Max(c.Width, c.Height);
+                int px = Math.Max(200, (int)Math.Ceiling(longMm / 25.4f * ExportDpi));
+                using (Bitmap bmp = RenderCard(c, s, px))
+                    id = bmp == null ? -1 : pdf.AddImage(bmp);
+                cards[key] = id;
+            }
+            if (id >= 0) pdf.DrawImage(id, c.Bounds);
+            else pdf.FillRectangle(c.Bounds, Color.FromArgb(236, 238, 243));
+            if (HasCutLine(c))
+            {
+                List<PointF> pts = CutOutline(c);
+                Color color = Opaque(c.CutLineColor, Ink);
+                for (int i = 1; i < pts.Count; i++)
+                    pdf.DrawLine(pts[i - 1].X, pts[i - 1].Y, pts[i].X, pts[i].Y, c.CutLinePt, color);
             }
         }
 
@@ -1215,10 +1770,11 @@ namespace NPIC_CARD_APP.Rendering
             using (var pdf = new PdfWriter(path, design.Name))
             {
                 var pictures = new Dictionary<byte[], int>();   // the same picture (clones share the bytes) is stored once
+                var cards = new Dictionary<string, int>();       // and the same card (a back, a student twice)
                 foreach (List<PdfItem> items in pages)
                 {
                     pdf.BeginPage(page.Width, page.Height);
-                    foreach (PdfItem item in items) WriteItem(pdf, item, pictures);
+                    foreach (PdfItem item in items) WriteItem(pdf, item, pictures, cards);
                     pdf.EndPage();
                 }
             }
@@ -1232,44 +1788,61 @@ namespace NPIC_CARD_APP.Rendering
         ///   - a table with <see cref="PdfTableItem.DataRows"/> gets its template row once per record; when the list is
         ///     longer than the page it continues on new pages (header repeated), and the objects under it move down;
         ///     objects inside the top or bottom margin (page numbers, running titles) stay put and repeat on the new pages;
-        ///   - {Page} / {Pages} count the pages of the copy they are on.
+        ///   - a card sheet (objects with a <see cref="PdfItem.Slot"/>): the design once for every <see cref="PdfDesign.SlotCount"/>
+        ///     records, place k showing the k-th record of its copy; places with no record left are not printed;
+        ///   - {Page} / {Pages} count the pages of the copy they are on (of the whole PDF for a card sheet).
         /// </summary>
         /// <param name="totals">{CountPaid}, {CountPhoto}… (<see cref="PdfFieldContext.CountFields"/>); null = they stay as typed.</param>
         public static List<List<PdfItem>> BuildPages(PdfDesign design, IList<Student> records, IDictionary<string, int> totals = null)
         {
             design.Normalize();
             records = records ?? new Student[0];
-            var output = new List<List<PdfItem>>();
-            if (design.OnePerRecord && records.Count > 0)
+            bool sheet = design.IsSheet;
+            var copies = new List<List<List<PdfItem>>>();
+            if ((design.OnePerRecord || sheet) && records.Count > 0)
             {
-                var each = new PdfFieldContext { Count = records.Count, Totals = totals };
-                for (int i = 0; i < records.Count; i++) AddCopy(output, design, records, each.For(records[i], i + 1));
+                int step = sheet ? design.SlotCount : 1;
+                var each = new PdfFieldContext { Count = records.Count, Totals = totals, Records = records };
+                for (int i = 0; i < records.Count; i += step)
+                {
+                    PdfFieldContext f = each.For(records[i], i + 1);
+                    f.Index = i;
+                    copies.Add(ExpandCopy(design, records, f));
+                }
             }
             else
             {
                 var once = new PdfFieldContext
                 {
-                    Record = records.Count > 0 ? records[0] : null, Count = records.Count > 0 ? records.Count : -1, Totals = totals
+                    Record = records.Count > 0 ? records[0] : null, Count = records.Count > 0 ? records.Count : -1, Totals = totals,
+                    Records = records.Count > 0 ? records : null
                 };
-                AddCopy(output, design, records, once);
+                copies.Add(ExpandCopy(design, records, once));
+            }
+
+            // Page numbers are known only now: of each copy, or of the whole PDF for a card sheet
+            var output = new List<List<PdfItem>>();
+            int all = copies.Sum(c => c.Count);
+            foreach (List<List<PdfItem>> copy in copies)
+            {
+                var numbers = new PdfFieldContext { Pages = sheet ? all : copy.Count };
+                int first = sheet ? output.Count : 0;
+                for (int i = 0; i < copy.Count; i++)
+                {
+                    numbers.Page = first + i + 1;
+                    foreach (PdfItem item in copy[i])
+                        if (FillFields(item, numbers)) Layout(item);
+                    output.Add(copy[i]);
+                }
             }
             return output;
         }
 
-        private static void AddCopy(List<List<PdfItem>> output, PdfDesign design, IList<Student> records, PdfFieldContext fields)
+        private static List<List<PdfItem>> ExpandCopy(PdfDesign design, IList<Student> records, PdfFieldContext fields)
         {
             var copy = new List<List<PdfItem>>();
             foreach (PdfDesignPage p in design.Pages) copy.AddRange(ExpandPage(p, design.PageMm, design.Margin, records, fields));
-
-            // Page numbers are known only now
-            var numbers = new PdfFieldContext { Pages = copy.Count };
-            for (int i = 0; i < copy.Count; i++)
-            {
-                numbers.Page = i + 1;
-                foreach (PdfItem item in copy[i])
-                    if (FillFields(item, numbers)) Layout(item);
-            }
-            output.AddRange(copy);
+            return copy;
         }
 
         /// <summary>Puts the values of <paramref name="fields"/> into the item's text. True when something changed.</summary>
@@ -1306,9 +1879,24 @@ namespace NPIC_CARD_APP.Rendering
             var items = new List<PdfItem>();
             PdfTableItem flow = null;      // the top data table: it continues on new pages
             float flowDesignBottom = 0f;   // its bottom as designed (with one template row)
+            PdfFieldContext pageFields = fields;
             foreach (PdfItem source in page.Items)
             {
+                // An object in a place of a card sheet reads the record of that place; none left = not printed
+                fields = pageFields.ForSlot(source.Slot);
+                if (fields == null) continue;
                 PdfItem item = source.Clone();
+                item.Slot = 0;   // filled in: drawn as it is
+                var card = item as PdfCardItem;
+                if (card != null)
+                {
+                    // A card with a student picked shows that student (from this data if there, else the data of Data ▾)
+                    string id = (card.StudentId ?? "").Trim();
+                    Student pick = id.Length == 0 ? null
+                        : records.FirstOrDefault(r => string.Equals((r.StudentId ?? "").Trim(), id, StringComparison.OrdinalIgnoreCase))
+                          ?? CardStudentConverter.Find(id);
+                    card.Record = pick ?? fields.Record ?? SampleStudent;
+                }
                 var table = item as PdfTableItem;
                 int template = table == null ? -1 : table.TemplateRow;
                 FillFields(item, fields);
@@ -1403,8 +1991,14 @@ namespace NPIC_CARD_APP.Rendering
             return pages;
         }
 
-        private static void WriteItem(PdfWriter pdf, PdfItem item, Dictionary<byte[], int> pictures)
+        private static void WriteItem(PdfWriter pdf, PdfItem item, Dictionary<byte[], int> pictures, Dictionary<string, int> cards)
         {
+            var card = item as PdfCardItem;
+            if (card != null)
+            {
+                WriteCard(pdf, card, cards);
+                return;
+            }
             var text = item as PdfTextItem;
             if (text != null)
             {

@@ -130,8 +130,13 @@ namespace NPIC_CARD_APP
         public PdfDesignerForm(AppSettings settings, IList<Student> list = null, IList<Student> picked = null)
         {
             // Khmer only: property names and descriptions in Khmer (saved files keep the English names)
-            LocalizedProperties.Register(typeof(PdfTextItem), typeof(PdfTableItem), typeof(PdfImageItem), typeof(PdfPageSetup));
+            LocalizedProperties.Register(typeof(PdfTextItem), typeof(PdfTableItem), typeof(PdfImageItem), typeof(PdfCardItem), typeof(PdfPageSetup));
             _settings = settings;
+            PdfDesignRenderer.CardSettings = settings;   // + Card draws the cards with this photo folder, texts and template
+            PdfDesignRenderer.ClearCardCache();
+            CardStudentConverter.Students = () => SourceRecords;                                  // a card's Student drop-down
+            PdfCardItem.ShownStudent = c => PdfDesignRenderer.StudentOf(c,                         // its "Student on the card" rows
+                PdfDesignRenderer.FieldsOf(c, _canvas == null ? null : _canvas.Fields));
             _listRecords = list == null ? new List<Student>() : list.Where(s => s != null).ToList();
             _pickedRecords = picked == null ? new List<Student>() : picked.Where(s => s != null).ToList();
             _data = _listRecords.Count > 0 ? DataChoice.List : DataChoice.None;
@@ -154,6 +159,12 @@ namespace NPIC_CARD_APP
             _editTools.Add(Tool(bar, "+ Text", () => AddText(null), "Add a text box and type (or double-click the page where the text should go)"));
             _editTools.Add(Tool(bar, "+ Table", () => AddTable(null), "Add a table: edit its cells on the right, drag its column lines on the page"));
             _editTools.Add(Tool(bar, "+ Picture", () => AddPicture(null), "Add a logo, stamp or photo from a file (Ctrl+V pastes a copied picture)"));
+            _editTools.Add(Tool(bar, "+ Card", () => AddCard(null),
+                "Add a student ID card at real size: the front shows the record chosen in Data ▾, double-click it for the back. " +
+                "For every student's card in Preview (F5) and Export, turn on Data ▾ › One copy of the design for each record"));
+            _editTools.Add(Tool(bar, "+ Card sheet", AddCardSheet,
+                "Fill the page with cards (2 × 4 on A4), each with “លេខរៀងទី {No} ឈ្មោះ …” above it and the page number at the bottom: " +
+                "Preview (F5) and Export give every student of Data ▾ a place, a page at a time"));
             Divider(bar);
             _btnClone = Tool(bar, "Clone", CloneSelected, "Put a copy next to the selected object (Ctrl+D). Alt+drag also pulls off a copy");
             _btnDelete = Tool(bar, "Delete", DeleteSelected, "Delete the selected object (Del)");
@@ -200,6 +211,7 @@ namespace NPIC_CARD_APP
             _canvas.CellClicked += (t, r, c) => ShowCell(r, c, false);
             _canvas.CellDoubleClicked += (t, r, c) => ShowCell(r, c, true);
             _canvas.PictureDoubleClicked += ReplacePicture;
+            _canvas.CardDoubleClicked += FlipCard;
             _canvas.MenuRequested += ShowCanvasMenu;
             _canvas.ZoomRequested += (f, p) => ZoomBy(f, p);
             _canvas.PreviewDoubleClicked += (s, e) => EndPreview();
@@ -224,7 +236,8 @@ namespace NPIC_CARD_APP
                 HelpForeColor = Theme.TextSoft, HelpBorderColor = Theme.Border, SelectedItemWithFocusBackColor = Theme.ButtonA,
                 SelectedItemWithFocusForeColor = Color.White, DisabledItemForeColor = Theme.TextMuted
             };
-            _props.PropertyValueChanged += (s, e) => OnPropertyChanged();
+            _props.PropertyValueChanged += (s, e) => OnPropertyChanged(
+                e.ChangedItem != null && e.ChangedItem.PropertyDescriptor != null ? e.ChangedItem.PropertyDescriptor.Name : null);
 
             _textPanel = new Panel { Dock = DockStyle.Top, Height = 210, BackColor = Theme.Surface, Padding = new Padding(0, 0, 0, 12), Visible = false };
             _txtText = new TextBox
@@ -429,7 +442,8 @@ namespace NPIC_CARD_APP
                 else
                 {
                     _props.SelectedObject = s ?? (object)new PdfPageSetup(_doc, _page);
-                    _propsTitle.Text = Lang.T(s == null ? "PAGE & DESIGN" : text != null ? "TEXT" : table != null ? "TABLE" : "PICTURE");
+                    _propsTitle.Text = Lang.T(s == null ? "PAGE & DESIGN" : text != null ? "TEXT" : table != null ? "TABLE"
+                                            : s is PdfCardItem ? "CARD" : "PICTURE");
                 }
             }
             finally { _syncing = false; }
@@ -491,6 +505,7 @@ namespace NPIC_CARD_APP
             string where = Lang.F("{0}  ·  left {1} mm, top {2} mm  ·  {3} × {4} mm", s.Describe(), Mm(s.X), Mm(s.Y), Mm(s.Width), Mm(s.Height));
             string hint = s is PdfTextItem ? Lang.T("double-click to edit the text")
                         : s is PdfTableItem ? Lang.T("drag a column line to change its width, double-click a cell to edit it")
+                        : s is PdfCardItem ? Lang.T("drag a side handle to resize (it keeps its proportions), double-click to turn it over")
                         : Lang.T("drag a corner to resize");
             _status.Text = where + "  ·  " + hint;
         }
@@ -663,6 +678,150 @@ namespace NPIC_CARD_APP
             Commit();
         }
 
+        /// <summary>
+        /// + Card: a student ID card at real size (84.6 × 54 mm), the front of the record shown. A second card goes next to
+        /// the selected one, showing its other side, so front and back can be laid out together.
+        /// </summary>
+        private void AddCard(PointF? at)
+        {
+            var beside = Single as PdfCardItem;
+            // The other side of the selected card: same student, design, rotation, look and size
+            var card = beside == null ? new PdfCardItem() : (PdfCardItem)beside.Clone();
+            card.Record = null;
+            if (beside != null) card.Side = beside.Side == PdfCardSide.Front ? PdfCardSide.Back : PdfCardSide.Front;
+            SizeF page = _doc.PageMm;
+            card.Width = Math.Min(card.Width, page.Width - 2f * _doc.Margin);
+            Lay(card);
+            if (beside != null && at == null)
+            {
+                // Right of it when it fits, else under it
+                const float Gap = 5f;
+                bool right = beside.X + beside.Width + Gap + card.Width <= page.Width - _doc.Margin + 0.01f;
+                card.X = right ? beside.X + beside.Width + Gap : beside.X;
+                card.Y = right ? beside.Y : Math.Min(page.Height - card.Height, beside.Y + beside.Height + Gap);
+            }
+            else Place(card, at ?? VisibleCentreMm());
+            Insert(card);
+            Commit();
+            if (_data == DataChoice.None || Records.Count == 0)
+                _status.Text = Lang.T("Card added with a sample student. Choose the students with Data ▾ to show their cards.");
+            else if (!_doc.OnePerRecord && Records.Count > 1)
+                _status.Text = Lang.T("Card added. For every student's card, turn on Data ▾ › One copy of the design for each record.");
+        }
+
+        private const int MaxSlots = 500;
+
+        /// <summary>Caption above each card of a card sheet: number in the data and the Latin name in capitals.</summary>
+        private const string SheetCaption = "លេខរៀងទី {No} ឈ្មោះ {NameEn:Upper}";
+
+        /// <summary>
+        /// + Card sheet: fills the page with cards at real size, as many as fit inside the margins (2 × 4 on A4), each with a
+        /// caption above it ("លេខរៀងទី {No} ឈ្មោះ {NameEn:Upper}") and "Page {Page} of {Pages}" at the bottom, like the Card
+        /// sheet export. Place k shows the k-th record of the page, so the design repeats for every page-full of Data ▾.
+        /// A selected card gives its design, side, rotation and look to the cards of the sheet.
+        /// </summary>
+        private void AddCardSheet()
+        {
+            _canvas.EndTextEdit();
+            FlushPending();
+            var model = Single as PdfCardItem;
+            if (Page.Items.Count > 0 &&
+                !Confirm(Lang.F("The card sheet replaces everything on page {0}.", _page + 1) + "\n\n" + Lang.T("Undo (Ctrl+Z) brings it back.")))
+                return;
+
+            const float GapX = 8f, GapY = 6f, CaptionPt = 7f, FooterPt = 8f, CaptionGap = 0.8f;
+            SizeF paper = _doc.PageMm;
+            float m = _doc.Margin;
+            float contentW = paper.Width - 2f * m;
+
+            PdfCardItem card = model == null ? new PdfCardItem { Rounded = false } : (PdfCardItem)model.Clone();
+            card.Record = null;
+            card.StudentId = "";
+            card.Width = card.Upright ? CardRenderer.CardHeightMm : CardRenderer.CardWidthMm;
+            PdfDesignRenderer.Layout(card);
+            float cw = card.Width, ch = card.Height;
+
+            var caption = new PdfTextItem { Text = SheetCaption, SizePt = CaptionPt, Width = cw };
+            PdfDesignRenderer.Layout(caption);
+            float captionH = caption.Height + CaptionGap;
+
+            var footer = new PdfTextItem
+            {
+                Text = Lang.F("Page {0} of {1}", "{Page}", "{Pages}"), SizePt = FooterPt, Width = contentW,
+                Color = Color.FromArgb(90, 90, 100)
+            };
+            PdfDesignRenderer.Layout(footer);
+            float contentH = paper.Height - 2f * m - footer.Height - 2f;
+
+            int cols = Math.Max(1, (int)Math.Floor((contentW + GapX) / (cw + GapX) + 0.0001f));
+            int rows = Math.Max(1, (int)Math.Floor((contentH + GapY) / (captionH + ch + GapY) + 0.0001f));
+            cols = Math.Min(cols, MaxSlots);
+            rows = Math.Max(1, Math.Min(rows, MaxSlots / cols));
+            float gridW = cols * cw + (cols - 1) * GapX;
+            float left = m + Math.Max(0f, (contentW - gridW) / 2f);
+
+            var items = new List<PdfItem>();
+            for (int r = 0; r < rows; r++)
+                for (int c = 0; c < cols; c++)
+                {
+                    int slot = r * cols + c + 1;
+                    float x = (float)Math.Round(left + c * (cw + GapX), 2), y = (float)Math.Round(m + r * (captionH + ch + GapY), 2);
+                    var t = (PdfTextItem)caption.Clone();
+                    t.X = x;
+                    t.Y = y;
+                    t.Slot = slot;
+                    items.Add(t);
+                    var k = (PdfCardItem)card.Clone();
+                    k.X = x;
+                    k.Y = (float)Math.Round(y + captionH, 2);
+                    k.Slot = slot;
+                    items.Add(k);
+                }
+            footer.X = m;
+            footer.Y = (float)Math.Round(paper.Height - m - footer.Height, 2);
+            items.Add(footer);
+
+            Page.Items.Clear();
+            Page.Items.AddRange(items);
+            _record = 0;
+            ShowPage();
+            Commit();
+
+            int per = cols * rows, count = Records.Count;
+            _status.Text = Lang.F("Card sheet: {0} cards per page ({1} across × {2} down).", per, cols, rows) + "  ·  " +
+                           (count > 0
+                               ? Lang.F("Preview (F5) and Export: {0} pages for {1} records.", (count + per - 1) / per, count)
+                               : Lang.T("Choose the students with Data ▾ to fill it."));
+        }
+
+        /// <summary>Double-click on a card: shows its other side.</summary>
+        private void FlipCard(PdfCardItem card)
+        {
+            card.Side = card.Side == PdfCardSide.Front ? PdfCardSide.Back : PdfCardSide.Front;
+            _canvas.Invalidate();
+            RefreshProperties();
+            Commit();
+        }
+
+        /// <summary>The selected cards at real size (84.6 × 54 mm, or 54 × 84.6 mm when upright).</summary>
+        private void CardsActualSize()
+        {
+            foreach (PdfCardItem c in SelectedItems.OfType<PdfCardItem>())
+            {
+                c.Width = c.Upright ? CardRenderer.CardHeightMm : CardRenderer.CardWidthMm;
+                Lay(c);
+            }
+            AfterArrange();
+        }
+
+        /// <summary>Draws the cards again from the photo folder and the card design (after changing them elsewhere).</summary>
+        private void RedrawCards()
+        {
+            PdfDesignRenderer.ClearCardCache();
+            if (_preview) BuildPreview();
+            else _canvas.Invalidate();
+        }
+
         private PdfImageItem PickPicture(float widthMm)
         {
             using (var dlg = new OpenFileDialog
@@ -769,6 +928,8 @@ namespace NPIC_CARD_APP
             if (table != null) { ShowCell(Math.Max(0, _canvas.CellRow), Math.Max(0, _canvas.CellColumn), true); return; }
             var image = Single as PdfImageItem;
             if (image != null) ReplacePicture(image);
+            var card = Single as PdfCardItem;
+            if (card != null) FlipCard(card);
         }
 
         // ===================== Align =====================
@@ -1282,7 +1443,8 @@ namespace NPIC_CARD_APP
 
         // ===================== Properties =====================
 
-        private void OnPropertyChanged()
+        /// <param name="property">Name of the property that was changed in the list (null = unknown).</param>
+        private void OnPropertyChanged(string property)
         {
             List<PdfItem> all = SelectedItems;
             foreach (PdfItem s in all)
@@ -1290,6 +1452,17 @@ namespace NPIC_CARD_APP
                 // Values that cannot work are put back in range
                 s.Width = Math.Max(PdfItem.MinSizeMm, s.Width);
                 if (s.ResizesHeight) s.Height = Math.Max(PdfItem.MinSizeMm, s.Height);
+                s.Slot = Math.Max(0, Math.Min(MaxSlots, s.Slot));
+                var card = s as PdfCardItem;
+                if (card != null)
+                {
+                    card.Rotation = ((card.Rotation % 360) + 360) % 360 / 90 * 90;
+                    card.CutLinePt = Clamp(card.CutLinePt, 0f, 5f);
+                    card.StudentId = (card.StudentId ?? "").Trim();
+                    // Turned a quarter: the long side stays as long as it was (the height is still the old one here)
+                    bool wasUpright = card.Height > card.Width + 0.01f;
+                    if (property == "Rotation" && wasUpright != card.Upright) card.Width = card.Height;
+                }
                 var text = s as PdfTextItem;
                 if (text != null)
                 {
@@ -1314,6 +1487,7 @@ namespace NPIC_CARD_APP
                 }
                 Lay(s);
             }
+            if (property == "Slot") RefreshFields();   // places on the card sheet: other records, ◀ ▶ step
             if (all.Count == 0)
             {
                 // Paper, orientation or margin: the page changes; the data mode changes what the fields show
@@ -2145,6 +2319,7 @@ namespace NPIC_CARD_APP
             if (_doc == null) return;
             List<Student> records = Records;
             _record = records.Count == 0 ? 0 : Math.Max(0, Math.Min(records.Count - 1, _record));
+            if (SheetStep > 1) _record = _record / SheetStep * SheetStep;   // a card sheet shows a page of records, as Export does
             if (_showFieldNames && records.Count > 0) _fields = null;
             else
             {
@@ -2154,6 +2329,8 @@ namespace NPIC_CARD_APP
                 {
                     f = f.For(records[_record], _record + 1);
                     f.Count = records.Count;
+                    f.Records = records;   // a card sheet shows this record and the ones after it in its places
+                    f.Index = _record;
                 }
                 _fields = f;
             }
@@ -2161,16 +2338,20 @@ namespace NPIC_CARD_APP
             _canvas.RecordCount = records.Count;
             PdfDesignRenderer.LayoutAll(_doc, _fields);
             _canvas.Invalidate();
+            if (SelectedItems.Any(i => i is PdfCardItem)) _props.Refresh();   // "Student on the card" follows the record
 
             bool show = records.Count > 0;
             _btnRecordPrev.Visible = _btnRecordNext.Visible = _recordLabel.Visible = show;
             if (show)
             {
                 string who = RecordName(records[_record]);
-                _recordLabel.Text = Lang.F("Record {0} of {1}", _record + 1, records.Count) + (who.Length > 0 ? "  ·  " + who : "") +
+                int step = SheetStep;
+                _recordLabel.Text = (step > 1
+                                        ? Lang.F("Records {0}–{1} of {2}", _record + 1, Math.Min(records.Count, _record + step), records.Count)
+                                        : Lang.F("Record {0} of {1}", _record + 1, records.Count) + (who.Length > 0 ? "  ·  " + who : "")) +
                                     (_showFieldNames ? "  ·  " + Lang.T("field names shown") : "");
                 _btnRecordPrev.Enabled = _record > 0;
-                _btnRecordNext.Enabled = _record < records.Count - 1;
+                _btnRecordNext.Enabled = _record + step < records.Count;
             }
             int all = SourceRecords.Count;
             _btnData.Text = Filtering && all > 0 ? Lang.F("Data: {0} of {1} ▾", records.Count, all)
@@ -2190,10 +2371,15 @@ namespace NPIC_CARD_APP
             return name.Length > 28 ? name.Substring(0, 27) + "…" : name;
         }
 
+        /// <summary>Records on one page of a card sheet (1 when the design is not a sheet): ◀ ▶ turn that many.</summary>
+        private int SheetStep { get { return _doc != null && _doc.IsSheet ? _doc.SlotCount : 1; } }
+
         private void TurnRecord(int delta)
         {
             List<Student> records = Records;
-            int to = Math.Max(0, Math.Min(records.Count - 1, _record + delta));
+            int step = SheetStep;
+            int to = Math.Max(0, Math.Min(records.Count - 1, _record + delta * step));
+            if (step > 1) to = to / step * step;   // a sheet page starts at a multiple of its places, as Export pages do
             if (records.Count == 0 || to == _record) return;
             _canvas.EndTextEdit();
             _record = to;
@@ -2532,6 +2718,15 @@ namespace NPIC_CARD_APP
                     m.Items.Add(ThemedMenu.Item("Equal column widths", TableEqualWidths));
                 }
                 if (s is PdfImageItem) m.Items.Add(ThemedMenu.Item("Replace picture…", EditSelected));
+                if (s is PdfCardItem)
+                {
+                    m.Items.Add(ThemedMenu.Item("Turn over (front / back)\tF2", EditSelected));
+                    m.Items.Add(ThemedMenu.Item("Add the other side next to it", () => AddCard(null)));
+                    m.Items.Add(ThemedMenu.Item("Fill the page with cards like this one", AddCardSheet));
+                    m.Items.Add(ThemedMenu.Item("Redraw cards (photos changed)", RedrawCards));
+                }
+                if (SelectedItems.Any(i => i is PdfCardItem))
+                    m.Items.Add(ThemedMenu.Item("Real card size (84.6 × 54 mm)", CardsActualSize));
                 if (s != null) m.Items.Add(new ToolStripSeparator());
                 ToolStripMenuItem align = ThemedMenu.SubMenu(Lang.T("Align"));
                 AddAlignItems(align.DropDownItems);
@@ -2552,6 +2747,8 @@ namespace NPIC_CARD_APP
                 m.Items.Add(ThemedMenu.Item("Write text here", () => AddText(mm)));
                 m.Items.Add(ThemedMenu.Item("Add table here", () => AddTable(mm)));
                 m.Items.Add(ThemedMenu.Item("Add picture here…", () => AddPicture(mm)));
+                m.Items.Add(ThemedMenu.Item("Add card here", () => AddCard(mm)));
+                m.Items.Add(ThemedMenu.Item("Fill the page with cards (card sheet)", AddCardSheet));
                 m.Items.Add(new ToolStripSeparator());
                 m.Items.Add(ThemedMenu.Item("Paste\tCtrl+V", Paste));
                 m.Items.Add(ThemedMenu.Item("Select all\tCtrl+A", SelectAll, Page.Items.Count > 0));
@@ -2696,6 +2893,9 @@ namespace NPIC_CARD_APP
                 _tip.Dispose();
                 _editorMenu.Dispose();
                 if (_menu != null) _menu.Dispose();
+                PdfDesignRenderer.ClearCardCache();   // the card pictures kept for painting
+                CardStudentConverter.Students = null;
+                PdfCardItem.ShownStudent = null;
             }
             base.Dispose(disposing);
         }
@@ -2900,7 +3100,8 @@ namespace NPIC_CARD_APP
         public event Action<PointF> EmptyDoubleClicked;                  // mm on the page
         public event Action<PdfTableItem, int, int> CellClicked, CellDoubleClicked;
         public event Action<PdfImageItem> PictureDoubleClicked;
-        public event Action<Point, PointF> MenuRequested;                // client point, mm
+        public event Action<PdfCardItem> CardDoubleClicked;
+        public event Action<Point, PointF> MenuRequested;               // client point, mm
         public event Action<float, Point> ZoomRequested;                 // factor, client point
 
         public PdfPageCanvas()
@@ -3434,6 +3635,10 @@ namespace NPIC_CARD_APP
             else if (image != null)
             {
                 if (PictureDoubleClicked != null) PictureDoubleClicked(image);
+            }
+            else if (item is PdfCardItem)
+            {
+                if (CardDoubleClicked != null) CardDoubleClicked((PdfCardItem)item);
             }
             else if (item == null && Design != null && new RectangleF(PointF.Empty, Design.PageMm).Contains(mm))
             {

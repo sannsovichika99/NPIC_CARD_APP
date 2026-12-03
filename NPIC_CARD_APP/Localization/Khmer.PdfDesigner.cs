@@ -27,6 +27,79 @@ namespace NPIC_CARD_APP
             A("+ Picture", "+ រូបភាព");
             A("Add a logo, stamp or photo from a file (Ctrl+V pastes a copied picture)",
                 "បន្ថែមឡូហ្គោ ត្រា ឬរូបថតពីឯកសារ (Ctrl+V បិទភ្ជាប់រូបភាពដែលបានចម្លង)");
+            A("+ Card", "+ កាត");
+            A("Add a student ID card at real size: the front shows the record chosen in Data ▾, double-click it for the back. " +
+              "For every student's card in Preview (F5) and Export, turn on Data ▾ › One copy of the design for each record",
+                "បន្ថែមកាតសម្គាល់ខ្លួននិស្សិតតាមទំហំពិត៖ ផ្នែកមុខបង្ហាញកំណត់ត្រាដែលបានជ្រើសក្នុង ទិន្នន័យ ▾ ចុចពីរដងដើម្បីមើលផ្នែកក្រោយ។ " +
+                "ដើម្បីបានកាតរបស់និស្សិតគ្រប់គ្នាក្នុង មើលជាមុន (F5) និងនាំចេញ សូមបើក ទិន្នន័យ ▾ › ច្បាប់ចម្លងមួយនៃការរចនាសម្រាប់កំណត់ត្រានីមួយៗ");
+            A("drag a side handle to resize (it keeps its proportions), double-click to turn it over",
+                "អូសចំណុចចាប់ចំហៀងដើម្បីប្ដូរទំហំ (រក្សាសមាមាត្រ) ចុចពីរដងដើម្បីត្រឡប់ផ្នែកម្ខាងទៀត");
+            A("Card added with a sample student. Choose the students with Data ▾ to show their cards.",
+                "បានបន្ថែមកាតជាមួយនិស្សិតគំរូ។ ជ្រើសនិស្សិតដោយ ទិន្នន័យ ▾ ដើម្បីបង្ហាញកាតរបស់ពួកគេ។");
+            A("Card added. For every student's card, turn on Data ▾ › One copy of the design for each record.",
+                "បានបន្ថែមកាត។ ដើម្បីបានកាតរបស់និស្សិតគ្រប់គ្នា សូមបើក ទិន្នន័យ ▾ › ច្បាប់ចម្លងមួយនៃការរចនាសម្រាប់កំណត់ត្រានីមួយៗ។");
+            A("Turn over (front / back)", "ត្រឡប់ (មុខ / ក្រោយ)");
+            A("Add the other side next to it", "បន្ថែមផ្នែកម្ខាងទៀតនៅក្បែរវា");
+            A("Redraw cards (photos changed)", "គូរកាតឡើងវិញ (រូបថតបានផ្លាស់ប្ដូរ)");
+            A("Real card size (84.6 × 54 mm)", "ទំហំកាតពិត (84.6 × 54 mm)");
+            A("Add card here", "បន្ថែមកាតនៅទីនេះ");
+            A("The card could not be drawn.", "មិនអាចគូរកាតបានទេ។");
+            A("2. Card", "2. កាត");
+            A("Cut line", "បន្ទាត់កាត់");
+            A("Follows the width: a card keeps its proportions. Real size is 84.6 × 54 mm.",
+                "តាមទទឹង៖ កាតរក្សាសមាមាត្ររបស់វា។ ទំហំពិតគឺ 84.6 × 54 mm។");
+            A("Rotation (°)", "បង្វិល (°)");
+            A("Turns the card on the page: 0, 90 (clockwise), 180 or 270. At 90 and 270 the card stands upright.",
+                "បង្វិលកាតលើទំព័រ៖ 0, 90 (តាមទ្រនិចនាឡិកា), 180 ឬ 270។ នៅ 90 និង 270 កាតឈរបញ្ឈរ។");
+            A("Front: the student's data and photo. Back: the same for every student. Double-click the card to turn it over.",
+                "មុខ៖ ទិន្នន័យ និងរូបថតរបស់និស្សិត។ ក្រោយ៖ ដូចគ្នាសម្រាប់និស្សិតគ្រប់គ្នា។ ចុចពីរដងលើកាតដើម្បីត្រឡប់វា។");
+            A("CardTemplate = the design chosen in Card Template…; or always Classic, Modern, Minimal, Ribbon or Custom (Card Designer).",
+                "CardTemplate = ការរចនាដែលបានជ្រើសក្នុង គំរូកាត…; ឬជានិច្ច Classic, Modern, Minimal, Ribbon ឬ Custom (អ្នករចនាកាត)។");
+            A("Student", "និស្សិត");
+            A("(record shown) = the record of Data ▾ (◀ ▶ turns it; every record with One copy per record). " +
+              "Or pick one student from the list: this card always shows that student.",
+                "(កំណត់ត្រាដែលបង្ហាញ) = កំណត់ត្រានៃ ទិន្នន័យ ▾ (◀ ▶ ប្ដូរវា; គ្រប់កំណត់ត្រាជាមួយ ច្បាប់ចម្លងមួយក្នុងមួយកំណត់ត្រា)។ " +
+                "ឬជ្រើសនិស្សិតម្នាក់ពីបញ្ជី៖ កាតនេះបង្ហាញនិស្សិតនោះជានិច្ច។");
+            A("(record shown)", "(កំណត់ត្រាដែលបង្ហាញ)");
+            A("3. Look", "3. រូបរាង");
+            A("Rounded corners", "ជ្រុងមូល");
+            A("Round corners like a printed PVC card (3.18 mm).", "ជ្រុងមូលដូចកាត PVC ដែលបានបោះពុម្ព (3.18 mm)។");
+            A("Black and white", "ខ្មៅ និងស");
+            A("Prints the card in shades of grey.", "បោះពុម្ពកាតជាពណ៌ប្រផេះ។");
+            A("A thin line around the card, to cut it out after printing.", "បន្ទាត់ស្ដើងជុំវិញកាត សម្រាប់កាត់វាចេញក្រោយបោះពុម្ព។");
+            A("Cut line colour", "ពណ៌បន្ទាត់កាត់");
+            A("Cut line (pt)", "បន្ទាត់កាត់ (pt)");
+            A("Thickness of the cut line.", "កម្រាស់បន្ទាត់កាត់។");
+            A("4. Student on the card", "4. និស្សិតលើកាត");
+            A("The student this card shows now (the record shown, or the student picked above).",
+                "និស្សិតដែលកាតនេះបង្ហាញឥឡូវ (កំណត់ត្រាដែលបង្ហាញ ឬនិស្សិតដែលបានជ្រើសខាងលើ)។");
+            A("Name (Khmer)", "ឈ្មោះ (ខ្មែរ)");
+            A("Name (Latin)", "ឈ្មោះ (ឡាតាំង)");
+            A("Valid until", "សុពលភាពដល់");
+            A("Photo", "រូបថត");
+            A("The photo file of the student in the photo folder (Settings), or missing.",
+                "ឯកសាររូបថតរបស់និស្សិតក្នុងថតរូបថត (ការកំណត់) ឬបាត់។");
+            A("missing", "បាត់");
+
+            // ---- Card sheet ----
+            A("+ Card sheet", "+ សន្លឹកកាត");
+            A("Fill the page with cards (2 × 4 on A4), each with “លេខរៀងទី {No} ឈ្មោះ …” above it and the page number at the bottom: " +
+              "Preview (F5) and Export give every student of Data ▾ a place, a page at a time",
+                "បំពេញទំព័រដោយកាត (2 × 4 លើ A4) នីមួយៗមាន “លេខរៀងទី {No} ឈ្មោះ …” នៅខាងលើ និងលេខទំព័រនៅខាងក្រោម៖ " +
+                "មើលជាមុន (F5) និងនាំចេញ ដាក់និស្សិតគ្រប់គ្នានៃ ទិន្នន័យ ▾ ម្ដងមួយទំព័រ");
+            A("Fill the page with cards (card sheet)", "បំពេញទំព័រដោយកាត (សន្លឹកកាត)");
+            A("Fill the page with cards like this one", "បំពេញទំព័រដោយកាតដូចកាតនេះ");
+            A("The card sheet replaces everything on page {0}.", "សន្លឹកកាតជំនួសអ្វីៗទាំងអស់នៅលើទំព័រ {0}។");
+            A("Card sheet: {0} cards per page ({1} across × {2} down).", "សន្លឹកកាត៖ {0} កាតក្នុងមួយទំព័រ ({1} ផ្ដេក × {2} បញ្ឈរ)។");
+            A("Preview (F5) and Export: {0} pages for {1} records.", "មើលជាមុន (F5) និងនាំចេញ៖ {0} ទំព័រ សម្រាប់ {1} កំណត់ត្រា។");
+            A("Choose the students with Data ▾ to fill it.", "ជ្រើសនិស្សិតដោយ ទិន្នន័យ ▾ ដើម្បីបំពេញវា។");
+            A("Records {0}–{1} of {2}", "កំណត់ត្រា {0}–{1} នៃ {2}");
+            A("9. Card sheet", "9. សន្លឹកកាត");
+            A("Place on the sheet", "ទីតាំងលើសន្លឹក");
+            A("0 = the record of the page (Data ▾). 1, 2, 3… = the 1st, 2nd, 3rd… record on this page of a card sheet: " +
+              "the design repeats until every record has a place, and {Page} / {Pages} count the whole PDF. + Card sheet sets them.",
+                "0 = កំណត់ត្រានៃទំព័រ (ទិន្នន័យ ▾)។ 1, 2, 3… = កំណត់ត្រាទី 1, 2, 3… នៅលើទំព័រនេះនៃសន្លឹកកាត៖ " +
+                "ការរចនាធ្វើម្ដងទៀតរហូតដល់កំណត់ត្រានីមួយៗមានទីតាំង ហើយ {Page} / {Pages} រាប់ PDF ទាំងមូល។ + សន្លឹកកាត កំណត់វា។");
             A("Clone", "ចម្លងមួយទៀត");
             A("Put a copy next to the selected object (Ctrl+D). Alt+drag also pulls off a copy",
                 "ដាក់ច្បាប់ចម្លងមួយនៅក្បែរវត្ថុដែលបានជ្រើស (Ctrl+D)។ Alt+អូស ក៏ទាញច្បាប់ចម្លងចេញបានដែរ");
@@ -120,6 +193,8 @@ namespace NPIC_CARD_APP
 
             // ---- Objects (status line, new designs) ----
             A("Picture", "រូបភាព");
+            A("Card (front)", "កាត (មុខ)");
+            A("Card (back)", "កាត (ក្រោយ)");
             A("copy", "ច្បាប់ចម្លង");
             A("Text (empty)", "អត្ថបទ (ទទេ)");
             A("Text “{0}”", "អត្ថបទ “{0}”");
