@@ -488,15 +488,14 @@ namespace NPIC_CARD_APP.Services
             return false;
         }
 
-        /// <summary>%AppData%\NPIC_CARD_APP\settings.xml</summary>
+        /// <summary>
+        /// settings.xml of the data workspace in use (<see cref="DataWorkspace"/>): %AppData%\NPIC_CARD_APP\settings.xml for the
+        /// default workspace, %AppData%\NPIC_CARD_APP\Workspaces\&lt;prefix&gt;\settings.xml for the others. Every data file of
+        /// the app lives next to it.
+        /// </summary>
         public static string FilePath
         {
-            get
-            {
-                string dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NPIC_CARD_APP");
-                return Path.Combine(dir, "settings.xml");
-            }
+            get { return Path.Combine(DataWorkspace.DataFolder, "settings.xml"); }
         }
 
         /// <summary>%AppData%\NPIC_CARD_APP\Photos — the Photo Folder until another one is chosen.</summary>
@@ -643,6 +642,35 @@ namespace NPIC_CARD_APP.Services
             {
                 throw new InvalidDataException("This is not a Card Studio settings file:\n" + path, ex);
             }
+        }
+
+        /// <summary>
+        /// Reads a settings file as saved, without filling in the default folders of the workspace in use (they belong to
+        /// that file's own workspace). For <see cref="DataWorkspace"/>.
+        /// </summary>
+        /// <exception cref="InvalidDataException">The file is not a Card Studio settings file.</exception>
+        public static AppSettings ReadRaw(string path)
+        {
+            try
+            {
+                var serializer = new XmlSerializer(typeof(AppSettings));
+                using (FileStream fs = File.OpenRead(path))
+                {
+                    var settings = (AppSettings)serializer.Deserialize(fs);
+                    if (settings.CardText == null) settings.CardText = new CardText();
+                    return settings;
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new InvalidDataException("This is not a Card Studio settings file:\n" + path, ex);
+            }
+        }
+
+        /// <summary>Writes settings to any file as they are (for <see cref="DataWorkspace"/>).</summary>
+        public static void WriteFile(string path, AppSettings settings)
+        {
+            WriteTo(path, settings);
         }
 
         /// <summary>

@@ -67,14 +67,10 @@ namespace NPIC_CARD_APP.Services
 
         private static readonly Encoding Utf8Bom = new UTF8Encoding(true);
 
+        /// <summary>print-history.csv in the data folder of the workspace in use (%AppData%\NPIC_CARD_APP for the default one).</summary>
         public static string FilePath
         {
-            get
-            {
-                string dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NPIC_CARD_APP");
-                return Path.Combine(dir, "print-history.csv");
-            }
+            get { return Path.Combine(DataWorkspace.DataFolder, "print-history.csv"); }
         }
 
         /// <summary>Appends records to the log (creates the file with a header the first time).</summary>

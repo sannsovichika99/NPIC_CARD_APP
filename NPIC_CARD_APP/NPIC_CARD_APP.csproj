@@ -127,6 +127,9 @@
     <Compile Include="BackupForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="WorkspaceForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="PhotoFolderForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -215,6 +218,7 @@
     <Compile Include="Services\GlobalDataFilter.cs" />
     <Compile Include="Services\SqlScriptStore.cs" />
     <Compile Include="Services\SqlScriptSamples.cs" />
+    <Compile Include="Services\DataWorkspace.cs" />
     <Compile Include="Services\AppSettings.cs" />
     <Compile Include="Services\BackupService.cs" />
     <Compile Include="Services\CardText.cs" />

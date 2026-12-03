@@ -80,14 +80,10 @@ namespace NPIC_CARD_APP.Services
             return UidPattern.IsMatch(uid) ? uid : null;
         }
 
-        /// <summary>%AppData%\NPIC_CARD_APP\rfid-cards.csv</summary>
+        /// <summary>rfid-cards.csv in the data folder of the workspace in use (%AppData%\NPIC_CARD_APP for the default one).</summary>
         public static string DefaultPath
         {
-            get
-            {
-                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "NPIC_CARD_APP", DefaultFileName);
-            }
+            get { return Path.Combine(DataWorkspace.DataFolder, DefaultFileName); }
         }
 
         /// <summary>The RFID CSV file in use: the chosen one, or <see cref="DefaultPath"/>.</summary>

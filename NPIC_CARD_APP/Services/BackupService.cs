@@ -151,7 +151,8 @@ namespace NPIC_CARD_APP.Services
         private static readonly string[] StoredExtensions = { ".jpg", ".jpeg", ".png", ".zip", ".xlsx", ".mp4" };   // already compressed
 
         /// <summary>Files of the app data folder that never go into a backup (relative paths).</summary>
-        private static readonly string[] ExcludedDataFiles = { "license.txt", "lang-missing-km.txt" };
+        // workspace.txt picks the data workspace (DataWorkspace): restoring the default workspace's backup must not switch it.
+        private static readonly string[] ExcludedDataFiles = { "license.txt", "lang-missing-km.txt", "workspace.txt" };
 
         private static readonly XmlSerializer InfoSerializer = new XmlSerializer(typeof(BackupInfo));
         private static int _busy;
@@ -221,7 +222,8 @@ namespace NPIC_CARD_APP.Services
             if (Directory.Exists(data))
             {
                 // The photo / CSV / Excel folders get their own part (and their own option), even when they are inside the data folder.
-                var skipDirs = new List<string> { BackupFolder };
+                // The default workspace's folder holds the other data workspaces: each one backs itself up.
+                var skipDirs = new List<string> { BackupFolder, DataWorkspace.WorkspacesFolder };
                 if (IsUnder(src.PhotoFolder, data)) skipDirs.Add(src.PhotoFolder);
                 if (IsUnder(src.CsvFolder, data)) skipDirs.Add(src.CsvFolder);
                 if (IsUnder(src.ExcelFolder, data)) skipDirs.Add(src.ExcelFolder);

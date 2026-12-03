@@ -297,6 +297,57 @@ namespace NPIC_CARD_APP
                 "ឯកសារ Excel 97-2003 (.xls) ចាស់។ បើកវាក្នុង Excel ហើយរក្សាទុកជា \"Excel Workbook (*.xlsx)\" ដើម្បីផ្ទុកវា។");
             A("No sheet has an 'NPIC-ID' column in its first row, so the students cannot be loaded. Click Edit to fix the header.",
                 "គ្មានសន្លឹកណាមានជួរឈរ 'NPIC-ID' នៅជួរទីមួយទេ ដូច្នេះមិនអាចផ្ទុកនិស្សិតបានទេ។ ចុច កែ ដើម្បីកែជួរក្បាល។");
+
+            // ---- Data Workspaces (data prefixes) ----
+            A("Data Workspaces…", "កន្លែងទិន្នន័យ…");
+            A("Add a data prefix (e.g. 2026) with its own students, photos, designs and print history, or switch between them. " +
+              "The app restarts in the chosen prefix; a new one starts empty so you import the data again (Ctrl+Shift+W)",
+                "បន្ថែមបុព្វបទទិន្នន័យ (ឧ. 2026) ដែលមាននិស្សិត រូបថត ការរចនា និងប្រវត្តិបោះពុម្ពផ្ទាល់ខ្លួន ឬប្ដូររវាងពួកវា។ " +
+                "កម្មវិធីនឹងបើកឡើងវិញក្នុងបុព្វបទដែលបានជ្រើស។ បុព្វបទថ្មីចាប់ផ្ដើមទទេ ដូច្នេះអ្នកត្រូវនាំចូលទិន្នន័យម្ដងទៀត (Ctrl+Shift+W)");
+            A("Data Workspaces", "កន្លែងទិន្នន័យ");
+            A("Each prefix keeps its own students, photos, designs, print history and backups",
+                "បុព្វបទនីមួយៗរក្សាទុកនិស្សិត រូបថត ការរចនា ប្រវត្តិបោះពុម្ព និងការបម្រុងទុកផ្ទាល់ខ្លួន");
+            A("In use: {0}", "កំពុងប្រើ៖ {0}");
+            A("Switch", "ប្ដូរ");
+            A("New Prefix…", "បុព្វបទថ្មី…");
+            A("Empty: import data after switching to it", "ទទេ៖ នាំចូលទិន្នន័យបន្ទាប់ពីប្ដូរទៅវា");
+            A("No student list", "គ្មានបញ្ជីនិស្សិត");
+            A("List: {0}", "បញ្ជី៖ {0}");
+            A("{0} photo(s)", "រូបថត {0}");
+            A("Switch to the data workspace \"{0}\"?", "ប្ដូរទៅកន្លែងទិន្នន័យ \"{0}\"?");
+            A("Card Studio restarts and opens that workspace's students, photos and designs. Your work here is saved and " +
+              "comes back when you switch back.",
+                "Card Studio នឹងបើកឡើងវិញ ហើយបើកនិស្សិត រូបថត និងការរចនានៃកន្លែងនោះ។ ការងាររបស់អ្នកនៅទីនេះត្រូវបានរក្សាទុក " +
+                "ហើយនឹងត្រឡប់មកវិញនៅពេលអ្នកប្ដូរមកវិញ។");
+            A("Delete the data workspace \"{0}\" and all its data?", "លុបកន្លែងទិន្នន័យ \"{0}\" និងទិន្នន័យទាំងអស់របស់វា?");
+            A("Its settings, student list, photos, card designs, print history and backups in this folder are deleted " +
+              "for good. Photo, CSV or Excel folders chosen outside it are not touched.",
+                "ការកំណត់ បញ្ជីនិស្សិត រូបថត ការរចនាកាត ប្រវត្តិបោះពុម្ព និងការបម្រុងទុកក្នុងថតនេះ នឹងត្រូវលុបជាអចិន្ត្រៃយ៍។ " +
+                "ថតរូបថត CSV ឬ Excel ដែលបានជ្រើសនៅខាងក្រៅវា មិនត្រូវបានប៉ះពាល់ទេ។");
+            A("New Data Prefix", "បុព្វបទទិន្នន័យថ្មី");
+            A("Start a new, empty set of student data", "ចាប់ផ្ដើមសំណុំទិន្នន័យនិស្សិតថ្មីដែលទទេ");
+            A("Prefix name (e.g. 2026, Batch-A)", "ឈ្មោះបុព្វបទ (ឧ. 2026, Batch-A)");
+            A("Copy printer and card setup from \"{0}\"", "ចម្លងការកំណត់ម៉ាស៊ីនបោះពុម្ព និងកាតពី \"{0}\"");
+            A("Card designs, card text, theme and SQL scripts come along. Students, photos, print history and RFID cards " +
+              "do not: Card Studio restarts in the new prefix and opens Import Students so you can load the data again.",
+                "ការរចនាកាត អត្ថបទកាត រចនាប័ទ្ម និងស្គ្រីប SQL នឹងត្រូវចម្លង។ និស្សិត រូបថត ប្រវត្តិបោះពុម្ព និងកាត RFID មិនត្រូវចម្លងទេ៖ " +
+                "Card Studio នឹងបើកឡើងវិញក្នុងបុព្វបទថ្មី ហើយបើក នាំចូលនិស្សិត ដើម្បីឱ្យអ្នកផ្ទុកទិន្នន័យម្ដងទៀត។");
+            A("Create & Restart", "បង្កើត និងបើកឡើងវិញ");
+            A("Type a prefix name.", "សូមវាយឈ្មោះបុព្វបទ។");
+            A("A prefix cannot start or end with a space.", "បុព្វបទមិនអាចចាប់ផ្ដើម ឬបញ្ចប់ដោយដកឃ្លាបានទេ។");
+            A("A prefix can be at most {0} characters long.", "បុព្វបទអាចវែងបានយ៉ាងច្រើន {0} តួអក្សរ។");
+            A("Use letters, digits, spaces, - _ . ( ) only, starting with a letter or digit.",
+                "ប្រើតែអក្សរ លេខ ដកឃ្លា - _ . ( ) ហើយចាប់ផ្ដើមដោយអក្សរ ឬលេខ។");
+            A("Windows reserves this name. Choose another prefix.", "Windows បានបម្រុងឈ្មោះនេះ។ សូមជ្រើសបុព្វបទផ្សេង។");
+            A("\"Default\" is the name of the default workspace. Choose another prefix.",
+                "\"Default\" ជាឈ្មោះកន្លែងលំនាំដើម។ សូមជ្រើសបុព្វបទផ្សេង។");
+            A("The prefix \"{0}\" exists already.", "បុព្វបទ \"{0}\" មានរួចហើយ។");
+            A("The default workspace cannot be deleted.", "មិនអាចលុបកន្លែងលំនាំដើមបានទេ។");
+            A("Switch to another workspace before deleting this one.", "សូមប្ដូរទៅកន្លែងផ្សេង មុនពេលលុបកន្លែងនេះ។");
+            A("Not a workspace.", "មិនមែនជាកន្លែងទិន្នន័យទេ។");
+            A("  —  Prefix: {0}", "  —  បុព្វបទ៖ {0}");
+            A("New data prefix \"{0}\" is ready. Import the students to begin.",
+                "បុព្វបទទិន្នន័យថ្មី \"{0}\" រួចរាល់ហើយ។ សូមនាំចូលនិស្សិតដើម្បីចាប់ផ្ដើម។");
         }
     }
 }

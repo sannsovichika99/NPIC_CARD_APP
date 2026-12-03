@@ -202,6 +202,12 @@ namespace NPIC_CARD_APP
             AutoBackupQuietly();
             StartMobileLinkQuietly();
             StartAdminAgent();
+            // First start of a new data prefix: no students yet, so go straight to importing them.
+            if (DataWorkspace.ConsumeNewFlag())
+            {
+                SetStatus(Lang.F("New data prefix \"{0}\" is ready. Import the students to begin.", DataWorkspace.Active));
+                BeginInvoke(new Action(ShowImportPage));
+            }
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -305,6 +311,9 @@ namespace NPIC_CARD_APP
                 "Choose the students the whole app works with by a SQL condition, e.g.  faculty = 'IT' AND HasPhoto = true ORDER BY name_en. " +
                 "Search, Gallery, previews, PDF, RFID and the phone app then show only them, until it is turned off (Ctrl+Shift+Q)");
             data.DropDownItems.Add(BuildScriptsMenu());
+            AddCommand(data, "Data Workspaces…", Theme.IcoGroup, ShowWorkspaces, "Ctrl+Shift+W",
+                "Add a data prefix (e.g. 2026) with its own students, photos, designs and print history, or switch between them. " +
+                "The app restarts in the chosen prefix; a new one starts empty so you import the data again (Ctrl+Shift+W)");
             data.DropDownItems.Add(new ToolStripSeparator());
             _miGallery = AddCommand(data, "Gallery", Theme.IcoPhoto, ShowGallery, "Ctrl+G",
                 "Photos and details of every student; shows missing photos and print status (Ctrl+G)");
@@ -3052,6 +3061,7 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Shift | Keys.E: DriverSetup(); return true;
                 case Keys.Control | Keys.Shift | Keys.R: ShowRfidList(); return true;
                 case Keys.Control | Keys.Shift | Keys.Q: EditDataFilter(); return true;
+                case Keys.Control | Keys.Shift | Keys.W: ShowWorkspaces(); return true;
                 case Keys.Control | Keys.Shift | Keys.K: ShowScriptCards(); return true;
                 case Keys.Control | Keys.Shift | Keys.D1: ShowStudentReport(StudentReportMode.AllFiles); return true;
                 case Keys.Control | Keys.Shift | Keys.D2: ShowStudentReport(StudentReportMode.ByFile); return true;
@@ -3538,6 +3548,34 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>
+        /// Data › Data Workspaces… (Ctrl+Shift+W): create a data prefix or switch to another one. Either way the settings of
+        /// this workspace are saved, the next start is pointed at the chosen prefix and the app restarts, so every window
+        /// reads that workspace's data (a new prefix starts empty and opens Import Students).
+        /// </summary>
+        private void ShowWorkspaces()
+        {
+            string next;
+            using (var form = new WorkspaceForm())
+            {
+                if (form.ShowDialog(this) != DialogResult.OK) return;
+                next = form.NextWorkspace;
+            }
+            if (next == null || string.Equals(next, DataWorkspace.Active, StringComparison.OrdinalIgnoreCase)) return;
+
+            SaveSettings(false);   // this workspace keeps its list, folders and print setup for when it is opened again
+            try
+            {
+                DataWorkspace.SetNext(next);
+            }
+            catch (Exception ex)
+            {
+                ShowError(ex);
+                return;
+            }
+            Application.Restart();
+        }
+
+        /// <summary>
         /// Settings &amp; Help page: Dark / Light Mode, Theme Color, Folders, All Settings, Epson Driver Setup, System Info,
         /// Updates, License, Help &amp; About.
         /// Runs the command picked there.
@@ -3592,6 +3630,8 @@ namespace NPIC_CARD_APP
         private void UpdateTitle()
         {
             string title = "Card Studio " + UpdateService.CurrentVersionText;
+            if (!DataWorkspace.IsDefault(DataWorkspace.Active))
+                title += Lang.F("  —  Prefix: {0}", DataWorkspace.Active);
             string available = _settings.AvailableUpdateVersion;
             if (UpdateService.IsNewerThanRunning(available))
                 title += Lang.F("  —  Update {0} available (Ctrl+U)", available.Trim());
