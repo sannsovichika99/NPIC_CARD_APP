@@ -96,6 +96,66 @@ namespace NPIC_CARD_APP
             A("Records {0}–{1} of {2}", "កំណត់ត្រា {0}–{1} នៃ {2}");
             A("9. Card sheet", "9. សន្លឹកកាត");
             A("Place on the sheet", "ទីតាំងលើសន្លឹក");
+
+            // ---- One card designed, repeated for every record in Preview / Export ----
+            A("Design this one card; Preview (F5) and Export repeat it for every record of Data ▾: from this card to the right " +
+              "and down as many as fit inside the margins, then on new pages. Put the card where the first one goes (top left).",
+                "រចនាកាតតែមួយនេះ; មើលជាមុន (F5) និងនាំចេញ ធ្វើវាម្ដងទៀតសម្រាប់កំណត់ត្រានីមួយៗនៃ ទិន្នន័យ ▾៖ ពីកាតនេះទៅស្ដាំ " +
+                "និងចុះក្រោម តាមចំនួនដែលអាចដាក់បានក្នុងរឹម រួចបន្តលើទំព័រថ្មី។ ដាក់កាតនៅកន្លែងកាតទីមួយ (ឆ្វេងខាងលើ)។");
+            A("Space between cards (mm)", "គម្លាតរវាងកាត (mm)");
+            A("Gap between the repeated cards (and between a front and its back beside it).",
+                "គម្លាតរវាងកាតដែលធ្វើម្ដងទៀត (និងរវាងផ្នែកមុខ និងផ្នែកក្រោយនៅក្បែរវា)។");
+            A("Show back card", "បង្ហាញផ្នែកក្រោយកាត");
+            A("Prints the back of each front card in Preview (F5) and Export. None = fronts only. Beside = the back right of its front. " +
+              "NextPage = after each page of fronts, a page of backs mirrored left to right, so each back lands behind its front " +
+              "when the paper is printed on both sides.",
+                "បោះពុម្ពផ្នែកក្រោយនៃកាតមុខនីមួយៗក្នុង មើលជាមុន (F5) និងនាំចេញ។ គ្មាន = តែផ្នែកមុខ។ នៅក្បែរ = ផ្នែកក្រោយនៅខាងស្ដាំផ្នែកមុខ។ " +
+                "ទំព័របន្ទាប់ = បន្ទាប់ពីទំព័រផ្នែកមុខនីមួយៗ មានទំព័រផ្នែកក្រោយដែលឆ្លុះពីឆ្វេងទៅស្ដាំ ដើម្បីឱ្យផ្នែកក្រោយនីមួយៗនៅពីក្រោយផ្នែកមុខរបស់វា " +
+                "ពេលបោះពុម្ពក្រដាសទាំងពីរមុខ។");
+            A("Beside", "នៅក្បែរ");
+            A("NextPage", "ទំព័របន្ទាប់");
+            A("No back", "គ្មានផ្នែកក្រោយ");
+            A("Beside each card", "នៅក្បែរកាតនីមួយៗ");
+            A("On the next page (print on both sides)", "នៅទំព័របន្ទាប់ (បោះពុម្ពទាំងពីរមុខ)");
+            A("backs on the next page", "ផ្នែកក្រោយនៅទំព័របន្ទាប់");
+            A("The back is printed beside each card in Preview (F5) and Export (Show back card).",
+                "ផ្នែកក្រោយត្រូវបានបោះពុម្ពនៅក្បែរកាតនីមួយៗក្នុង មើលជាមុន (F5) និងនាំចេញ (បង្ហាញផ្នែកក្រោយកាត)។");
+            A("Card added: design this one card. Preview (F5) and Export repeat it for every record of Data ▾; " +
+              "Show back card (on the right) adds the backs.",
+                "បានបន្ថែមកាត៖ រចនាកាតតែមួយនេះ។ មើលជាមុន (F5) និងនាំចេញ ធ្វើវាម្ដងទៀតសម្រាប់កំណត់ត្រានីមួយៗនៃ ទិន្នន័យ ▾; " +
+                "បង្ហាញផ្នែកក្រោយកាត (នៅខាងស្ដាំ) បន្ថែមផ្នែកក្រោយ។");
+            A("Preview (F5) shows every card with the data.", "មើលជាមុន (F5) បង្ហាញកាតទាំងអស់ជាមួយទិន្នន័យ។");
+            A("per page, like the cards", "ក្នុងមួយទំព័រ ដូចកាត");
+
+            // ---- Card group: title, subtitle… repeat with the card ----
+            A("8. Card group", "8. ក្រុមកាត");
+            A("Repeat with the card", "ធ្វើម្ដងទៀតជាមួយកាត");
+            A("On: this object belongs to the group of the nearest card with Repeat for each record. It moves with the card, " +
+              "and Preview (F5) and Export print it with every card, its fields ({NameKh}, {NameEn}, {No}…) showing that card's student. " +
+              "Off: printed once on each page (page title, page number).",
+                "បើក៖ វត្ថុនេះជាផ្នែកនៃក្រុមរបស់កាតដែលនៅជិតបំផុត ដែលមាន ធ្វើម្ដងទៀតសម្រាប់កំណត់ត្រានីមួយៗ។ វាផ្លាស់ទីជាមួយកាត " +
+                "ហើយ មើលជាមុន (F5) និងនាំចេញ បោះពុម្ពវាជាមួយកាតនីមួយៗ ដោយវាលរបស់វា ({NameKh}, {NameEn}, {No}…) បង្ហាញនិស្សិតនៃកាតនោះ។ " +
+                "បិទ៖ បោះពុម្ពម្ដងលើទំព័រនីមួយៗ (ចំណងជើងទំព័រ លេខទំព័រ)។");
+            A("Group with the card (repeat together)", "ដាក់ក្រុមជាមួយកាត (ធ្វើម្ដងទៀតជាមួយគ្នា)");
+            A("Ungroup from the card", "បំបែកចេញពីក្រុមកាត");
+            A("Add a title above the card (repeats with it)", "បន្ថែមចំណងជើងពីលើកាត (ធ្វើម្ដងទៀតជាមួយវា)");
+            A("card + {0} in the group", "កាត + {0} ក្នុងក្រុម");
+            A("Add a card with Repeat for each record first (+ Card), then group the title and subtitle with it.",
+                "បន្ថែមកាតដែលមាន ធ្វើម្ដងទៀតសម្រាប់កំណត់ត្រានីមួយៗ ជាមុនសិន (+ កាត) រួចដាក់ចំណងជើង និងចំណងជើងរងជាក្រុមជាមួយវា។");
+            A("Select the card and the title, subtitle… to repeat with it (Shift+click), then Group with the card (Ctrl+G).",
+                "ជ្រើសកាត និងចំណងជើង ចំណងជើងរង… ដែលត្រូវធ្វើម្ដងទៀតជាមួយវា (Shift+ចុច) រួច ដាក់ក្រុមជាមួយកាត (Ctrl+G)។");
+            A("Grouped: the card and {0} objects repeat together for every record. Preview (F5) shows them.",
+                "បានដាក់ជាក្រុម៖ កាត និងវត្ថុ {0} ធ្វើម្ដងទៀតជាមួយគ្នាសម្រាប់កំណត់ត្រានីមួយៗ។ មើលជាមុន (F5) បង្ហាញពួកវា។");
+            A("Ungrouped {0} objects: they are printed once on each page.",
+                "បានបំបែកវត្ថុ {0}៖ ពួកវាត្រូវបានបោះពុម្ពម្ដងលើទំព័រនីមួយៗ។");
+            A("Title added to the card group: double-click to change it; Insert field adds {NameKh}, {StudentId}…",
+                "បានបន្ថែមចំណងជើងទៅក្រុមកាត៖ ចុចពីរដងដើម្បីកែវា; បញ្ចូលវាល បន្ថែម {NameKh}, {StudentId}…");
+            A("Card added: design this one card. Preview (F5) and Export repeat it for every record of Data ▾; " +
+              "Show back card (on the right) adds the backs. To repeat a title or subtitle with it, select them " +
+              "with the card and press Ctrl+G.",
+                "បានបន្ថែមកាត៖ រចនាកាតតែមួយនេះ។ មើលជាមុន (F5) និងនាំចេញ ធ្វើវាម្ដងទៀតសម្រាប់កំណត់ត្រានីមួយៗនៃ ទិន្នន័យ ▾; " +
+                "បង្ហាញផ្នែកក្រោយកាត (នៅខាងស្ដាំ) បន្ថែមផ្នែកក្រោយ។ ដើម្បីធ្វើចំណងជើង ឬចំណងជើងរងម្ដងទៀតជាមួយវា សូមជ្រើសពួកវា " +
+                "ជាមួយកាត ហើយចុច Ctrl+G។");
             A("0 = the record of the page (Data ▾). 1, 2, 3… = the 1st, 2nd, 3rd… record on this page of a card sheet: " +
               "the design repeats until every record has a place, and {Page} / {Pages} count the whole PDF. + Card sheet sets them.",
                 "0 = កំណត់ត្រានៃទំព័រ (ទិន្នន័យ ▾)។ 1, 2, 3… = កំណត់ត្រាទី 1, 2, 3… នៅលើទំព័រនេះនៃសន្លឹកកាត៖ " +

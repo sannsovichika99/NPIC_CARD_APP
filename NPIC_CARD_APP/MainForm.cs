@@ -3631,7 +3631,7 @@ namespace NPIC_CARD_APP
         {
             string title = "Card Studio " + UpdateService.CurrentVersionText;
             if (!DataWorkspace.IsDefault(DataWorkspace.Active))
-                title += Lang.F("  —  Prefix: {0}", DataWorkspace.Active);
+                title += "  —  Workspace: " + DataWorkspace.Active;   // English in every language
             string available = _settings.AvailableUpdateVersion;
             if (UpdateService.IsNewerThanRunning(available))
                 title += Lang.F("  —  Update {0} available (Ctrl+U)", available.Trim());

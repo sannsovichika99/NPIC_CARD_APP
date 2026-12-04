@@ -108,7 +108,7 @@ namespace NPIC_CARD_APP.Rendering
                     var table = item as PdfTableItem;
                     if (table != null && (table.DataRows || table.Rows.Any(r => r.Cells.Any(PdfFieldContext.HasFields)))) return true;
                     var card = item as PdfCardItem;
-                    if (card != null && card.Side == PdfCardSide.Front) return true;   // the front shows the record
+                    if (card != null && (card.Side == PdfCardSide.Front || card.Repeat)) return true;   // the front shows the record
                 }
             return false;
         }
@@ -219,6 +219,16 @@ namespace NPIC_CARD_APP.Rendering
          Description("0 = the record of the page (Data ▾). 1, 2, 3… = the 1st, 2nd, 3rd… record on this page of a card sheet: " +
                      "the design repeats until every record has a place, and {Page} / {Pages} count the whole PDF. + Card sheet sets them.")]
         public int Slot { get; set; }
+
+        /// <summary>
+        /// Card group: printed with every copy of the nearest card with <see cref="PdfCardItem.Repeat"/> on its page, at the
+        /// same place beside that copy, its fields filled with that copy's student (see <see cref="PdfDesignRenderer.GroupCardOf"/>).
+        /// </summary>
+        [Category("8. Card group"), DisplayName("Repeat with the card"),
+         Description("On: this object belongs to the group of the nearest card with Repeat for each record. It moves with the card, " +
+                     "and Preview (F5) and Export print it with every card, its fields ({NameKh}, {NameEn}, {No}…) showing that card's student. " +
+                     "Off: printed once on each page (page title, page number).")]
+        public bool RepeatWithCard { get; set; }
 
         [Browsable(false), XmlIgnore]
         public abstract string Kind { get; }
@@ -604,6 +614,9 @@ namespace NPIC_CARD_APP.Rendering
 
     public enum PdfCardSide { Front, Back }
 
+    /// <summary>Where the back of a front card is printed (Preview and Export only; the page shows the front you design).</summary>
+    public enum PdfCardBack { None, Beside, NextPage }
+
     /// <summary>Card design of a <see cref="PdfCardItem"/>: the one chosen in Card Template…, or a fixed one.</summary>
     public enum PdfCardDesign { CardTemplate, Classic, Modern, Minimal, Ribbon, Custom }
 
@@ -632,7 +645,10 @@ namespace NPIC_CARD_APP.Rendering
             CutLine = true;
             CutLineColor = DefaultCutLineColor;
             CutLinePt = 0.25f;
+            RepeatGapMm = DefaultRepeatGapMm;
         }
+
+        public const float DefaultRepeatGapMm = 4f;
 
         // ---- 1. Position ----
 
@@ -662,6 +678,21 @@ namespace NPIC_CARD_APP.Rendering
          Description("(record shown) = the record of Data ▾ (◀ ▶ turns it; every record with One copy per record). " +
                      "Or pick one student from the list: this card always shows that student.")]
         public string StudentId { get; set; }
+
+        [Category("2. Card"), DisplayName("Repeat for each record"),
+         Description("Design this one card; Preview (F5) and Export repeat it for every record of Data ▾: from this card to the right " +
+                     "and down as many as fit inside the margins, then on new pages. Put the card where the first one goes (top left).")]
+        public bool Repeat { get; set; }
+
+        [Category("2. Card"), DisplayName("Space between cards (mm)"),
+         Description("Gap between the repeated cards (and between a front and its back beside it).")]
+        public float RepeatGapMm { get; set; }
+
+        [Category("2. Card"), DisplayName("Show back card"),
+         Description("Prints the back of each front card in Preview (F5) and Export. None = fronts only. Beside = the back right of its front. " +
+                     "NextPage = after each page of fronts, a page of backs mirrored left to right, so each back lands behind its front " +
+                     "when the paper is printed on both sides.")]
+        public PdfCardBack ShowBack { get; set; }
 
         // ---- 3. Look ----
 
@@ -1790,24 +1821,33 @@ namespace NPIC_CARD_APP.Rendering
         ///     objects inside the top or bottom margin (page numbers, running titles) stay put and repeat on the new pages;
         ///   - a card sheet (objects with a <see cref="PdfItem.Slot"/>): the design once for every <see cref="PdfDesign.SlotCount"/>
         ///     records, place k showing the k-th record of its copy; places with no record left are not printed;
+        ///   - repeating cards (<see cref="PdfCardItem.Repeat"/>): the first page as designed, every page after it filled with
+        ///     cards from the top margin (the title above the cards is printed once);
         ///   - {Page} / {Pages} count the pages of the copy they are on (of the whole PDF for a card sheet).
         /// </summary>
         /// <param name="totals">{CountPaid}, {CountPhoto}… (<see cref="PdfFieldContext.CountFields"/>); null = they stay as typed.</param>
         public static List<List<PdfItem>> BuildPages(PdfDesign design, IList<Student> records, IDictionary<string, int> totals = null)
         {
             design.Normalize();
+            PdfDesign source = design;
+            design = ExpandCards(source, false);
             records = records ?? new Student[0];
             bool sheet = design.IsSheet;
             var copies = new List<List<List<PdfItem>>>();
             if ((design.OnePerRecord || sheet) && records.Count > 0)
             {
-                int step = sheet ? design.SlotCount : 1;
+                // Repeating cards: the first copy is the design as laid out (title above the cards…); the copies after it
+                // are the cards alone, filling the paper from the top margin (see ExpandCards)
+                PdfDesign more = sheet ? ExpandCards(source, true) : design;
                 var each = new PdfFieldContext { Count = records.Count, Totals = totals, Records = records };
-                for (int i = 0; i < records.Count; i += step)
+                for (int i = 0; i < records.Count; )
                 {
+                    PdfDesign d = i == 0 ? design : more;
+                    int step = sheet ? d.SlotCount : 1;
                     PdfFieldContext f = each.For(records[i], i + 1);
                     f.Index = i;
-                    copies.Add(ExpandCopy(design, records, f));
+                    copies.Add(ExpandCopy(d, records, f, sheet ? step : 0));
+                    i += step;
                 }
             }
             else
@@ -1817,7 +1857,7 @@ namespace NPIC_CARD_APP.Rendering
                     Record = records.Count > 0 ? records[0] : null, Count = records.Count > 0 ? records.Count : -1, Totals = totals,
                     Records = records.Count > 0 ? records : null
                 };
-                copies.Add(ExpandCopy(design, records, once));
+                copies.Add(ExpandCopy(design, records, once, 0));
             }
 
             // Page numbers are known only now: of each copy, or of the whole PDF for a card sheet
@@ -1838,10 +1878,211 @@ namespace NPIC_CARD_APP.Rendering
             return output;
         }
 
-        private static List<List<PdfItem>> ExpandCopy(PdfDesign design, IList<Student> records, PdfFieldContext fields)
+        private const int MaxRepeatPlaces = 500;
+
+        /// <summary>
+        /// Records on one copy of the design when it is a card sheet (made by hand or by repeating cards), its data tables
+        /// listing just those; 0 when it is not a sheet.
+        /// </summary>
+        public static int SheetRecordsPerCopy(PdfDesign design)
+        {
+            if (design == null) return 0;
+            PdfDesign d = ExpandCards(design, false);
+            return d.IsSheet ? d.SlotCount : 0;
+        }
+
+        /// <summary>
+        /// The repeating card <paramref name="item"/> belongs to: with <see cref="PdfItem.RepeatWithCard"/>, the card with
+        /// <see cref="PdfCardItem.Repeat"/> on the page whose centre is nearest. Null = not in a card group.
+        /// </summary>
+        public static PdfCardItem GroupCardOf(PdfItem item, IList<PdfItem> pageItems)
+        {
+            if (item == null || !item.RepeatWithCard || item.Slot > 0 || IsRepeatCard(item) || pageItems == null) return null;
+            PointF mid = new PointF(item.X + item.Width / 2f, item.Y + item.Height / 2f);
+            PdfCardItem best = null;
+            float bestD = float.MaxValue;
+            foreach (PdfCardItem c in pageItems.OfType<PdfCardItem>())
+            {
+                if (c == item || !IsRepeatCard(c)) continue;
+                float dx = c.X + c.Width / 2f - mid.X, dy = c.Y + c.Height / 2f - mid.Y, d = dx * dx + dy * dy;
+                if (d < bestD) { best = c; bestD = d; }
+            }
+            return best;
+        }
+
+        /// <summary>A card that repeats for every record (not a place of a card sheet made by hand).</summary>
+        public static bool IsRepeatCard(PdfItem item)
+        {
+            var c = item as PdfCardItem;
+            return c != null && c.Repeat && c.Slot == 0;
+        }
+
+        /// <summary>The objects that repeat with <paramref name="card"/> (title, subtitle…), in drawing order.</summary>
+        public static List<PdfItem> GroupMembers(PdfCardItem card, IList<PdfItem> pageItems)
+        {
+            if (!IsRepeatCard(card) || pageItems == null) return new List<PdfItem>();
+            return pageItems.Where(i => i != card && GroupCardOf(i, pageItems) == card).ToList();
+        }
+
+        /// <summary>The room one copy of a card group takes: the card, its back beside it, and its members.</summary>
+        public static RectangleF GroupBounds(PdfCardItem c, IEnumerable<PdfItem> members)
+        {
+            RectangleF b = c.Bounds;
+            if (c.Side == PdfCardSide.Front && c.ShowBack == PdfCardBack.Beside)
+                b = RectangleF.Union(b, new RectangleF(c.X + c.Width + Math.Max(0f, c.RepeatGapMm), c.Y, c.Width, c.Height));
+            foreach (PdfItem m in members ?? Enumerable.Empty<PdfItem>()) b = RectangleF.Union(b, m.Bounds);
+            return b;
+        }
+
+        /// <summary>
+        /// How far each copy of a repeating card group is moved on its page: (0, 0) for the group as designed, then to the
+        /// right and down, as many as fit inside the margins.
+        /// </summary>
+        public static List<PointF> RepeatOffsets(PdfCardItem c, IList<PdfItem> members, SizeF page, float margin)
+        {
+            float gap = Math.Max(0f, c.RepeatGapMm);
+            RectangleF g = GroupBounds(c, members);
+            float cellW = Math.Max(1f, g.Width), cellH = Math.Max(1f, g.Height);
+            // A group put inside the margin still repeats from where it is
+            float right = Math.Max(page.Width - margin, g.Right), bottom = Math.Max(page.Height - margin, g.Bottom);
+            int cols = Math.Max(1, (int)Math.Floor((right - g.X + gap) / (cellW + gap) + 0.0001f));
+            int rows = Math.Max(1, (int)Math.Floor((bottom - g.Y + gap) / (cellH + gap) + 0.0001f));
+            cols = Math.Min(cols, MaxRepeatPlaces);
+            rows = Math.Max(1, Math.Min(rows, MaxRepeatPlaces / cols));
+            var offsets = new List<PointF>();
+            for (int r = 0; r < rows; r++)
+                for (int k = 0; k < cols; k++)
+                    offsets.Add(new PointF(k * (cellW + gap), r * (cellH + gap)));
+            return offsets;
+        }
+
+        /// <summary>
+        /// The design with its repeating cards laid out as a card sheet and their backs added: a card with
+        /// <see cref="PdfCardItem.Repeat"/> and its group (<see cref="PdfItem.RepeatWithCard"/>: title, subtitle…) become one
+        /// copy per place (<see cref="RepeatOffsets"/>), each with the next <see cref="PdfItem.Slot"/>; <see cref="PdfCardItem.ShowBack"/> puts the back beside each front or on a page of
+        /// its own after the fronts (mirrored left to right for printing on both sides). The design itself is not changed.
+        /// </summary>
+        /// <param name="continuation">
+        /// The pages after the first copy: the repeating cards move up to the top margin and fill the whole paper; what
+        /// was in that space (the page title above the cards) is left out, and pages without cards are not printed again.
+        /// Objects in the top or bottom margin (running title, page number) and everything else stay as designed.
+        /// </param>
+        private static PdfDesign ExpandCards(PdfDesign design, bool continuation)
+        {
+            Func<PdfCardItem, bool> expands = c => IsRepeatCard(c) || (c.Side == PdfCardSide.Front && c.ShowBack != PdfCardBack.None);
+            if (!design.Pages.Any(p => p.Items.OfType<PdfCardItem>().Any(expands))) return design;
+            continuation = continuation && design.Pages.Any(p => p.Items.Any(IsRepeatCard));
+
+            PdfDesign d = design.Clone();
+            SizeF size = d.PageMm;
+            float margin = d.Margin;
+            if (continuation)
+            {
+                d.Pages = d.Pages.Where(p => p.Items.Any(i => IsRepeatCard(i) || i.Slot > 0)).ToList();
+                foreach (PdfDesignPage p in d.Pages) FillFromTop(p, margin);
+            }
+            int next = d.IsSheet ? d.SlotCount : 0;   // places of a card sheet made by hand keep their records
+            var pages = new List<PdfDesignPage>();
+            foreach (PdfDesignPage p in d.Pages)
+            {
+                var items = new List<PdfItem>();
+                var backs = new List<PdfItem>();
+                foreach (PdfItem it in p.Items) Layout(it);
+                foreach (PdfItem item in p.Items)
+                {
+                    if (GroupCardOf(item, p.Items) != null) continue;   // printed with its card
+                    var c = item as PdfCardItem;
+                    if (c == null || !expands(c))
+                    {
+                        items.Add(item);
+                        continue;
+                    }
+                    bool repeat = IsRepeatCard(c);
+                    List<PdfItem> group = repeat ? GroupMembers(c, p.Items) : new List<PdfItem>();
+                    List<PointF> offsets = repeat ? RepeatOffsets(c, group, size, margin) : new List<PointF> { PointF.Empty };
+                    // The card and its members in their drawing order
+                    List<PdfItem> unit = group.Concat(new[] { (PdfItem)c }).OrderBy(i => p.Items.IndexOf(i)).ToList();
+                    float gap = Math.Max(0f, c.RepeatGapMm);
+                    for (int k = 0; k < offsets.Count; k++)
+                    {
+                        float dx = offsets[k].X, dy = offsets[k].Y;
+                        foreach (PdfItem source in unit)
+                        {
+                            PdfItem copy = source.Clone();
+                            copy.RepeatWithCard = false;
+                            copy.X = (float)Math.Round(source.X + dx, 2);
+                            copy.Y = (float)Math.Round(source.Y + dy, 2);
+                            if (repeat) copy.Slot = next + k + 1;   // every copy shows its own record
+                            var front = copy as PdfCardItem;
+                            if (source != c)
+                            {
+                                items.Add(copy);
+                                continue;
+                            }
+                            front.Repeat = false;
+                            front.ShowBack = PdfCardBack.None;
+                            if (repeat) front.StudentId = "";
+                            items.Add(front);
+                            if (c.Side != PdfCardSide.Front || c.ShowBack == PdfCardBack.None) continue;
+
+                            var back = (PdfCardItem)front.Clone();
+                            back.Side = PdfCardSide.Back;
+                            if (c.ShowBack == PdfCardBack.Beside)
+                            {
+                                back.X = (float)Math.Round(front.X + front.Width + gap, 2);
+                                items.Add(back);
+                            }
+                            else
+                            {
+                                // Turned over on the long edge: left and right change places, a quarter turn goes the other way
+                                back.X = (float)Math.Round(size.Width - front.X - front.Width, 2);
+                                back.Rotation = (360 - ((c.Rotation % 360) + 360) % 360) % 360;
+                                backs.Add(back);
+                            }
+                        }
+                    }
+                    if (repeat) next += offsets.Count;
+                }
+                p.Items = items;
+                pages.Add(p);
+                if (backs.Count > 0) pages.Add(new PdfDesignPage { Items = backs });
+            }
+            d.Pages = pages;
+            return d;
+        }
+
+        /// <summary>
+        /// A page after the first: its repeating cards (with their groups) move up to the top margin, so they fill the whole
+        /// paper; the objects in the space they move into (page title, subtitle above the cards) are left out.
+        /// </summary>
+        private static void FillFromTop(PdfDesignPage p, float margin)
+        {
+            foreach (PdfItem it in p.Items) Layout(it);
+            List<PdfCardItem> cards = p.Items.OfType<PdfCardItem>().Where(IsRepeatCard).ToList();
+            if (cards.Count == 0) return;
+            var moving = new HashSet<PdfItem>(cards);
+            float top = float.MaxValue;
+            foreach (PdfCardItem c in cards)
+            {
+                List<PdfItem> members = GroupMembers(c, p.Items);
+                moving.UnionWith(members);
+                top = Math.Min(top, GroupBounds(c, members).Top);
+            }
+            float newTop = Math.Max(0f, Math.Min(top, margin));
+            float shift = newTop - top;
+            if (shift > -0.01f) return;   // already at the top
+
+            // Left out: what lies between the new top and the cards (objects inside the top margin stay)
+            p.Items = p.Items.Where(i => moving.Contains(i) || i.Slot > 0 ||
+                                         !(i.Y < top - 0.01f && i.Y + i.Height > newTop + 0.01f)).ToList();
+            foreach (PdfItem i in moving) i.Y = (float)Math.Round(i.Y + shift, 2);
+        }
+
+        /// <param name="sheetStep">Records on one copy of a card sheet (0 = not a sheet): its data tables list only those.</param>
+        private static List<List<PdfItem>> ExpandCopy(PdfDesign design, IList<Student> records, PdfFieldContext fields, int sheetStep)
         {
             var copy = new List<List<PdfItem>>();
-            foreach (PdfDesignPage p in design.Pages) copy.AddRange(ExpandPage(p, design.PageMm, design.Margin, records, fields));
+            foreach (PdfDesignPage p in design.Pages) copy.AddRange(ExpandPage(p, design.PageMm, design.Margin, records, fields, sheetStep));
             return copy;
         }
 
@@ -1874,8 +2115,17 @@ namespace NPIC_CARD_APP.Rendering
         }
 
         /// <summary>One page of the design with its fields filled in: one page, or more when a data table runs over.</summary>
-        private static List<List<PdfItem>> ExpandPage(PdfDesignPage page, SizeF size, float margin, IList<Student> records, PdfFieldContext fields)
+        private static List<List<PdfItem>> ExpandPage(PdfDesignPage page, SizeF size, float margin, IList<Student> records, PdfFieldContext fields,
+                                                      int sheetStep)
         {
+            // A data table on a card sheet lists the students of the cards on this copy, in the same order ({No} goes on
+            // counting across the pages); elsewhere it lists every record
+            int rowFrom = 0, rowTo = records.Count;
+            if (sheetStep > 0 && records.Count > 0)
+            {
+                rowFrom = Math.Max(0, Math.Min(records.Count, fields.Index));
+                rowTo = Math.Min(records.Count, rowFrom + sheetStep);
+            }
             var items = new List<PdfItem>();
             PdfTableItem flow = null;      // the top data table: it continues on new pages
             float flowDesignBottom = 0f;   // its bottom as designed (with one template row)
@@ -1907,8 +2157,8 @@ namespace NPIC_CARD_APP.Rendering
                     var src = (PdfTableItem)source;
                     var rows = new List<PdfTableRow>();
                     for (int r = 0; r < template; r++) rows.Add(FilledRow(src.Rows[r], fields));
-                    if (records.Count == 0) rows.Add(FilledRow(src.Rows[template], fields));
-                    for (int i = 0; i < records.Count; i++) rows.Add(FilledRow(src.Rows[template], fields.For(records[i], i + 1)));
+                    if (rowTo <= rowFrom) rows.Add(FilledRow(src.Rows[template], fields));
+                    for (int i = rowFrom; i < rowTo; i++) rows.Add(FilledRow(src.Rows[template], fields.For(records[i], i + 1)));
                     for (int r = template + 1; r < src.Rows.Count; r++) rows.Add(FilledRow(src.Rows[r], fields));
                     table.Rows = rows;
                     Layout(table);

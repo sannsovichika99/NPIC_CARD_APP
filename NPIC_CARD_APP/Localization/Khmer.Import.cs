@@ -345,7 +345,6 @@ namespace NPIC_CARD_APP
             A("The default workspace cannot be deleted.", "មិនអាចលុបកន្លែងលំនាំដើមបានទេ។");
             A("Switch to another workspace before deleting this one.", "សូមប្ដូរទៅកន្លែងផ្សេង មុនពេលលុបកន្លែងនេះ។");
             A("Not a workspace.", "មិនមែនជាកន្លែងទិន្នន័យទេ។");
-            A("  —  Prefix: {0}", "  —  បុព្វបទ៖ {0}");
             A("New data prefix \"{0}\" is ready. Import the students to begin.",
                 "បុព្វបទទិន្នន័យថ្មី \"{0}\" រួចរាល់ហើយ។ សូមនាំចូលនិស្សិតដើម្បីចាប់ផ្ដើម។");
         }

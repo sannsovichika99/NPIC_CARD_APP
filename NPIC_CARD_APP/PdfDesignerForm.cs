@@ -685,10 +685,25 @@ namespace NPIC_CARD_APP
         private void AddCard(PointF? at)
         {
             var beside = Single as PdfCardItem;
+            if (beside != null && beside.Repeat && beside.Side == PdfCardSide.Front && at == null)
+            {
+                // A repeating card prints its back itself: one beside each front
+                if (beside.ShowBack == PdfCardBack.None) beside.ShowBack = PdfCardBack.Beside;
+                _canvas.Invalidate();
+                RefreshProperties();
+                Commit();
+                _status.Text = Lang.T("The back is printed beside each card in Preview (F5) and Export (Show back card).");
+                return;
+            }
             // The other side of the selected card: same student, design, rotation, look and size
-            var card = beside == null ? new PdfCardItem() : (PdfCardItem)beside.Clone();
+            var card = beside == null ? new PdfCardItem { Repeat = true } : (PdfCardItem)beside.Clone();
             card.Record = null;
-            if (beside != null) card.Side = beside.Side == PdfCardSide.Front ? PdfCardSide.Back : PdfCardSide.Front;
+            if (beside != null)
+            {
+                card.Side = beside.Side == PdfCardSide.Front ? PdfCardSide.Back : PdfCardSide.Front;
+                card.Repeat = false;
+                card.ShowBack = PdfCardBack.None;
+            }
             SizeF page = _doc.PageMm;
             card.Width = Math.Min(card.Width, page.Width - 2f * _doc.Margin);
             Lay(card);
@@ -703,7 +718,11 @@ namespace NPIC_CARD_APP
             else Place(card, at ?? VisibleCentreMm());
             Insert(card);
             Commit();
-            if (_data == DataChoice.None || Records.Count == 0)
+            if (card.Repeat)
+                _status.Text = Lang.T("Card added: design this one card. Preview (F5) and Export repeat it for every record of Data ▾; " +
+                                      "Show back card (on the right) adds the backs. To repeat a title or subtitle with it, select them " +
+                                      "with the card and press Ctrl+G.");
+            else if (_data == DataChoice.None || Records.Count == 0)
                 _status.Text = Lang.T("Card added with a sample student. Choose the students with Data ▾ to show their cards.");
             else if (!_doc.OnePerRecord && Records.Count > 1)
                 _status.Text = Lang.T("Card added. For every student's card, turn on Data ▾ › One copy of the design for each record.");
@@ -737,6 +756,8 @@ namespace NPIC_CARD_APP
             PdfCardItem card = model == null ? new PdfCardItem { Rounded = false } : (PdfCardItem)model.Clone();
             card.Record = null;
             card.StudentId = "";
+            card.Repeat = false;
+            if (card.ShowBack == PdfCardBack.Beside) card.ShowBack = PdfCardBack.None;   // no room beside: the sheet is full
             card.Width = card.Upright ? CardRenderer.CardHeightMm : CardRenderer.CardWidthMm;
             PdfDesignRenderer.Layout(card);
             float cw = card.Width, ch = card.Height;
@@ -792,6 +813,113 @@ namespace NPIC_CARD_APP
                            (count > 0
                                ? Lang.F("Preview (F5) and Export: {0} pages for {1} records.", (count + per - 1) / per, count)
                                : Lang.T("Choose the students with Data ▾ to fill it."));
+        }
+
+        /// <summary>The items and, for a repeating card among them, its group (title, subtitle…): what moves together.</summary>
+        private List<PdfItem> WithGroups(List<PdfItem> items)
+        {
+            var all = new List<PdfItem>(items);
+            foreach (PdfCardItem card in items.OfType<PdfCardItem>())
+                foreach (PdfItem m in PdfDesignRenderer.GroupMembers(card, Page.Items))
+                    if (!all.Contains(m)) all.Add(m);
+            return all;
+        }
+
+        /// <summary>The repeating card on this page the selected objects would join: the selected one, else the nearest.</summary>
+        private PdfCardItem GroupTarget()
+        {
+            PdfCardItem picked = SelectedItems.OfType<PdfCardItem>().FirstOrDefault(PdfDesignRenderer.IsRepeatCard);
+            if (picked != null) return picked;
+            return Page.Items.OfType<PdfCardItem>().FirstOrDefault(PdfDesignRenderer.IsRepeatCard);
+        }
+
+        /// <summary>Objects the selection could put in a card group: anything but a repeating card, not yet grouped.</summary>
+        private List<PdfItem> Groupable()
+        {
+            return SelectedItems.Where(i => !PdfDesignRenderer.IsRepeatCard(i) && i.Slot == 0 && !i.RepeatWithCard).ToList();
+        }
+
+        /// <summary>Ctrl+G: the selected title, subtitle, picture… repeat with the card (Preview and Export).</summary>
+        private void GroupWithCard()
+        {
+            _canvas.EndTextEdit();
+            FlushPending();
+            PdfCardItem card = GroupTarget();
+            List<PdfItem> items = Groupable();
+            if (card == null)
+            {
+                _status.Text = Lang.T("Add a card with Repeat for each record first (+ Card), then group the title and subtitle with it.");
+                return;
+            }
+            if (items.Count == 0)
+            {
+                _status.Text = Lang.T("Select the card and the title, subtitle… to repeat with it (Shift+click), then Group with the card (Ctrl+G).");
+                return;
+            }
+            foreach (PdfItem i in items) i.RepeatWithCard = true;
+            _canvas.Invalidate();
+            RefreshProperties();
+            Commit();
+            int count = PdfDesignRenderer.GroupMembers(card, Page.Items).Count;
+            _status.Text = Lang.F("Grouped: the card and {0} objects repeat together for every record. Preview (F5) shows them.", count);
+        }
+
+        /// <summary>Ctrl+Shift+G: the selected objects (or the selected card's whole group) are printed once per page again.</summary>
+        private void UngroupFromCard()
+        {
+            _canvas.EndTextEdit();
+            FlushPending();
+            List<PdfItem> items = WithGroups(SelectedItems).Where(i => i.RepeatWithCard).ToList();
+            if (items.Count == 0) return;
+            foreach (PdfItem i in items) i.RepeatWithCard = false;
+            _canvas.Invalidate();
+            RefreshProperties();
+            Commit();
+            _status.Text = Lang.F("Ungrouped {0} objects: they are printed once on each page.", items.Count);
+        }
+
+        /// <summary>A caption above the card's group ("លេខរៀងទី {No} ឈ្មោះ {NameEn:Upper}"), repeating with the card.</summary>
+        private void AddCardTitle(PdfCardItem card)
+        {
+            _canvas.EndTextEdit();
+            FlushPending();
+            RectangleF group = PdfDesignRenderer.GroupBounds(card, PdfDesignRenderer.GroupMembers(card, Page.Items));
+            var title = new PdfTextItem { Text = SheetCaption, SizePt = 8f, Width = card.Width, X = card.X, RepeatWithCard = true };
+            PdfDesignRenderer.Layout(title);
+            float y = group.Top - title.Height - 0.8f;
+            if (y < 0f)
+            {
+                // No room above: the group moves down to make some
+                float down = -y;
+                foreach (PdfItem i in WithGroups(new List<PdfItem> { card })) i.Y += down;
+                y = 0f;
+            }
+            title.Y = (float)Math.Round(y, 2);
+            Insert(title);
+            Commit();
+            _status.Text = Lang.T("Title added to the card group: double-click to change it; Insert field adds {NameKh}, {StudentId}…");
+        }
+
+        private void SetCardRepeat(PdfCardItem card, bool repeat)
+        {
+            card.Repeat = repeat;
+            if (repeat) card.Slot = 0;   // a place of its own on a card sheet would stop it repeating
+            AfterCardOption();
+        }
+
+        private void SetCardBack(PdfCardItem card, PdfCardBack back)
+        {
+            card.ShowBack = back;
+            AfterCardOption();
+        }
+
+        private void AfterCardOption()
+        {
+            RefreshFields();
+            _canvas.Invalidate();
+            RefreshProperties();
+            Commit();
+            _status.Text = Lang.T("Preview (F5) shows every card with the data.");
         }
 
         /// <summary>Double-click on a card: shows its other side.</summary>
@@ -908,7 +1036,7 @@ namespace NPIC_CARD_APP
 
         private void Nudge(float dx, float dy)
         {
-            List<PdfItem> all = SelectedItems;
+            List<PdfItem> all = WithGroups(SelectedItems);
             if (all.Count == 0) return;
             foreach (PdfItem i in all)
             {
@@ -1458,6 +1586,7 @@ namespace NPIC_CARD_APP
                 {
                     card.Rotation = ((card.Rotation % 360) + 360) % 360 / 90 * 90;
                     card.CutLinePt = Clamp(card.CutLinePt, 0f, 5f);
+                    card.RepeatGapMm = Clamp(float.IsNaN(card.RepeatGapMm) ? PdfCardItem.DefaultRepeatGapMm : card.RepeatGapMm, 0f, 50f);
                     card.StudentId = (card.StudentId ?? "").Trim();
                     // Turned a quarter: the long side stays as long as it was (the height is still the old one here)
                     bool wasUpright = card.Height > card.Width + 0.01f;
@@ -2721,12 +2850,31 @@ namespace NPIC_CARD_APP
                 if (s is PdfCardItem)
                 {
                     m.Items.Add(ThemedMenu.Item("Turn over (front / back)\tF2", EditSelected));
-                    m.Items.Add(ThemedMenu.Item("Add the other side next to it", () => AddCard(null)));
+                    var c = (PdfCardItem)s;
+                    m.Items.Add(ThemedMenu.Item(Check(c.Repeat) + Lang.T("Repeat for each record"), () => SetCardRepeat(c, !c.Repeat)));
+                    ToolStripMenuItem back = ThemedMenu.SubMenu(Lang.T("Show back card"), c.Side == PdfCardSide.Front);
+                    back.DropDownItems.Add(ThemedMenu.Item(Check(c.ShowBack == PdfCardBack.None) + Lang.T("No back"),
+                        () => SetCardBack(c, PdfCardBack.None)));
+                    back.DropDownItems.Add(ThemedMenu.Item(Check(c.ShowBack == PdfCardBack.Beside) + Lang.T("Beside each card"),
+                        () => SetCardBack(c, PdfCardBack.Beside)));
+                    back.DropDownItems.Add(ThemedMenu.Item(Check(c.ShowBack == PdfCardBack.NextPage) + Lang.T("On the next page (print on both sides)"),
+                        () => SetCardBack(c, PdfCardBack.NextPage)));
+                    m.Items.Add(back);
+                    m.Items.Add(ThemedMenu.Item("Add the other side next to it", () => AddCard(null), !c.Repeat));
                     m.Items.Add(ThemedMenu.Item("Fill the page with cards like this one", AddCardSheet));
                     m.Items.Add(ThemedMenu.Item("Redraw cards (photos changed)", RedrawCards));
                 }
                 if (SelectedItems.Any(i => i is PdfCardItem))
                     m.Items.Add(ThemedMenu.Item("Real card size (84.6 × 54 mm)", CardsActualSize));
+                // Card group: title, subtitle… repeat with the card
+                bool canGroup = GroupTarget() != null && Groupable().Count > 0;
+                bool canUngroup = WithGroups(SelectedItems).Any(i => i.RepeatWithCard);
+                var repeatCard = s as PdfCardItem;
+                if (canGroup || canUngroup || PdfDesignRenderer.IsRepeatCard(repeatCard)) m.Items.Add(new ToolStripSeparator());
+                if (canGroup) m.Items.Add(ThemedMenu.Item(Lang.T("Group with the card (repeat together)") + "\tCtrl+G", GroupWithCard));
+                if (canUngroup) m.Items.Add(ThemedMenu.Item(Lang.T("Ungroup from the card") + "\tCtrl+Shift+G", UngroupFromCard));
+                if (PdfDesignRenderer.IsRepeatCard(repeatCard))
+                    m.Items.Add(ThemedMenu.Item("Add a title above the card (repeats with it)", () => AddCardTitle(repeatCard)));
                 if (s != null) m.Items.Add(new ToolStripSeparator());
                 ToolStripMenuItem align = ThemedMenu.SubMenu(Lang.T("Align"));
                 AddAlignItems(align.DropDownItems);
@@ -2830,6 +2978,8 @@ namespace NPIC_CARD_APP
                 switch (keyData)
                 {
                     case Keys.Control | Keys.D: CloneSelected(); return true;
+                    case Keys.Control | Keys.G: GroupWithCard(); return true;
+                    case Keys.Control | Keys.Shift | Keys.G: UngroupFromCard(); return true;
                     case Keys.Control | Keys.A: SelectAll(); return true;
                     case Keys.Control | Keys.C: CopySelected(); return true;
                     case Keys.Control | Keys.X: CutSelected(); return true;
@@ -3234,6 +3384,7 @@ namespace NPIC_CARD_APP
                     if (string.IsNullOrWhiteSpace(t.Text) && !IsSelected(t)) g.DrawRectangle(faint, Rectangle.Round(ToPx(t.Bounds)));
 
             foreach (PdfTableItem t in Page.Items.OfType<PdfTableItem>()) DrawRepeatBadge(g, t);
+            foreach (PdfCardItem c in Page.Items.OfType<PdfCardItem>()) DrawCardRepeats(g, c);
 
             if (_hover != null && !IsSelected(_hover) && Page.Items.Contains(_hover))
                 using (var pen = new Pen(Color.FromArgb(160, Theme.Accent)) { DashStyle = DashStyle.Dash })
@@ -3267,6 +3418,72 @@ namespace NPIC_CARD_APP
             }
         }
 
+        /// <summary>
+        /// Dashed outlines where Preview and Export put the other cards of a card with Repeat for each record (as many as
+        /// there are records on the first page), and its back beside it (on screen only).
+        /// </summary>
+        private void DrawCardRepeats(Graphics g, PdfCardItem c)
+        {
+            bool repeat = PdfDesignRenderer.IsRepeatCard(c);
+            bool beside = c.Side == PdfCardSide.Front && c.ShowBack == PdfCardBack.Beside;
+            if (!repeat && !beside) return;
+            List<PdfItem> members = PdfDesignRenderer.GroupMembers(c, Page.Items);
+            List<PointF> offsets = repeat ? PdfDesignRenderer.RepeatOffsets(c, members, Design.PageMm, Design.Margin) : new List<PointF> { PointF.Empty };
+            int shown = repeat && RecordCount > 0 ? Math.Min(offsets.Count, RecordCount) : offsets.Count;
+            float gap = Math.Max(0f, c.RepeatGapMm);
+            RectangleF group = PdfDesignRenderer.GroupBounds(c, members);
+            var back = new RectangleF(c.X + c.Width + gap, c.Y, c.Width, c.Height);
+            using (var font = new Font(CardFonts.UI, 9f, FontStyle.Bold))
+            using (var pen = new Pen(Color.FromArgb(170, Theme.Accent), 1.2f) { DashStyle = DashStyle.Dash })
+            using (var faint = new Pen(Color.FromArgb(110, Theme.Accent)) { DashStyle = DashStyle.Dot })
+            using (var fill = new SolidBrush(Color.FromArgb(18, Theme.Accent)))
+            {
+                // The group as designed: what repeats together
+                if (members.Count > 0)
+                {
+                    RectangleF r = ToPx(RectangleF.Inflate(group, 1f, 1f));
+                    g.DrawRectangle(faint, r.X, r.Y, r.Width, r.Height);
+                }
+                for (int k = 0; k < shown; k++)
+                {
+                    float dx = offsets[k].X, dy = offsets[k].Y;
+                    if (beside)
+                        Ghost(g, ToPx(new RectangleF(back.X + dx, back.Y + dy, back.Width, back.Height)), Lang.T("Back"), font, pen, fill);
+                    if (k == 0) continue;
+                    Ghost(g, ToPx(new RectangleF(c.X + dx, c.Y + dy, c.Width, c.Height)), "↻ " + (k + 1).ToString(CultureInfo.CurrentCulture), font, pen, fill);
+                    foreach (PdfItem m in members)
+                    {
+                        RectangleF r = ToPx(new RectangleF(m.X + dx, m.Y + dy, m.Width, m.Height));
+                        g.FillRectangle(fill, r);
+                        g.DrawRectangle(faint, r.X, r.Y, r.Width, r.Height);
+                    }
+                }
+            }
+            if (repeat)
+            {
+                string label = "↻ " + (RecordCount > 0 ? RecordCount.ToString("N0", CultureInfo.CurrentCulture) : Lang.T("Repeat for each record"));
+                if (members.Count > 0) label += "  ·  " + Lang.F("card + {0} in the group", members.Count);
+                if (c.ShowBack == PdfCardBack.NextPage) label += "  ·  " + Lang.T("backs on the next page");
+                RectangleF r = ToPx(group);
+                using (var font = new Font(CardFonts.UI, 8f, FontStyle.Bold))
+                {
+                    Size size = TextRenderer.MeasureText(label, font);
+                    var badge = new Rectangle((int)r.Left, (int)r.Top - size.Height - 4, size.Width + 8, size.Height + 2);
+                    if (badge.Top < 0) badge.Y = (int)r.Bottom + 2;
+                    using (var b = new SolidBrush(Theme.Accent)) g.FillRectangle(b, badge);
+                    TextRenderer.DrawText(g, label, font, badge, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                }
+            }
+        }
+
+        private static void Ghost(Graphics g, RectangleF r, string label, Font font, Pen pen, Brush fill)
+        {
+            g.FillRectangle(fill, r);
+            g.DrawRectangle(pen, r.X, r.Y, r.Width, r.Height);
+            TextRenderer.DrawText(g, label, font, Rectangle.Round(r), Color.FromArgb(200, Theme.Accent),
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        }
+
         /// <summary>"↻ 120" beside the row of a table that repeats for each record (on screen only).</summary>
         private void DrawRepeatBadge(Graphics g, PdfTableItem t)
         {
@@ -3275,7 +3492,11 @@ namespace NPIC_CARD_APP
             float[] ys = PdfDesignRenderer.RowEdges(t);
             if (row + 1 >= ys.Length) return;
             RectangleF r = ToPx(RectangleF.FromLTRB(t.X, ys[row], t.X + t.Width, ys[row + 1]));
-            string label = "↻ " + (RecordCount > 0 ? RecordCount.ToString("N0", CultureInfo.CurrentCulture) : "");
+            // On a card sheet the table lists the students of the cards on each page
+            int perPage = PdfDesignRenderer.SheetRecordsPerCopy(Design);
+            int rows = perPage > 0 && RecordCount > 0 ? Math.Min(perPage, RecordCount) : RecordCount;
+            string label = "↻ " + (rows > 0 ? rows.ToString("N0", CultureInfo.CurrentCulture) : "") +
+                           (perPage > 0 ? " " + Lang.T("per page, like the cards") : "");
             using (var font = new Font(CardFonts.UI, 8f, FontStyle.Bold))
             {
                 Size size = TextRenderer.MeasureText(label.Trim(), font);
@@ -3493,6 +3714,10 @@ namespace NPIC_CARD_APP
             _startBounds = Union(_selection);
             _startPositions = _selection.ToDictionary(i => i, i => new PointF(i.X, i.Y));
             _cloneOnDrag = (ModifierKeys & Keys.Alt) != 0;
+            if (!_cloneOnDrag)
+                foreach (PdfCardItem card in _selection.OfType<PdfCardItem>().ToList())
+                    foreach (PdfItem m in PdfDesignRenderer.GroupMembers(card, Page.Items))
+                        if (!_startPositions.ContainsKey(m)) _startPositions[m] = new PointF(m.X, m.Y);   // the card's group moves with it
 
             var table = Single as PdfTableItem;
             int row, col;
@@ -3542,11 +3767,10 @@ namespace NPIC_CARD_APP
                     float x = _startBounds.X + dx, y = _startBounds.Y + dy;
                     SnapMove(ref x, ref y, _startBounds.Size);
                     float ox = x - _startBounds.X, oy = y - _startBounds.Y;
-                    foreach (PdfItem item in _selection)
+                    foreach (KeyValuePair<PdfItem, PointF> start in _startPositions)
                     {
-                        PointF start = _startPositions[item];
-                        item.X = start.X + ox;
-                        item.Y = start.Y + oy;
+                        start.Key.X = start.Value.X + ox;
+                        start.Key.Y = start.Value.Y + oy;
                     }
                     break;
                 case Drag.Resize:
