@@ -112,6 +112,103 @@ namespace NPIC_CARD_APP
             A("With Photo", "មានរូបថត");
             A("Without Photo", "គ្មានរូបថត");
             A("{0} fully paid student(s)", "និស្សិតបានបង់ពេញ {0} នាក់");
+
+            // ---- Student Groups by File (StudentGroupsForm) ----
+            A("Student Groups by File…", "ក្រុមនិស្សិតតាមឯកសារ…");
+            A("Student Groups by File", "ក្រុមនិស្សិតតាមឯកសារ");
+            A("The students of each Excel file, with buttons to copy their phone, English name or NPIC-ID (Ctrl+Shift+4)",
+                "និស្សិតនៃឯកសារ Excel នីមួយៗ ជាមួយប៊ូតុងចម្លងលេខទូរស័ព្ទ ឈ្មោះអង់គ្លេស ឬអត្តលេខ (Ctrl+Shift+4)");
+            A("Every Excel file with its students: double-click one to open its list",
+                "ឯកសារ Excel នីមួយៗ ជាមួយនិស្សិតរបស់វា៖ ចុចពីរដងលើឯកសារមួយ ដើម្បីបើកបញ្ជីរបស់វា");
+            A("Double-click a file, or press Enter, to see its students", "ចុចពីរដងលើឯកសារ ឬចុច Enter ដើម្បីមើលនិស្សិតរបស់វា");
+            A("View Students…", "មើលនិស្សិត…");
+            A("Open the students of the selected file: copy their phone, name or NPIC-ID, tick who you contacted (Enter)",
+                "បើកនិស្សិតនៃឯកសារដែលបានជ្រើស៖ ចម្លងលេខទូរស័ព្ទ ឈ្មោះ ឬអត្តលេខ ធីកអ្នកដែលបានទាក់ទង (Enter)");
+            A("Students — {0}", "និស្សិត — {0}");
+            A("Copy their phone, English name or NPIC-ID, and tick who you contacted",
+                "ចម្លងលេខទូរស័ព្ទ ឈ្មោះអង់គ្លេស ឬអត្តលេខ ហើយធីកអ្នកដែលបានទាក់ទង");
+            A("{0} of {1} student(s)", "និស្សិត {0} ក្នុងចំណោម {1}");
+            A("Space ticks Contacted, Ctrl+Space Photo ready, F2 writes a note. Right-click for more.",
+                "Space ធីក បានទាក់ទង, Ctrl+Space ធីក រូបថតរួចរាល់, F2 សរសេរកំណត់ចំណាំ។ ចុចកណ្ដុរស្ដាំសម្រាប់ជម្រើសបន្ថែម។");
+            A("Search ID, name or phone…  (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ ឬលេខទូរស័ព្ទ…  (Ctrl+F)");
+            A("Read the Excel files again (F5)", "អានឯកសារ Excel ម្ដងទៀត (F5)");
+            A("Excel file", "ឯកសារ Excel");
+            A("With phone", "មានលេខទូរស័ព្ទ");
+            A("Phone · Name · ID", "ទូរស័ព្ទ · ឈ្មោះ · អត្តលេខ");
+            A("Copy the phone numbers, one per line (students without a phone are skipped)",
+                "ចម្លងលេខទូរស័ព្ទ មួយក្នុងមួយបន្ទាត់ (និស្សិតគ្មានលេខទូរស័ព្ទត្រូវបានរំលង)");
+            A("Copy the English names, one per line", "ចម្លងឈ្មោះអង់គ្លេស មួយក្នុងមួយបន្ទាត់");
+            A("Copy the NPIC-IDs, one per line", "ចម្លងអត្តលេខ មួយក្នុងមួយបន្ទាត់");
+            A("Copy Phone, Name (English) and NPIC-ID, each on its own line, with a blank line between students",
+                "ចម្លងលេខទូរស័ព្ទ ឈ្មោះអង់គ្លេស និងអត្តលេខ មួយក្នុងមួយបន្ទាត់ ដោយមានបន្ទាត់ទទេរវាងនិស្សិតម្នាក់ៗ");
+            A("the selected rows when more than one is selected, otherwise every student shown",
+                "ជួរដែលបានជ្រើស នៅពេលជ្រើសលើសពីមួយ បើមិនដូច្នោះទេ និស្សិតទាំងអស់ដែលបង្ហាញ");
+            A("Copy Phone", "ចម្លងលេខទូរស័ព្ទ");
+            A("Copy Name (English)", "ចម្លងឈ្មោះ (អង់គ្លេស)");
+            A("Copy NPIC-ID", "ចម្លងអត្តលេខ");
+            A("Copy Phone · Name · ID", "ចម្លង ទូរស័ព្ទ · ឈ្មោះ · អត្តលេខ");
+            A("the {0} selected", "{0} ដែលបានជ្រើស");
+            A("all {0} shown", "ទាំង {0} ដែលបង្ហាញ");
+            A("Students — {0}  ·  {1} student(s)", "និស្សិត — {0}  ·  {1} នាក់");
+            A("No phone column (Phone, Tel, Mobile…) in this file", "ឯកសារនេះគ្មានជួរឈរលេខទូរស័ព្ទ (Phone, Tel, Mobile…)");
+            A("Phone column: {0}", "ជួរឈរលេខទូរស័ព្ទ៖ {0}");
+            A("No students in this file yet.", "មិនទាន់មាននិស្សិតក្នុងឯកសារនេះនៅឡើយ។");
+            A("Contact", "ទំនាក់ទំនង");
+            A("Everyone", "ទាំងអស់");
+            A("Contacted", "បានទាក់ទង");
+            A("Not contacted", "មិនទាន់ទាក់ទង");
+            A("Contacted on", "ទាក់ទងនៅ");
+            A("Show every student, or only those you have / have not contacted yet (the Contacted check)",
+                "បង្ហាញនិស្សិតទាំងអស់ ឬតែអ្នកដែលបាន / មិនទាន់ទាក់ទង (សញ្ញាធីក បានទាក់ទង)");
+            A("Tick when you have contacted the student (click, or Space for the selected rows)",
+                "ធីកនៅពេលអ្នកបានទាក់ទងនិស្សិត (ចុច ឬ Space សម្រាប់ជួរដែលបានជ្រើស)");
+            A("A short note about the contact: double-click, F2 or just type to write it",
+                "កំណត់ចំណាំខ្លីអំពីការទាក់ទង៖ ចុចពីរដង F2 ឬវាយបញ្ចូលផ្ទាល់");
+            A("No NPIC-ID: the contact cannot be saved", "គ្មានអត្តលេខ៖ មិនអាចរក្សាទុកការទាក់ទងបានទេ");
+            A("Mark as Contacted", "សម្គាល់ថាបានទាក់ទង");
+            A("Mark as Not Contacted", "សម្គាល់ថាមិនទាន់ទាក់ទង");
+            A("Edit Note", "កែកំណត់ចំណាំ");
+            A("Note saved for {0}.", "បានរក្សាទុកកំណត់ចំណាំសម្រាប់ {0}។");
+            A("Marked {0} as contacted.", "បានសម្គាល់ {0} ថាបានទាក់ទង។");
+            A("Marked {0} as not contacted.", "បានសម្គាល់ {0} ថាមិនទាន់ទាក់ទង។");
+            A("{0} of {1} contacted", "បានទាក់ទង {0} ក្នុងចំណោម {1}");
+            A("Photo ready", "រូបថតរួចរាល់");
+            A("Photo not ready", "រូបថតមិនទាន់រួចរាល់");
+            A("Show every student, only those with / without a photo in the photo folder ({NPIC-ID}.jpg, .png…), " +
+              "or only those whose Photo ready box is / is not ticked",
+                "បង្ហាញនិស្សិតទាំងអស់ តែអ្នកដែលមាន / គ្មានរូបថតក្នុងថតរូបថត ({NPIC-ID}.jpg, .png…) ឬតែអ្នកដែលប្រអប់ រូបថតរួចរាល់ ត្រូវ / មិនត្រូវបានធីក");
+            A("Tick when the student's photo is ready (click, or Ctrl+Space for the selected rows)",
+                "ធីកនៅពេលរូបថតរបស់និស្សិតរួចរាល់ (ចុច ឬ Ctrl+Space សម្រាប់ជួរដែលបានជ្រើស)");
+            A("Photo ready since {0}", "រូបថតរួចរាល់តាំងពី {0}");
+            A("Ready: the photo is in the photo folder", "រួចរាល់៖ រូបថតមាននៅក្នុងថតរូបថតហើយ");
+            A("Their photo is already in the photo folder, so it is always ready.",
+                "រូបថតរបស់ពួកគេមាននៅក្នុងថតរូបថតរួចហើយ ដូច្នេះវារួចរាល់ជានិច្ច។");
+            A("{0} photo(s) ready", "រូបថតរួចរាល់ {0}");
+            A("Mark Photo Ready", "សម្គាល់រូបថតរួចរាល់");
+            A("Mark Photo Not Ready", "សម្គាល់រូបថតមិនទាន់រួចរាល់");
+            A("Marked the photo of {0} as ready.", "បានសម្គាល់រូបថតរបស់ {0} ថារួចរាល់។");
+            A("Marked the photo of {0} as not ready.", "បានសម្គាល់រូបថតរបស់ {0} ថាមិនទាន់រួចរាល់។");
+            A("No photo is marked ready here yet.", "មិនទាន់មានរូបថតណាមួយត្រូវបានសម្គាល់ថារួចរាល់នៅទីនេះទេ។");
+            A("Every photo here is marked ready.", "រូបថតទាំងអស់នៅទីនេះត្រូវបានសម្គាល់ថារួចរាល់ហើយ។");
+            A("Cannot read the contact list: {0}", "មិនអាចអានបញ្ជីទំនាក់ទំនងបានទេ៖ {0}");
+            A("Could not save the contact list:", "មិនអាចរក្សាទុកបញ្ជីទំនាក់ទំនងបានទេ៖");
+            A("Every student here has been contacted.", "និស្សិតទាំងអស់នៅទីនេះត្រូវបានទាក់ទងហើយ។");
+            A("Nobody here has been contacted yet.", "មិនទាន់មាននរណាម្នាក់នៅទីនេះត្រូវបានទាក់ទងនៅឡើយទេ។");
+            A("Every student here has a photo.", "និស្សិតទាំងអស់នៅទីនេះមានរូបថតហើយ។");
+            A("No student here has a photo yet.", "មិនទាន់មាននិស្សិតណាមួយនៅទីនេះមានរូបថតនៅឡើយទេ។");
+            A("Show every student, or only those with / without a photo in the photo folder ({NPIC-ID}.jpg, .png…)",
+                "បង្ហាញនិស្សិតទាំងអស់ ឬតែអ្នកដែលមាន / គ្មានរូបថតក្នុងថតរូបថត ({NPIC-ID}.jpg, .png…)");
+            A("{0} file(s) have no phone column", "ឯកសារ {0} គ្មានជួរឈរលេខទូរស័ព្ទ");
+            A("Open the Excel folder this page reads in Windows Explorer", "បើកថត Excel ដែលទំព័រនេះអាន ក្នុង Windows Explorer");
+            A("{0} phone number(s)", "លេខទូរស័ព្ទ {0}");
+            A("{0} English name(s)", "ឈ្មោះអង់គ្លេស {0}");
+            A("{0} NPIC-ID(s)", "អត្តលេខ {0}");
+            A("{0} student(s): Phone, Name (English), NPIC-ID", "និស្សិត {0} នាក់៖ លេខទូរស័ព្ទ ឈ្មោះ (អង់គ្លេស) អត្តលេខ");
+            A("Copied {0} to the clipboard.", "បានចម្លង {0} ទៅក្ដារតម្បៀតខ្ទាស់។");
+            A("{0} without a value skipped.", "{0} គ្មានតម្លៃ ត្រូវបានរំលង។");
+            A("Nothing copied: none of these students has a phone number (is there a Phone column in the Excel file?)",
+                "មិនបានចម្លងអ្វីទេ៖ គ្មាននិស្សិតណាមួយមានលេខទូរស័ព្ទ (តើឯកសារ Excel មានជួរឈរ Phone ទេ?)");
+            A("Nothing copied: the column is blank for these students.", "មិនបានចម្លងអ្វីទេ៖ ជួរឈរនេះទទេសម្រាប់និស្សិតទាំងនេះ។");
         }
     }
 }

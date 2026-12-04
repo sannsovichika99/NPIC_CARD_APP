@@ -345,7 +345,7 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>NPIC-IDs that have a photo: file names of the photo folder with a photo extension, read once.</summary>
-        private static HashSet<string> PhotoIds(string folder)
+        internal static HashSet<string> PhotoIds(string folder)
         {
             var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder)) return ids;
@@ -882,7 +882,7 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>"File 2" before "File 10": digit runs compare as numbers, the rest ignoring case.</summary>
-        private static int NaturalCompare(string a, string b)
+        internal static int NaturalCompare(string a, string b)
         {
             a = a ?? ""; b = b ?? "";
             int i = 0, j = 0;

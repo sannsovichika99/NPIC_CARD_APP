@@ -204,6 +204,12 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="StudentFileKind.cs" />
+    <Compile Include="StudentGroupsForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="StudentGroupsForm.Students.cs">
+      <DependentUpon>StudentGroupsForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="StudentReportForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -212,6 +218,7 @@
     </Compile>
     <Compile Include="Models\Student.cs" />
     <Compile Include="Services\ApiStudentLoader.cs" />
+    <Compile Include="Services\ContactLog.cs" />
     <Compile Include="Services\StudentColumns.cs" />
     <Compile Include="Services\FeeStatus.cs" />
     <Compile Include="Services\StudentSqlFilter.cs" />

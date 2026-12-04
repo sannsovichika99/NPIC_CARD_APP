@@ -350,6 +350,9 @@ namespace NPIC_CARD_APP
                 "Ctrl+Shift+2", "Fully paid students with and without a photo, one line per Excel file (Ctrl+Shift+2)");
             AddCommand(report, "Photo Report — By Faculty…", Theme.IcoGroup, () => ShowStudentReport(StudentReportMode.ByFaculty),
                 "Ctrl+Shift+3", "Fully paid students with and without a photo, one line per faculty (Ctrl+Shift+3)");
+            report.DropDownItems.Add(new ToolStripSeparator());
+            AddCommand(report, "Student Groups by File…", Theme.IcoGroup, ShowStudentGroups, "Ctrl+Shift+4",
+                "The students of each Excel file, with buttons to copy their phone, English name or NPIC-ID (Ctrl+Shift+4)");
 
             ToolStripMenuItem app = TopMenu("App");
             AddCommand(app, "Mobile App…", Theme.IcoPhone, ShowMobileLink, "Ctrl+Shift+M",
@@ -3066,6 +3069,7 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Shift | Keys.D1: ShowStudentReport(StudentReportMode.AllFiles); return true;
                 case Keys.Control | Keys.Shift | Keys.D2: ShowStudentReport(StudentReportMode.ByFile); return true;
                 case Keys.Control | Keys.Shift | Keys.D3: ShowStudentReport(StudentReportMode.ByFaculty); return true;
+                case Keys.Control | Keys.Shift | Keys.D4: ShowStudentGroups(); return true;
                 case Keys.Control | Keys.Shift | Keys.M: ShowMobileLink(); return true;
                 case Keys.Control | Keys.Shift | Keys.I: ShowHelp(HelpForm.Page.SystemInfo); return true;
                 case Keys.Control | Keys.U: ShowUpdates(); return true;
@@ -3824,6 +3828,13 @@ namespace NPIC_CARD_APP
         private void ShowStudentReport(StudentReportMode mode)
         {
             using (var form = new StudentReportForm(_settings, mode))
+                form.ShowDialog(this);
+        }
+
+        /// <summary>Report menu: the students of each workbook of the Excel Files folder, to copy their phone, English name or NPIC-ID.</summary>
+        private void ShowStudentGroups()
+        {
+            using (var form = new StudentGroupsForm(_settings))
                 form.ShowDialog(this);
         }
 
