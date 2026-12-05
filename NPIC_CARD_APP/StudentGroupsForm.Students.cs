@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using CheckBoxState = System.Windows.Forms.VisualStyles.CheckBoxState;
 using NPIC_CARD_APP.Models;
 using NPIC_CARD_APP.Services;
 
@@ -15,7 +16,7 @@ namespace NPIC_CARD_APP
         /// The students of one file (or All files) in a popup of their own, opened from Student Groups by File, without the dimmed
         /// overlay. The Copy buttons put the Phone, the Name (English), the NPIC-ID, or all three on the clipboard: the
         /// selected rows when more than one is selected, otherwise every student shown (narrowed by the search and filters).
-        /// Contacted and Photo ready are ticked here, and a note written; they are saved by the page that opened it.
+        /// Contacted, Photo ready and Complete are ticked here, and a note written; they are saved by the page that opened it.
         /// </summary>
         private sealed class StudentListForm : ModalForm
         {
@@ -28,6 +29,7 @@ namespace NPIC_CARD_APP
             private readonly TextBox _txtSearch;
             private readonly ComboBox _cboShow;      // 0 = all, 1 = with photo, 2 = without photo, 3 = photo ready, 4 = photo not ready
             private readonly ComboBox _cboContact;   // 0 = everyone, 1 = not contacted, 2 = contacted
+            private readonly ComboBox _cboDone;      // 0 = everyone, 1 = not complete, 2 = complete
             private readonly DataGridView _grid;
             private readonly Label _lblCount, _lblCopyScope, _lblEmpty, _lblStatus;
             private readonly List<Button> _copyButtons = new List<Button>();
@@ -69,12 +71,20 @@ namespace NPIC_CARD_APP
                 _cboContact.SelectedIndexChanged += (s, e) => ShowStudents();
                 tip.SetTip(_cboContact, "Show every student, or only those you have / have not contacted yet (the Contacted check)");
 
+                _cboDone = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150, Margin = new Padding(3, 4, 14, 0) };
+                _cboDone.Items.AddRange(new object[] { "Everyone", "Not complete", "Complete" });
+                _cboDone.SelectedIndex = 0;
+                _cboDone.SelectedIndexChanged += (s, e) => ShowStudents();
+                tip.SetTip(_cboDone, "Show every student, or only those who are / are not complete yet (the Complete check)");
+
                 var toolbar = ModalUi.Toolbar();
                 toolbar.Controls.Add(_txtSearch);
                 toolbar.Controls.Add(new Label { Text = "Show", AutoSize = true, ForeColor = TextMuted, Margin = new Padding(0, 8, 0, 0) });
                 toolbar.Controls.Add(_cboShow);
                 toolbar.Controls.Add(new Label { Text = "Contact", AutoSize = true, ForeColor = TextMuted, Margin = new Padding(0, 8, 0, 0) });
                 toolbar.Controls.Add(_cboContact);
+                toolbar.Controls.Add(new Label { Text = "Status", AutoSize = true, ForeColor = TextMuted, Margin = new Padding(0, 8, 0, 0) });
+                toolbar.Controls.Add(_cboDone);
 
                 // ---- Copy bar ----
                 var copyBar = new FlowLayoutPanel
@@ -103,7 +113,9 @@ namespace NPIC_CARD_APP
                 _grid.SelectionChanged += (s, e) => UpdateCopyScope();
                 _grid.CellDoubleClick += GridDoubleClick;
                 _grid.CellFormatting += FormatCell;
-                // Only the Contacted / Photo ready checks and the Note can be changed; a click on a check box ticks it at once.
+                _grid.CellPainting += PaintLockedComplete;
+                _grid.CellClick += CompleteLockedClick;
+                // Only the Contacted / Photo ready / Complete checks and the Note can be changed; a click on a check box ticks it at once.
                 _grid.ReadOnly = false;
                 _grid.EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2;
                 _grid.CurrentCellDirtyStateChanged += (s, e) =>
@@ -142,7 +154,8 @@ namespace NPIC_CARD_APP
                 Controls.Add(footer);
 
                 ShowStudents();
-                SetStatus(Lang.T("Space ticks Contacted, Ctrl+Space Photo ready, F2 writes a note. Right-click for more."), TextMuted);
+                SetStatus(Lang.T("Space ticks Contacted, Ctrl+Space Photo ready, Shift+Space Complete, F2 writes a note. Right-click for more."),
+                    TextMuted);
             }
 
             protected override void OnShown(EventArgs e)
@@ -184,6 +197,12 @@ namespace NPIC_CARD_APP
                     Name = "PhotoReady", HeaderText = Lang.T("Photo ready"), Width = 92,
                     ToolTipText = Lang.T("Tick when the student's photo is ready (click, or Ctrl+Space for the selected rows)")
                 });
+                _grid.Columns.Add(new DataGridViewCheckBoxColumn
+                {
+                    Name = "Complete", HeaderText = Lang.T("Complete"), Width = 86,
+                    ToolTipText = Lang.T("Tick when the student is done: Contacted and Photo ready must be ticked first " +
+                                         "(click, or Shift+Space for the selected rows)")
+                });
                 AddText(_grid, "Phone", Lang.T("Phone"), 130);
                 AddText(_grid, "NameEn", Lang.T("Name (English)"), 180);
                 AddText(_grid, "Id", Lang.T("NPIC-ID"), 110);
@@ -203,7 +222,7 @@ namespace NPIC_CARD_APP
                 foreach (DataGridViewColumn c in _grid.Columns)
                 {
                     c.SortMode = DataGridViewColumnSortMode.Automatic;
-                    c.ReadOnly = c.Name != "Contacted" && c.Name != "PhotoReady" && c.Name != "Note";
+                    c.ReadOnly = !IsCheckColumn(c.Name) && c.Name != "Note";
                 }
             }
 
@@ -220,6 +239,8 @@ namespace NPIC_CARD_APP
                 }
                 if (_cboContact.SelectedIndex == 1) list = list.Where(e => !_page.IsContacted(e));
                 else if (_cboContact.SelectedIndex == 2) list = list.Where(_page.IsContacted);
+                if (_cboDone.SelectedIndex == 1) list = list.Where(e => !_page.IsComplete(e));
+                else if (_cboDone.SelectedIndex == 2) list = list.Where(_page.IsComplete);
                 string q = _txtSearch.Text.Trim();
                 if (q.Length > 0) list = list.Where(e => Matches(e, q));
                 return list.ToList();
@@ -251,19 +272,21 @@ namespace NPIC_CARD_APP
                     {
                         Student s = e.Student;
                         ContactRecord c = _page.ContactOf(e);
-                        int i = _grid.Rows.Add(++n, c != null && c.Contacted, _page.IsPhotoReady(e), e.Phone, s.NameEn, s.StudentId,
-                            c == null ? "" : c.Note, ContactedText(c), s.NameKh, s.Gender, s.Faculty, s.Level, s.Generation,
-                            e.HasPhoto ? yes : no, e.File);
+                        int i = _grid.Rows.Add(++n, c != null && c.Contacted, _page.IsPhotoReady(e), c != null && c.Complete,
+                            e.Phone, s.NameEn, s.StudentId, c == null ? "" : c.Note, ContactedText(c), s.NameKh, s.Gender,
+                            s.Faculty, s.Level, s.Generation, e.HasPhoto ? yes : no, e.File);
                         DataGridViewRow row = _grid.Rows[i];
                         row.Tag = e;
                         row.Cells["PhotoReady"].ToolTipText = PhotoReadyTip(e, c);
+                        UpdateCompleteCell(row, e, c);
                         // The photo is in the photo folder: ready, and the box cannot be cleared.
                         if (e.HasPhoto) row.Cells["PhotoReady"].ReadOnly = true;
                         if (e.Id.Length == 0)
                         {
                             // Checks and notes are kept by NPIC-ID: a row without one cannot be ticked.
-                            row.Cells["Contacted"].ReadOnly = row.Cells["PhotoReady"].ReadOnly = row.Cells["Note"].ReadOnly = true;
-                            row.Cells["Contacted"].ToolTipText = row.Cells["PhotoReady"].ToolTipText =
+                            row.Cells["Contacted"].ReadOnly = row.Cells["PhotoReady"].ReadOnly = row.Cells["Complete"].ReadOnly =
+                                row.Cells["Note"].ReadOnly = true;
+                            row.Cells["Contacted"].ToolTipText = row.Cells["PhotoReady"].ToolTipText = row.Cells["Complete"].ToolTipText =
                                 Lang.T("No NPIC-ID: the contact cannot be saved");
                         }
                     }
@@ -274,7 +297,9 @@ namespace NPIC_CARD_APP
 
                 string show = _cboShow.SelectedIndex > 0 ? "  ·  " + Lang.T((string)_cboShow.SelectedItem) : "";
                 string contact = _cboContact.SelectedIndex > 0 ? "  ·  " + Lang.T((string)_cboContact.SelectedItem) : "";
-                _lblCount.Text = Lang.F("{0} of {1} student(s)", list.Count.ToString("N0"), _group.Students.Count.ToString("N0")) + show + contact;
+                string done = _cboDone.SelectedIndex > 0 ? "  ·  " + Lang.T((string)_cboDone.SelectedItem) : "";
+                _lblCount.Text = Lang.F("{0} of {1} student(s)", list.Count.ToString("N0"), _group.Students.Count.ToString("N0"))
+                               + show + contact + done;
                 _lblEmpty.Visible = list.Count == 0;
                 _lblEmpty.Text = EmptyText();
                 UpdateCopyScope();
@@ -284,6 +309,13 @@ namespace NPIC_CARD_APP
             {
                 if (_group.Students.Count == 0) return Lang.T("No students in this file yet.");
                 if (_txtSearch.TextLength > 0) return Lang.T("No students match the search or the “Show” filter.");
+                if (_cboDone.SelectedIndex > 0)
+                {
+                    if (_cboShow.SelectedIndex != 0 || _cboContact.SelectedIndex != 0)
+                        return Lang.T("No students match the search or the “Show” filter.");
+                    return _cboDone.SelectedIndex == 1 ? Lang.T("Every student here is complete.")
+                                                       : Lang.T("No student here is marked complete yet.");
+                }
                 if (_cboShow.SelectedIndex == 0 && _cboContact.SelectedIndex == 1) return Lang.T("Every student here has been contacted.");
                 if (_cboShow.SelectedIndex == 0 && _cboContact.SelectedIndex == 2) return Lang.T("Nobody here has been contacted yet.");
                 if (_cboContact.SelectedIndex == 0 && _cboShow.SelectedIndex == 3) return Lang.T("No photo is marked ready here yet.");
@@ -300,8 +332,15 @@ namespace NPIC_CARD_APP
                 if (entry == null) return;
                 string col = _grid.Columns[e.ColumnIndex].Name;
                 if (col == "Photo") e.CellStyle.ForeColor = entry.HasPhoto ? Success : Danger;
-                else if ((col == "NameEn" || col == "Id") && _page.IsContacted(entry)) e.CellStyle.ForeColor = Success;
+                else if (col == "NameEn" || col == "Id")
+                {
+                    bool complete = _page.IsComplete(entry);
+                    if (complete || _page.IsContacted(entry)) e.CellStyle.ForeColor = Success;
+                    if (complete) e.CellStyle.Font = BoldFont;   // a complete student stands out from one only contacted
+                }
             }
+
+            private static bool IsCheckColumn(string col) { return col == "Contacted" || col == "PhotoReady" || col == "Complete"; }
 
             private void SetStatus(string text, Color color)
             {
@@ -319,6 +358,52 @@ namespace NPIC_CARD_APP
                 if (e.HasPhoto) return Lang.T("Ready: the photo is in the photo folder");
                 return c != null && c.PhotoReady && c.PhotoReadyAt.HasValue
                     ? Lang.F("Photo ready since {0}", AppDate.FormatWithTime(c.PhotoReadyAt.Value)) : "";
+            }
+
+            /// <summary>
+            /// The Complete box is locked (and drawn greyed out) until the student is Contacted and Photo ready; a ticked box always
+            /// stays clickable so it can be cleared.
+            /// </summary>
+            private void UpdateCompleteCell(DataGridViewRow row, Entry e, ContactRecord c)
+            {
+                DataGridViewCell cell = row.Cells["Complete"];
+                bool complete = c != null && c.Complete;
+                bool locked = !complete && !_page.CanComplete(e);
+                cell.ReadOnly = locked || e.Id.Length == 0;
+                cell.ToolTipText = complete && c.CompleteAt.HasValue
+                    ? Lang.F("Complete since {0}", AppDate.FormatWithTime(c.CompleteAt.Value))
+                    : locked ? Lang.T("Tick Contacted and Photo ready first") : "";
+            }
+
+            /// <summary>Draws a locked, unticked Complete box greyed out, so it is clear it cannot be clicked yet.</summary>
+            private void PaintLockedComplete(object sender, DataGridViewCellPaintingEventArgs e)
+            {
+                if (e.RowIndex < 0 || e.ColumnIndex < 0 || _grid.Columns[e.ColumnIndex].Name != "Complete") return;
+                DataGridViewCell cell = _grid.Rows[e.RowIndex].Cells[e.ColumnIndex];
+                if (!cell.ReadOnly || true.Equals(e.Value)) return;
+                e.PaintBackground(e.ClipBounds, true);
+                Size box = CheckBoxRenderer.GetGlyphSize(e.Graphics, CheckBoxState.UncheckedDisabled);
+                var at = new Point(e.CellBounds.X + (e.CellBounds.Width - box.Width) / 2, e.CellBounds.Y + (e.CellBounds.Height - box.Height) / 2);
+                CheckBoxRenderer.DrawCheckBox(e.Graphics, at, CheckBoxState.UncheckedDisabled);
+                e.Handled = true;
+            }
+
+            /// <summary>A click on a locked Complete box says what is still missing.</summary>
+            private void CompleteLockedClick(object sender, DataGridViewCellEventArgs e)
+            {
+                if (e.RowIndex < 0 || e.ColumnIndex < 0 || _grid.Columns[e.ColumnIndex].Name != "Complete") return;
+                var entry = _grid.Rows[e.RowIndex].Tag as Entry;
+                if (entry == null || entry.Id.Length == 0 || _page.IsComplete(entry) || _page.CanComplete(entry)) return;
+                SetStatus(MissingText(entry), Warning);
+            }
+
+            /// <summary>Why a student cannot be marked complete yet.</summary>
+            private string MissingText(Entry e)
+            {
+                bool contacted = _page.IsContacted(e), photo = _page.IsPhotoReady(e);
+                string missing = !contacted && !photo ? Lang.T("not contacted and photo not ready")
+                               : !contacted ? Lang.T("not contacted yet") : Lang.T("photo not ready yet");
+                return Lang.F("{0} cannot be marked complete: {1}.", Describe(e), missing);
             }
 
             private static string Describe(Entry e)
@@ -343,9 +428,10 @@ namespace NPIC_CARD_APP
                 var entry = row.Tag as Entry;
                 if (entry == null || entry.Id.Length == 0) return;
                 string col = _grid.Columns[e.ColumnIndex].Name;
-                if (col == "Contacted" || col == "PhotoReady")
+                if (IsCheckColumn(col))
                 {
-                    SetFlag(new List<Entry> { entry }, col == "Contacted" ? Flag.Contacted : Flag.PhotoReady, true.Equals(row.Cells[col].Value));
+                    Flag flag = col == "Contacted" ? Flag.Contacted : col == "Complete" ? Flag.Complete : Flag.PhotoReady;
+                    SetFlag(new List<Entry> { entry }, flag, true.Equals(row.Cells[col].Value));
                 }
                 else if (col == "Note")
                 {
@@ -354,7 +440,7 @@ namespace NPIC_CARD_APP
                 }
             }
 
-            /// <summary>Ticks or clears Contacted / Photo ready for the students, saves, and updates their rows.</summary>
+            /// <summary>Ticks or clears Contacted / Photo ready / Complete for the students, saves, and updates their rows.</summary>
             private void SetFlag(List<Entry> entries, Flag flag, bool on)
             {
                 entries = entries.Where(e => e.Id.Length > 0).ToList();
@@ -368,14 +454,38 @@ namespace NPIC_CARD_APP
                 if (flag == Flag.PhotoReady) entries = entries.Where(e => !e.HasPhoto).ToList();
                 if (entries.Count == 0) return;
 
+                // Complete only for students who are already Contacted and Photo ready.
+                int skipped = 0;
+                if (flag == Flag.Complete && on)
+                {
+                    List<Entry> blocked = entries.Where(e => !_page.CanComplete(e)).ToList();
+                    if (blocked.Count == entries.Count)
+                    {
+                        RefreshRows(entries);
+                        SetStatus(entries.Count == 1 ? MissingText(entries[0])
+                            : Lang.T("Tick Contacted and Photo ready first: then the students can be marked complete."), Warning);
+                        return;
+                    }
+                    skipped = blocked.Count;
+                    entries = entries.Except(blocked).ToList();
+                }
+
+                int wasComplete = entries.Count(_page.IsComplete);
                 bool saved = _page.ApplyFlag(entries, flag, on, this);
                 RefreshRows(entries);   // also puts a box back when the file could not be saved
                 if (!saved) return;
+                int cleared = flag == Flag.Complete ? 0 : wasComplete - entries.Count(_page.IsComplete);
                 string who = entries.Count == 1 ? Describe(entries[0]) : Lang.F("{0} students", entries.Count.ToString("N0"));
                 string done = flag == Flag.Contacted
                     ? (on ? Lang.F("Marked {0} as contacted.", who) : Lang.F("Marked {0} as not contacted.", who))
+                    : flag == Flag.Complete
+                    ? (on ? Lang.F("Marked {0} as complete.", who) : Lang.F("Marked {0} as not complete.", who))
                     : (on ? Lang.F("Marked the photo of {0} as ready.", who) : Lang.F("Marked the photo of {0} as not ready.", who));
-                SetStatus(done, Success);
+                if (skipped > 0)
+                    done += "  " + Lang.F("{0} skipped: not contacted or photo not ready yet.", skipped.ToString("N0"));
+                if (cleared > 0)
+                    done += "  " + Lang.F("Complete cleared for {0}.", cleared.ToString("N0"));
+                SetStatus(done, skipped > 0 ? Warning : Success);
             }
 
             /// <summary>Shows the saved checks of these students. A row that no longer matches a filter stays until the list is shown again.</summary>
@@ -394,20 +504,25 @@ namespace NPIC_CARD_APP
                         row.Cells["ContactedAt"].Value = ContactedText(c);
                         row.Cells["PhotoReady"].Value = _page.IsPhotoReady(e);
                         row.Cells["PhotoReady"].ToolTipText = PhotoReadyTip(e, c);
+                        row.Cells["Complete"].Value = c != null && c.Complete;
+                        UpdateCompleteCell(row, e, c);
                     }
                 }
                 finally { _filling = false; }
                 _grid.Invalidate();
             }
 
-            /// <summary>Space ticks / clears Contacted, Ctrl+Space Photo ready, for every selected row (cleared when all are ticked).</summary>
+            /// <summary>
+            /// Space ticks / clears Contacted, Ctrl+Space Photo ready, Shift+Space Complete, for every selected row (cleared when all are ticked).
+            /// </summary>
             private void GridKeyDown(object sender, KeyEventArgs e)
             {
-                if (e.KeyCode != Keys.Space || (e.Modifiers != Keys.None && e.Modifiers != Keys.Control)) return;
+                if (e.KeyCode != Keys.Space || (e.Modifiers != Keys.None && e.Modifiers != Keys.Control && e.Modifiers != Keys.Shift)) return;
                 List<Entry> list = SelectedEntries().Where(x => x.Id.Length > 0).ToList();
                 if (list.Count == 0) return;
                 e.Handled = e.SuppressKeyPress = true;
-                if (e.Modifiers == Keys.Control)
+                if (e.Modifiers == Keys.Shift) SetFlag(list, Flag.Complete, !list.All(_page.IsComplete));
+                else if (e.Modifiers == Keys.Control)
                 {
                     List<Entry> manual = list.Where(x => !x.HasPhoto).ToList();   // a photo in the folder is always ready
                     SetFlag(manual.Count > 0 ? manual : list, Flag.PhotoReady, !manual.All(_page.IsPhotoReady));
@@ -421,7 +536,7 @@ namespace NPIC_CARD_APP
                 if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
                 string col = _grid.Columns[e.ColumnIndex].Name;
                 if (col == "Note") EditNote();
-                else if (col != "Contacted" && col != "PhotoReady") CopyCell(e.RowIndex, e.ColumnIndex);
+                else if (!IsCheckColumn(col)) CopyCell(e.RowIndex, e.ColumnIndex);
             }
 
             private void EditNote()
@@ -446,6 +561,9 @@ namespace NPIC_CARD_APP
                 menu.Items.Add(new ToolStripSeparator());
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Mark Photo Ready") + "\tCtrl+Space", () => SetFlag(SelectedEntries(), Flag.PhotoReady, true)));
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Mark Photo Not Ready"), () => SetFlag(SelectedEntries(), Flag.PhotoReady, false)));
+                menu.Items.Add(new ToolStripSeparator());
+                menu.Items.Add(ThemedMenu.Item(Lang.T("Mark as Complete") + "\tShift+Space", () => SetFlag(SelectedEntries(), Flag.Complete, true)));
+                menu.Items.Add(ThemedMenu.Item(Lang.T("Mark as Not Complete"), () => SetFlag(SelectedEntries(), Flag.Complete, false)));
                 menu.Items.Add(new ToolStripSeparator());
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Edit Note") + "\tF2", EditNote));
                 menu.Opening += (s, e) => e.Cancel = _grid.SelectedRows.Count == 0;

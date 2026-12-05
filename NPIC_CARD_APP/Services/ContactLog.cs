@@ -18,19 +18,23 @@ namespace NPIC_CARD_APP.Services
         /// <summary>Ticked by hand when the student's photo is ready (e.g. sent, checked, good to print).</summary>
         public bool PhotoReady { get; set; }
         public DateTime? PhotoReadyAt { get; set; }
+        /// <summary>Ticked by hand when everything for the student is done (e.g. card printed and handed over).</summary>
+        public bool Complete { get; set; }
+        public DateTime? CompleteAt { get; set; }
 
-        /// <summary>True when there is nothing left to keep: not contacted, photo not ready and no note.</summary>
-        public bool IsEmpty { get { return !Contacted && !PhotoReady && string.IsNullOrWhiteSpace(Note); } }
+        /// <summary>True when there is nothing left to keep: not contacted, photo not ready, not complete and no note.</summary>
+        public bool IsEmpty { get { return !Contacted && !PhotoReady && !Complete && string.IsNullOrWhiteSpace(Note); } }
     }
 
     /// <summary>
-    /// The Contacted and Photo ready checks and the note of each student, by NPIC-ID, kept in student-contacts.csv in the data folder of the
-    /// workspace in use (UTF-8 with BOM, so Excel shows Khmer notes correctly). Backed up with the rest of the data folder.
+    /// The Contacted, Photo ready and Complete checks and the note of each student, by NPIC-ID, kept in student-contacts.csv in the data
+    /// folder of the workspace in use (UTF-8 with BOM, so Excel shows Khmer notes correctly). Backed up with the rest of the data folder.
     /// </summary>
     public static class ContactLog
     {
         private const string DateFormat = "yyyy-MM-dd HH:mm:ss";
-        private static readonly string[] Columns = { "NPIC-ID", "Contacted", "ContactedAt", "Note", "User", "PhotoReady", "PhotoReadyAt" };
+        private static readonly string[] Columns =
+            { "NPIC-ID", "Contacted", "ContactedAt", "Note", "User", "PhotoReady", "PhotoReadyAt", "Complete", "CompleteAt" };
         private static readonly Encoding Utf8Bom = new UTF8Encoding(true);
 
         public static string FilePath
@@ -65,7 +69,9 @@ namespace NPIC_CARD_APP.Services
                     Note = Get(v, 3),
                     User = Get(v, 4),
                     PhotoReady = IsYes(Get(v, 5)),   // older files have no PhotoReady columns: not ready
-                    PhotoReadyAt = ParseDate(Get(v, 6))
+                    PhotoReadyAt = ParseDate(Get(v, 6)),
+                    Complete = IsYes(Get(v, 7)),     // older files have no Complete columns: not complete
+                    CompleteAt = ParseDate(Get(v, 8))
                 };
                 if (!r.IsEmpty) map[id] = r;
             }
@@ -86,7 +92,9 @@ namespace NPIC_CARD_APP.Services
                   .Append(Escape(OneLine(r.Note))).Append(',')
                   .Append(Escape(r.User ?? "")).Append(',')
                   .Append(r.PhotoReady ? "yes" : "no").Append(',')
-                  .Append(r.PhotoReadyAt.HasValue ? r.PhotoReadyAt.Value.ToString(DateFormat, CultureInfo.InvariantCulture) : "").Append("\r\n");
+                  .Append(r.PhotoReadyAt.HasValue ? r.PhotoReadyAt.Value.ToString(DateFormat, CultureInfo.InvariantCulture) : "").Append(',')
+                  .Append(r.Complete ? "yes" : "no").Append(',')
+                  .Append(r.CompleteAt.HasValue ? r.CompleteAt.Value.ToString(DateFormat, CultureInfo.InvariantCulture) : "").Append("\r\n");
             }
 
             string path = FilePath;

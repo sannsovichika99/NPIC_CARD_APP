@@ -128,8 +128,8 @@ namespace NPIC_CARD_APP
             A("Copy their phone, English name or NPIC-ID, and tick who you contacted",
                 "ចម្លងលេខទូរស័ព្ទ ឈ្មោះអង់គ្លេស ឬអត្តលេខ ហើយធីកអ្នកដែលបានទាក់ទង");
             A("{0} of {1} student(s)", "និស្សិត {0} ក្នុងចំណោម {1}");
-            A("Space ticks Contacted, Ctrl+Space Photo ready, F2 writes a note. Right-click for more.",
-                "Space ធីក បានទាក់ទង, Ctrl+Space ធីក រូបថតរួចរាល់, F2 សរសេរកំណត់ចំណាំ។ ចុចកណ្ដុរស្ដាំសម្រាប់ជម្រើសបន្ថែម។");
+            A("Space ticks Contacted, Ctrl+Space Photo ready, Shift+Space Complete, F2 writes a note. Right-click for more.",
+                "Space ធីក បានទាក់ទង, Ctrl+Space ធីក រូបថតរួចរាល់, Shift+Space ធីក បានបញ្ចប់, F2 សរសេរកំណត់ចំណាំ។ ចុចកណ្ដុរស្ដាំសម្រាប់ជម្រើសបន្ថែម។");
             A("Search ID, name or phone…  (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ ឬលេខទូរស័ព្ទ…  (Ctrl+F)");
             A("Read the Excel files again (F5)", "អានឯកសារ Excel ម្ដងទៀត (F5)");
             A("Excel file", "ឯកសារ Excel");
@@ -190,7 +190,30 @@ namespace NPIC_CARD_APP
             A("Marked the photo of {0} as not ready.", "បានសម្គាល់រូបថតរបស់ {0} ថាមិនទាន់រួចរាល់។");
             A("No photo is marked ready here yet.", "មិនទាន់មានរូបថតណាមួយត្រូវបានសម្គាល់ថារួចរាល់នៅទីនេះទេ។");
             A("Every photo here is marked ready.", "រូបថតទាំងអស់នៅទីនេះត្រូវបានសម្គាល់ថារួចរាល់ហើយ។");
-            A("Cannot read the contact list: {0}", "មិនអាចអានបញ្ជីទំនាក់ទំនងបានទេ៖ {0}");
+            A("Complete", "បានបញ្ចប់");
+            A("Not complete", "មិនទាន់បញ្ចប់");
+            A("{0} of {1} complete", "បានបញ្ចប់ {0} ក្នុងចំណោម {1}");
+            A("Show every student, or only those who are / are not complete yet (the Complete check)",
+                "បង្ហាញនិស្សិតទាំងអស់ ឬតែអ្នកដែលបាន / មិនទាន់បញ្ចប់ (សញ្ញាធីក បានបញ្ចប់)");
+            A("Tick when the student is done: Contacted and Photo ready must be ticked first (click, or Shift+Space for the selected rows)",
+                "ធីកនៅពេលនិស្សិតបានបញ្ចប់៖ ត្រូវធីក បានទាក់ទង និង រូបថតរួចរាល់ ជាមុនសិន (ចុច ឬ Shift+Space សម្រាប់ជួរដែលបានជ្រើស)");
+            A("Tick Contacted and Photo ready first", "សូមធីក បានទាក់ទង និង រូបថតរួចរាល់ ជាមុនសិន");
+            A("Tick Contacted and Photo ready first: then the students can be marked complete.",
+                "សូមធីក បានទាក់ទង និង រូបថតរួចរាល់ ជាមុនសិន៖ បន្ទាប់មកទើបអាចសម្គាល់និស្សិតថាបានបញ្ចប់។");
+            A("not contacted and photo not ready", "មិនទាន់ទាក់ទង ហើយរូបថតមិនទាន់រួចរាល់");
+            A("not contacted yet", "មិនទាន់ទាក់ទងនៅឡើយ");
+            A("photo not ready yet", "រូបថតមិនទាន់រួចរាល់នៅឡើយ");
+            A("{0} cannot be marked complete: {1}.", "មិនអាចសម្គាល់ {0} ថាបានបញ្ចប់បានទេ៖ {1}។");
+            A("{0} skipped: not contacted or photo not ready yet.", "រំលង {0}៖ មិនទាន់ទាក់ទង ឬរូបថតមិនទាន់រួចរាល់។");
+            A("Complete cleared for {0}.", "បានដក បានបញ្ចប់ ចេញសម្រាប់ {0}។");
+            A("Complete since {0}", "បានបញ្ចប់តាំងពី {0}");
+            A("Mark as Complete", "សម្គាល់ថាបានបញ្ចប់");
+            A("Mark as Not Complete", "សម្គាល់ថាមិនទាន់បញ្ចប់");
+            A("Marked {0} as complete.", "បានសម្គាល់ {0} ថាបានបញ្ចប់។");
+            A("Marked {0} as not complete.", "បានសម្គាល់ {0} ថាមិនទាន់បញ្ចប់។");
+            A("Every student here is complete.", "និស្សិតទាំងអស់នៅទីនេះបានបញ្ចប់ហើយ។");
+            A("No student here is marked complete yet.", "មិនទាន់មាននិស្សិតណាមួយនៅទីនេះត្រូវបានសម្គាល់ថាបានបញ្ចប់ទេ។");
+            A("Cannot read the contact list: {0}","មិនអាចអានបញ្ជីទំនាក់ទំនងបានទេ៖ {0}");
             A("Could not save the contact list:", "មិនអាចរក្សាទុកបញ្ជីទំនាក់ទំនងបានទេ៖");
             A("Every student here has been contacted.", "និស្សិតទាំងអស់នៅទីនេះត្រូវបានទាក់ទងហើយ។");
             A("Nobody here has been contacted yet.", "មិនទាន់មាននរណាម្នាក់នៅទីនេះត្រូវបានទាក់ទងនៅឡើយទេ។");

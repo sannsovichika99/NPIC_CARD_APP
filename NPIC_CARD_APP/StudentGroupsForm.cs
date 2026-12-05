@@ -17,7 +17,7 @@ namespace NPIC_CARD_APP
     /// Report menu → Student Groups by File: one line per workbook of the Excel Files folder (and "All files", where an NPIC-ID
     /// already in an earlier file counts once, like Load All Students), with its counts. Double-click a file, press Enter or
     /// click View Students… to open its student list in a popup of its own (<see cref="StudentListForm"/>, the second file
-    /// of this class): copy Phone / Name (English) / NPIC-ID, tick Contacted and Photo ready, write a note.
+    /// of this class): copy Phone / Name (English) / NPIC-ID, tick Contacted, Photo ready and Complete, write a note.
     /// The phone is the first column whose header names a phone: Phone, Phone Number, Tel, Mobile, Contact, ទូរស័ព្ទ…
     /// The checks and notes are saved in student-contacts.csv (<see cref="ContactLog"/>).
     /// </summary>
@@ -44,7 +44,7 @@ namespace NPIC_CARD_APP
         };
 
         /// <summary>The check boxes of the student list that are saved in <see cref="ContactLog"/>.</summary>
-        private enum Flag { Contacted, PhotoReady }
+        private enum Flag { Contacted, PhotoReady, Complete }
 
         // ===================== Data =====================
         /// <summary>One student of a workbook.</summary>
@@ -129,6 +129,7 @@ namespace NPIC_CARD_APP
             AddNumberColumn(_groupGrid, "NoPhoto", Lang.T("No photo"), 82);
             AddNumberColumn(_groupGrid, "Contacted", Lang.T("Contacted"), 86);
             AddNumberColumn(_groupGrid, "PhotoReady", Lang.T("Photo ready"), 92);
+            AddNumberColumn(_groupGrid, "Complete", Lang.T("Complete"), 86);
             foreach (DataGridViewColumn c in _groupGrid.Columns) c.SortMode = DataGridViewColumnSortMode.NotSortable;
 
             _lblEmpty = new Label
@@ -281,7 +282,8 @@ namespace NPIC_CARD_APP
             int select = 0;
             foreach (Group g in _groups)
             {
-                int i = _groupGrid.Rows.Add(g.Name, g.Students.Count, g.WithPhone, g.WithoutPhoto, ContactedCount(g), PhotoReadyCount(g));
+                int i = _groupGrid.Rows.Add(g.Name, g.Students.Count, g.WithPhone, g.WithoutPhoto, ContactedCount(g), PhotoReadyCount(g),
+                                           CompleteCount(g));
                 DataGridViewRow row = _groupGrid.Rows[i];
                 row.Tag = g;
                 if (g.IsTotal)
@@ -323,6 +325,7 @@ namespace NPIC_CARD_APP
                 if (g == null) continue;
                 row.Cells["Contacted"].Value = ContactedCount(g);
                 row.Cells["PhotoReady"].Value = PhotoReadyCount(g);
+                row.Cells["Complete"].Value = CompleteCount(g);
             }
         }
 
@@ -338,6 +341,7 @@ namespace NPIC_CARD_APP
             Group all = _groups.LastOrDefault();
             if (all != null) parts.Add(Lang.F("{0} of {1} contacted", ContactedCount(all).ToString("N0"), all.Students.Count.ToString("N0")));
             if (all != null) parts.Add(Lang.F("{0} photo(s) ready", PhotoReadyCount(all).ToString("N0")));
+            if (all != null) parts.Add(Lang.F("{0} of {1} complete", CompleteCount(all).ToString("N0"), all.Students.Count.ToString("N0")));
             if (_contactError != null) parts.Add(Lang.F("Cannot read the contact list: {0}", FirstLine(_contactError)));
             string photo = string.IsNullOrEmpty(_photoFolder) ? Lang.T("No photo folder is chosen (Card → Photo Folder…)")
                          : Directory.Exists(_photoFolder) ? Lang.F("Photo folder: {0}", _photoFolder)
@@ -357,9 +361,9 @@ namespace NPIC_CARD_APP
                 e.CellStyle.ForeColor = g.PhoneColumn == null ? Warning : g.WithPhone == g.Students.Count ? Success : TextMain;
             else if (col == "NoPhoto")
                 e.CellStyle.ForeColor = g.WithoutPhoto == 0 ? Success : Danger;
-            else if (col == "PhotoReady" || col == "Contacted")
+            else if (col == "PhotoReady" || col == "Contacted" || col == "Complete")
             {
-                int done = col == "Contacted" ? ContactedCount(g) : PhotoReadyCount(g);
+                int done = col == "Contacted" ? ContactedCount(g) : col == "Complete" ? CompleteCount(g) : PhotoReadyCount(g);
                 e.CellStyle.ForeColor = g.Students.Count > 0 && done == g.Students.Count ? Success : done > 0 ? Accent : TextMuted;
             }
         }
@@ -407,6 +411,18 @@ namespace NPIC_CARD_APP
 
         private int PhotoReadyCount(Group g) { return g.Students.Count(IsPhotoReady); }
 
+        /// <summary>Complete: ticked by hand when everything for the student is done.</summary>
+        private bool IsComplete(Entry e)
+        {
+            ContactRecord c = ContactOf(e);
+            return c != null && c.Complete;
+        }
+
+        /// <summary>Complete can be ticked only once the student is both Contacted and Photo ready.</summary>
+        private bool CanComplete(Entry e) { return e.Id.Length > 0 && IsContacted(e) && IsPhotoReady(e); }
+
+        private int CompleteCount(Group g) { return g.Students.Count(IsComplete); }
+
         /// <summary>The record of a student, made when there is none yet (the student must have an NPIC-ID).</summary>
         private ContactRecord RecordOf(Entry e)
         {
@@ -416,13 +432,15 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>
-        /// Ticks or clears Contacted / Photo ready for the students and saves. The students must have an NPIC-ID, and for
-        /// Photo ready no photo in the folder (they are always ready). False when the file could not be written.
+        /// Ticks or clears Contacted / Photo ready / Complete for the students and saves. The students must have an NPIC-ID, and for
+        /// Photo ready no photo in the folder (they are always ready). Complete is ticked only for students who are Contacted and
+        /// Photo ready, and is cleared when one of those two is cleared. False when the file could not be written.
         /// </summary>
         private bool ApplyFlag(IEnumerable<Entry> entries, Flag flag, bool on, IWin32Window owner)
         {
             foreach (Entry e in entries)
             {
+                if (flag == Flag.Complete && on && !CanComplete(e)) continue;
                 ContactRecord c = RecordOf(e);
                 if (flag == Flag.Contacted)
                 {
@@ -430,11 +448,23 @@ namespace NPIC_CARD_APP
                     c.Contacted = on;
                     c.ContactedAt = on ? DateTime.Now : (DateTime?)null;
                 }
+                else if (flag == Flag.Complete)
+                {
+                    if (c.Complete == on) continue;
+                    c.Complete = on;
+                    c.CompleteAt = on ? DateTime.Now : (DateTime?)null;
+                }
                 else
                 {
                     if (c.PhotoReady == on) continue;
                     c.PhotoReady = on;
                     c.PhotoReadyAt = on ? DateTime.Now : (DateTime?)null;
+                }
+                if (c.Complete && !CanComplete(e))
+                {
+                    // No longer Contacted or Photo ready: no longer complete either.
+                    c.Complete = false;
+                    c.CompleteAt = null;
                 }
                 c.User = Environment.UserName;
             }
