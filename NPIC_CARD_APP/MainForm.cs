@@ -358,6 +358,8 @@ namespace NPIC_CARD_APP
             report.DropDownItems.Add(new ToolStripSeparator());
             AddCommand(report, "Student Groups by File…", Theme.IcoGroup, ShowStudentGroups, "Ctrl+Shift+4",
                 "The students of each Excel file, with buttons to copy their phone, English name or NPIC-ID (Ctrl+Shift+4)");
+            AddCommand(report, "Card Stock…", Theme.IcoList, ShowCardStock, "Ctrl+Shift+5",
+                "Card lanyards, card holders, blank and back-printed cards in stock, and the cards the students received (Ctrl+Shift+5)");
 
             ToolStripMenuItem app = TopMenu("App");
             AddCommand(app, "Mobile App…", Theme.IcoPhone, ShowMobileLink, "Ctrl+Shift+M",
@@ -3138,6 +3140,7 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Shift | Keys.D2: ShowStudentReport(StudentReportMode.ByFile); return true;
                 case Keys.Control | Keys.Shift | Keys.D3: ShowStudentReport(StudentReportMode.ByFaculty); return true;
                 case Keys.Control | Keys.Shift | Keys.D4: ShowStudentGroups(); return true;
+                case Keys.Control | Keys.Shift | Keys.D5: ShowCardStock(); return true;
                 case Keys.Control | Keys.Shift | Keys.M: ShowMobileLink(); return true;
                 case Keys.Control | Keys.Shift | Keys.I: ShowHelp(HelpForm.Page.SystemInfo); return true;
                 case Keys.Control | Keys.U: ShowUpdates(); return true;
@@ -3903,6 +3906,13 @@ namespace NPIC_CARD_APP
         private void ShowStudentGroups()
         {
             using (var form = new StudentGroupsForm(_settings))
+                form.ShowDialog(this);
+        }
+
+        /// <summary>Report → Card Stock: lanyards, holders and cards in stock, and the cards the students received.</summary>
+        private void ShowCardStock()
+        {
+            using (var form = new CardStockForm())
                 form.ShowDialog(this);
         }
 

@@ -371,7 +371,7 @@ namespace NPIC_CARD_APP
                 bool locked = !complete && !_page.CanComplete(e);
                 cell.ReadOnly = locked || e.Id.Length == 0;
                 cell.ToolTipText = complete && c.CompleteAt.HasValue
-                    ? Lang.F("Complete since {0}", AppDate.FormatWithTime(c.CompleteAt.Value))
+                    ? Lang.F("Complete since {0}", AppDate.FormatWithTime(c.CompleteAt.Value)) + "\n" + CardStockForm.ReceivedText(c)
                     : locked ? Lang.T("Tick Contacted and Photo ready first") : "";
             }
 
@@ -470,8 +470,27 @@ namespace NPIC_CARD_APP
                     entries = entries.Except(blocked).ToList();
                 }
 
+                // Complete: ask what the students received (card, lanyard, holder from Card Stock); Cancel ticks nothing.
+                string received = null;
+                if (flag == Flag.Complete && on)
+                {
+                    List<Entry> newly = entries.Where(e => !_page.IsComplete(e)).ToList();
+                    if (newly.Count > 0)
+                    {
+                        string whoNew = newly.Count == 1 ? Describe(newly[0]) : Lang.F("{0} students", newly.Count.ToString("N0"));
+                        List<StockItem> items = CardReceivedPrompt.Ask(this, whoNew, newly.Count, _page._contacts.Values);
+                        if (items == null)
+                        {
+                            RefreshRows(entries);   // the box goes back to unticked
+                            SetStatus(Lang.T("Not marked complete: cancelled."), TextMuted);
+                            return;
+                        }
+                        received = CardStock.ReceivedCode(items);
+                    }
+                }
+
                 int wasComplete = entries.Count(_page.IsComplete);
-                bool saved = _page.ApplyFlag(entries, flag, on, this);
+                bool saved = _page.ApplyFlag(entries, flag, on, this, received);
                 RefreshRows(entries);   // also puts a box back when the file could not be saved
                 if (!saved) return;
                 int cleared = flag == Flag.Complete ? 0 : wasComplete - entries.Count(_page.IsComplete);
@@ -485,7 +504,26 @@ namespace NPIC_CARD_APP
                     done += "  " + Lang.F("{0} skipped: not contacted or photo not ready yet.", skipped.ToString("N0"));
                 if (cleared > 0)
                     done += "  " + Lang.F("Complete cleared for {0}.", cleared.ToString("N0"));
-                SetStatus(done, skipped > 0 ? Warning : Success);
+                bool low = false;
+                if (flag == Flag.Complete || cleared > 0) done += StockLeft(out low);
+                SetStatus(done, skipped > 0 || low ? Warning : Success);
+            }
+
+            /// <summary>
+            /// "  Stock left: …" after a Complete check changed (each student takes what was chosen in the Card Received popup,
+            /// see Report → Card Stock); "" when no stock was entered yet or the stock list cannot be read.
+            /// </summary>
+            private string StockLeft(out bool low)
+            {
+                low = false;
+                List<StockEntry> ledger;
+                try { ledger = CardStock.Load(); }
+                catch (Exception ex) when (IsFileError(ex)) { return ""; }
+                if (ledger.Count == 0) return "";
+                StockSummary s = CardStock.Summarize(ledger, _page._contacts.Values);
+                low = s.Lanyards < 0 || s.Holders < 0 || s.BackPrinted < 0;
+                return "  " + Lang.F("Stock left: {0} lanyard(s), {1} holder(s), {2} back-printed card(s).",
+                    s.Lanyards.ToString("N0"), s.Holders.ToString("N0"), s.BackPrinted.ToString("N0"));
             }
 
             /// <summary>Shows the saved checks of these students. A row that no longer matches a filter stays until the list is shown again.</summary>

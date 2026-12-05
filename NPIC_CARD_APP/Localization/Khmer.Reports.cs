@@ -232,6 +232,102 @@ namespace NPIC_CARD_APP
             A("Nothing copied: none of these students has a phone number (is there a Phone column in the Excel file?)",
                 "មិនបានចម្លងអ្វីទេ៖ គ្មាននិស្សិតណាមួយមានលេខទូរស័ព្ទ (តើឯកសារ Excel មានជួរឈរ Phone ទេ?)");
             A("Nothing copied: the column is blank for these students.", "មិនបានចម្លងអ្វីទេ៖ ជួរឈរនេះទទេសម្រាប់និស្សិតទាំងនេះ។");
+            A("Stock left: {0} lanyard(s), {1} holder(s), {2} back-printed card(s).",
+                "ស្តុកនៅសល់៖ ខ្សែរកាត {0} សំបកកាត {1} កាតព្រីនខាងក្រោយ {2}។");
+
+            // ---- Card Stock (CardStockForm) ----
+            A("Card Stock…", "ស្តុកកាត…");
+            A("Card lanyards, card holders, blank and back-printed cards in stock, and the cards the students received (Ctrl+Shift+5)",
+                "ខ្សែរកាត សំបកកាត កាតមិនទាន់ព្រីន និងកាតព្រីនខាងក្រោយ ដែលនៅក្នុងស្តុក និងកាតដែលសិស្សបានទទួល (Ctrl+Shift+5)");
+            A("Card Stock", "ស្តុកកាត");
+            A("Lanyards, holders and cards in stock, and the cards the students received",
+                "ខ្សែរកាត សំបកកាត និងកាតក្នុងស្តុក និងកាតដែលសិស្សបានទទួល");
+            A("Add Stock…", "បន្ថែមស្តុក…");
+            A("Print Backs…", "ព្រីនខាងក្រោយ…");
+            A("Stock Count…", "រាប់ស្តុក…");
+            A("Every change", "ការប្រែប្រួលទាំងអស់");
+            A("Stock changes", "ការប្រែប្រួលស្តុក");
+            A("Cards received", "កាតដែលសិស្សបានទទួល");
+            A("Lanyards, holders or blank cards received, or taken out when damaged or lost (Ctrl+N)",
+                "ខ្សែរកាត សំបកកាត ឬកាតមិនទាន់ព្រីន ដែលបានទទួល ឬដកចេញពេលខូច ឬបាត់ (Ctrl+N)");
+            A("Blank cards whose back was printed: they move from Blank cards to Back-printed cards (Ctrl+B)",
+                "កាតដែលបានព្រីនខាងក្រោយ៖ ផ្លាស់ពី កាតមិនទាន់ព្រីន ទៅ កាតព្រីនខាងក្រោយ (Ctrl+B)");
+            A("Set an item to the number counted by hand (Ctrl+K)", "កំណត់ចំនួនតាមការរាប់ផ្ទាល់ដៃ (Ctrl+K)");
+            A("Read the stock and the Complete checks again (F5)", "អានស្តុក និងសញ្ញាធីក បានបញ្ចប់ ម្ដងទៀត (F5)");
+            A("Card lanyards", "ខ្សែរកាត");
+            A("Card holders", "សំបកកាត");
+            A("Blank cards", "កាតមិនទាន់ព្រីន");
+            A("Back-printed cards", "កាតព្រីនខាងក្រោយ");
+            A("Finished cards", "កាតព្រីនរួចរាល់");
+            A("in stock", "នៅក្នុងស្តុក");
+            A("not printed yet", "មិនទាន់ព្រីន");
+            A("back printed, waiting for the front", "ព្រីនខាងក្រោយហើយ រង់ចាំព្រីនខាងមុខ");
+            A("front + back, received by the student", "មុខ + ក្រោយ + សិស្សទទួលបាន");
+            A("below zero: check with Stock Count…", "តិចជាងសូន្យ៖ សូមពិនិត្យដោយ រាប់ស្តុក…");
+            A("Stock item", "សម្ភារៈ");
+            A("In / out", "ចូល / ចេញ");
+            A("Delete Change", "លុបការប្រែប្រួល");
+            A("Remove the selected change from the stock, e.g. one entered by mistake (Delete). " +
+              "A card received is cleared with the Complete check in Student Groups by File.",
+                "លុបការប្រែប្រួលដែលបានជ្រើសចេញពីស្តុក ឧ. បញ្ចូលខុស (Delete)។ " +
+                "កាតដែលសិស្សបានទទួល ត្រូវដកដោយដកសញ្ញាធីក បានបញ្ចប់ ក្នុង ក្រុមនិស្សិតតាមឯកសារ។");
+            A("Card received", "សិស្សទទួលកាត");
+            A("nothing from the stock", "គ្មានអ្វីពីស្តុក");
+            A("Received by {0}", "ទទួលដោយ {0}");
+            A("One of each item received", "សម្ភារៈនីមួយៗ ១");
+
+            // ---- Card Received popup (ticking Complete in the student list) ----
+            A("Card Received", "សិស្សទទួលកាត");
+            A("What did the student receive? It is taken out of the card stock.",
+                "តើសិស្សទទួលបានអ្វីខ្លះ? វានឹងត្រូវដកចេញពីស្តុកកាត។");
+            A("What did each of the {0} students receive? It is taken out of the card stock.",
+                "តើសិស្សទាំង {0} នាក់ម្នាក់ៗទទួលបានអ្វីខ្លះ? វានឹងត្រូវដកចេញពីស្តុកកាត។");
+            A("In stock  →  after", "ក្នុងស្តុក  →  ក្រោយដក");
+            A("No stock entered yet: enter it in Report → Card Stock… (the counts then start from there).",
+                "មិនទាន់បញ្ចូលស្តុកនៅឡើយ៖ សូមបញ្ចូលក្នុង របាយការណ៍ → ស្តុកកាត… (ចំនួននឹងចាប់ផ្ដើមពីទីនោះ)។");
+            A("Not enough in stock: {0}. The student can still be marked complete; correct the stock in Report → Card Stock….",
+                "ស្តុកមិនគ្រប់៖ {0}។ នៅតែអាចសម្គាល់សិស្សថាបានបញ្ចប់បាន សូមកែស្តុកក្នុង របាយការណ៍ → ស្តុកកាត…។");
+            A("Nothing ticked: the student is marked complete, with no lanyard or holder taken out of the stock.",
+                "មិនបានធីកអ្វីទេ៖ សិស្សត្រូវបានសម្គាល់ថាបានបញ្ចប់ ដោយមិនដកខ្សែរកាត ឬសំបកកាតចេញពីស្តុកទេ។");
+            A("Clear the Complete check later to put these items back in the stock.",
+                "ដកសញ្ញាធីក បានបញ្ចប់ ពេលក្រោយ ដើម្បីដាក់សម្ភារៈទាំងនេះត្រឡប់ចូលស្តុកវិញ។");
+            A("Not marked complete: cancelled.", "មិនបានសម្គាល់ថាបានបញ្ចប់ទេ៖ បានបោះបង់។");
+            A("No student has received a card yet.\nTick Complete in Report → Student Groups by File when a student receives the card.",
+                "មិនទាន់មានសិស្សណាទទួលកាតនៅឡើយទេ។\nធីក បានបញ្ចប់ ក្នុង របាយការណ៍ → ក្រុមនិស្សិតតាមឯកសារ នៅពេលសិស្សទទួលកាត។");
+            A("No stock yet.\nClick Add Stock… to enter the lanyards, holders and blank cards you have.",
+                "មិនទាន់មានស្តុកនៅឡើយទេ។\nចុច បន្ថែមស្តុក… ដើម្បីបញ្ចូលខ្សែរកាត សំបកកាត និងកាតមិនទាន់ព្រីនដែលអ្នកមាន។");
+            A("A student ticked Complete in Student Groups by File takes a back-printed card, and the lanyard and holder chosen in the popup.",
+                "សិស្សដែលធីក បានបញ្ចប់ ក្នុង ក្រុមនិស្សិតតាមឯកសារ ប្រើកាតព្រីនខាងក្រោយ 1 និងខ្សែរកាត សំបកកាត ដែលបានជ្រើសក្នុងផ្ទាំងលោត។");
+            A("Below zero: {0}. More cards were received than stocked: enter the stock with Add Stock… or Stock Count….",
+                "តិចជាងសូន្យ៖ {0}។ សិស្សទទួលកាតច្រើនជាងស្តុក៖ សូមបញ្ចូលស្តុកដោយ បន្ថែមស្តុក… ឬ រាប់ស្តុក…។");
+            A("Stock file: {0}", "ឯកសារស្តុក៖ {0}");
+            A("Cannot read the stock list: {0}", "មិនអាចអានបញ្ជីស្តុកបានទេ៖ {0}");
+            A("Could not save the stock list:\n\n{0}", "មិនអាចរក្សាទុកបញ្ជីស្តុកបានទេ៖\n\n{0}");
+            A("Delete this change from the stock?\n\n{0}", "លុបការប្រែប្រួលនេះចេញពីស្តុកឬ?\n\n{0}");
+            A("Add Stock", "បន្ថែមស្តុក");
+            A("Print Backs", "ព្រីនខាងក្រោយ");
+            A("Stock Count", "រាប់ស្តុក");
+            A("Lanyards, holders or blank cards received, or taken out", "ខ្សែរកាត សំបកកាត ឬកាតមិនទាន់ព្រីន ដែលបានទទួល ឬដកចេញ");
+            A("Blank cards whose back was printed", "កាតដែលបានព្រីនខាងក្រោយ");
+            A("Set an item to the number counted by hand", "កំណត់ចំនួនតាមការរាប់ផ្ទាល់ដៃ");
+            A("Received: add to the stock", "បានទទួល៖ បន្ថែមចូលស្តុក");
+            A("Damaged or lost: take out of the stock", "ខូច ឬបាត់៖ ដកចេញពីស្តុក");
+            A("Note (optional)", "កំណត់សម្គាល់ (មិនចាំបាច់)");
+            A("Counted now", "ចំនួនរាប់បានឥឡូវ");
+            A("Cards printed", "ចំនួនកាតបានព្រីន");
+            A("How many", "ចំនួន");
+            A("What happened", "ប្រភេទ");
+            A("Set Count", "កំណត់ចំនួន");
+            A("In stock now: {0} blank card(s), {1} back-printed card(s)", "ក្នុងស្តុកឥឡូវ៖ កាតមិនទាន់ព្រីន {0} កាតព្រីនខាងក្រោយ {1}");
+            A("In stock now: {0}", "ក្នុងស្តុកឥឡូវ៖ {0}");
+            A("Only {0} blank card(s) in stock: add the blank cards first (Add Stock…).",
+                "មានកាតមិនទាន់ព្រីនតែ {0} ក្នុងស្តុក៖ សូមបន្ថែមកាតជាមុនសិន (បន្ថែមស្តុក…)។");
+            A("Back printed", "បានព្រីនខាងក្រោយ");
+            A("{0}: the count is the same as the stock, nothing to change.", "{0}៖ ចំនួនរាប់ដូចស្តុក គ្មានអ្វីត្រូវប្ដូរទេ។");
+            A("Stock count: {0}", "រាប់ស្តុក៖ {0}");
+            A("Only {0} in stock: {1}.", "មានតែ {0} ក្នុងស្តុក៖ {1}។");
+            A("Damaged or lost", "ខូច ឬបាត់");
+            A("Received", "បានទទួល");
         }
     }
 }

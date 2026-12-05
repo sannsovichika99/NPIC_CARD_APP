@@ -434,9 +434,11 @@ namespace NPIC_CARD_APP
         /// <summary>
         /// Ticks or clears Contacted / Photo ready / Complete for the students and saves. The students must have an NPIC-ID, and for
         /// Photo ready no photo in the folder (they are always ready). Complete is ticked only for students who are Contacted and
-        /// Photo ready, and is cleared when one of those two is cleared. False when the file could not be written.
+        /// Photo ready, and is cleared when one of those two is cleared. <paramref name="received"/> is what the students ticked
+        /// Complete received (<see cref="CardStock.ReceivedCode"/>, chosen in <see cref="CardReceivedPrompt"/>).
+        /// False when the file could not be written.
         /// </summary>
-        private bool ApplyFlag(IEnumerable<Entry> entries, Flag flag, bool on, IWin32Window owner)
+        private bool ApplyFlag(IEnumerable<Entry> entries, Flag flag, bool on, IWin32Window owner, string received = null)
         {
             foreach (Entry e in entries)
             {
@@ -453,6 +455,7 @@ namespace NPIC_CARD_APP
                     if (c.Complete == on) continue;
                     c.Complete = on;
                     c.CompleteAt = on ? DateTime.Now : (DateTime?)null;
+                    c.Received = on ? received : null;
                 }
                 else
                 {
@@ -465,6 +468,7 @@ namespace NPIC_CARD_APP
                     // No longer Contacted or Photo ready: no longer complete either.
                     c.Complete = false;
                     c.CompleteAt = null;
+                    c.Received = null;
                 }
                 c.User = Environment.UserName;
             }

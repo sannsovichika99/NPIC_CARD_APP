@@ -21,6 +21,11 @@ namespace NPIC_CARD_APP.Services
         /// <summary>Ticked by hand when everything for the student is done (e.g. card printed and handed over).</summary>
         public bool Complete { get; set; }
         public DateTime? CompleteAt { get; set; }
+        /// <summary>
+        /// What the student received when ticked Complete, chosen in the popup (Card Stock item codes, see
+        /// <see cref="CardStock.ReceivedItems"/>). Null for records made before the popup: the card, a lanyard and a holder.
+        /// </summary>
+        public string Received { get; set; }
 
         /// <summary>True when there is nothing left to keep: not contacted, photo not ready, not complete and no note.</summary>
         public bool IsEmpty { get { return !Contacted && !PhotoReady && !Complete && string.IsNullOrWhiteSpace(Note); } }
@@ -34,7 +39,7 @@ namespace NPIC_CARD_APP.Services
     {
         private const string DateFormat = "yyyy-MM-dd HH:mm:ss";
         private static readonly string[] Columns =
-            { "NPIC-ID", "Contacted", "ContactedAt", "Note", "User", "PhotoReady", "PhotoReadyAt", "Complete", "CompleteAt" };
+            { "NPIC-ID", "Contacted", "ContactedAt", "Note", "User", "PhotoReady", "PhotoReadyAt", "Complete", "CompleteAt", "Received" };
         private static readonly Encoding Utf8Bom = new UTF8Encoding(true);
 
         public static string FilePath
@@ -71,7 +76,8 @@ namespace NPIC_CARD_APP.Services
                     PhotoReady = IsYes(Get(v, 5)),   // older files have no PhotoReady columns: not ready
                     PhotoReadyAt = ParseDate(Get(v, 6)),
                     Complete = IsYes(Get(v, 7)),     // older files have no Complete columns: not complete
-                    CompleteAt = ParseDate(Get(v, 8))
+                    CompleteAt = ParseDate(Get(v, 8)),
+                    Received = NullIfBlank(Get(v, 9))   // older files have no Received column: everything
                 };
                 if (!r.IsEmpty) map[id] = r;
             }
@@ -94,7 +100,8 @@ namespace NPIC_CARD_APP.Services
                   .Append(r.PhotoReady ? "yes" : "no").Append(',')
                   .Append(r.PhotoReadyAt.HasValue ? r.PhotoReadyAt.Value.ToString(DateFormat, CultureInfo.InvariantCulture) : "").Append(',')
                   .Append(r.Complete ? "yes" : "no").Append(',')
-                  .Append(r.CompleteAt.HasValue ? r.CompleteAt.Value.ToString(DateFormat, CultureInfo.InvariantCulture) : "").Append("\r\n");
+                  .Append(r.CompleteAt.HasValue ? r.CompleteAt.Value.ToString(DateFormat, CultureInfo.InvariantCulture) : "").Append(',')
+                  .Append(Escape(r.Complete ? r.Received ?? "" : "")).Append("\r\n");
             }
 
             string path = FilePath;
@@ -119,6 +126,8 @@ namespace NPIC_CARD_APP.Services
         }
 
         private static string Get(List<string> values, int i) { return i < values.Count ? values[i] ?? "" : ""; }
+
+        private static string NullIfBlank(string value) { return string.IsNullOrWhiteSpace(value) ? null : value.Trim(); }
 
         /// <summary>A note is kept on one line of the file.</summary>
         private static string OneLine(string value)
