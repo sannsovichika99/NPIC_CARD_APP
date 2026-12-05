@@ -33,12 +33,16 @@ namespace NPIC_CARD_APP
             private readonly DataGridView _grid;
             private readonly Label _lblCount, _lblCopyScope, _lblEmpty, _lblStatus;
             private readonly List<Button> _copyButtons = new List<Button>();
+            private readonly Entry _select;   // the student found by NPIC-ID / RFID card, selected when the popup opens
             private bool _filling;
 
-            public StudentListForm(StudentGroupsForm page, Group group)
+            /// <param name="search">The search to start with (the Find box of the page), or null.</param>
+            /// <param name="select">The student to select when the popup opens, or null.</param>
+            public StudentListForm(StudentGroupsForm page, Group group, string search = null, Entry select = null)
             {
                 _page = page;
                 _group = group;
+                _select = select;
                 Text = Lang.F("Students — {0}", group.Name);
                 Subtitle = group.PhoneColumn == null && !group.IsTotal
                     ? Lang.T("No phone column (Phone, Tel, Mobile…) in this file")
@@ -54,8 +58,11 @@ namespace NPIC_CARD_APP
                 var tip = new ToolTip();
 
                 // ---- Toolbar: search, Show, Contact ----
-                _txtSearch = new TextBox { Width = 260, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 5, 14, 0) };
-                _txtSearch.HandleCreated += (s, e) => Lang.SetCueBanner(_txtSearch, "Search ID, name or phone…  (Ctrl+F)");
+                _txtSearch = new TextBox
+                {
+                    Width = 260, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 5, 14, 0), Text = search ?? ""
+                };
+                _txtSearch.HandleCreated += (s, e) => Lang.SetCueBanner(_txtSearch, "Search ID, RFID, name or phone…  (Ctrl+F)");
                 _txtSearch.TextChanged += (s, e) => ShowStudents();
 
                 _cboShow = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 170, Margin = new Padding(3, 4, 14, 0) };
@@ -163,6 +170,21 @@ namespace NPIC_CARD_APP
                 base.OnShown(e);
                 FitHeaders(_grid);
                 _grid.Focus();
+                SelectEntry(_select);
+            }
+
+            /// <summary>Selects and scrolls to the row of <paramref name="entry"/> (the student found from the page's Find box).</summary>
+            private void SelectEntry(Entry entry)
+            {
+                if (entry == null) return;
+                DataGridViewRow row = _grid.Rows.Cast<DataGridViewRow>().FirstOrDefault(r => r.Tag == entry);
+                if (row == null) return;
+                _grid.ClearSelection();
+                _grid.CurrentCell = row.Cells["NameEn"];
+                row.Selected = true;
+                if (!row.Displayed) _grid.FirstDisplayedScrollingRowIndex = row.Index;
+                SetStatus(string.IsNullOrEmpty(entry.Rfid) ? Lang.F("Found {0}.", Describe(entry))
+                    : Lang.F("Found {0} (RFID card {1}).", Describe(entry), entry.Rfid), Success);
             }
 
             protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -252,6 +274,9 @@ namespace NPIC_CARD_APP
                 ContactRecord c = _page.ContactOf(e);
                 foreach (string v in new[] { s.StudentId, s.NameKh, s.NameEn, e.Phone, s.Faculty, s.Level, s.Generation, e.File, c == null ? null : c.Note })
                     if (!string.IsNullOrEmpty(v) && v.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+                // The RFID card number, with or without its ':' / '-' / spaces ("04:A1:B2" also finds 04A1B2)
+                string card = CardKey(q);
+                if (card.Length >= 4 && CardKey(e.Rfid).Contains(card)) return true;
                 // "012 345 678" also finds 012345678
                 string digits = new string(q.Where(char.IsDigit).ToArray());
                 return digits.Length >= 3 && digits.Length == q.Count(ch => !char.IsWhiteSpace(ch) && ch != '-') &&

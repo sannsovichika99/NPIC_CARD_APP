@@ -20,6 +20,8 @@ namespace NPIC_CARD_APP
     /// of this class): copy Phone / Name (English) / NPIC-ID, tick Contacted, Photo ready and Complete, write a note.
     /// The phone is the first column whose header names a phone: Phone, Phone Number, Tel, Mobile, Contact, ទូរស័ព្ទ…
     /// The checks and notes are saved in student-contacts.csv (<see cref="ContactLog"/>).
+    /// The Find box takes an NPIC-ID, or the RFID card number a reader types when a card is tapped (rfid-cards.csv,
+    /// <see cref="RfidCardWriter"/>): Enter opens the student's list with the student selected.
     /// </summary>
     internal sealed partial class StudentGroupsForm : ModalForm
     {
@@ -54,6 +56,7 @@ namespace NPIC_CARD_APP
             public string File;    // workbook name
             public string Phone;   // "" when the workbook has no phone column or the cell is blank
             public bool HasPhoto;  // the photo folder has {NPIC-ID}.jpg / .jpeg / .png / .bmp
+            public string Rfid;    // the card number saved in the RFID file, "" when no card is saved yet
             public string Id { get { return (Student.StudentId ?? "").Trim(); } }
         }
 
@@ -76,8 +79,10 @@ namespace NPIC_CARD_APP
         /// <summary>Contacted / Photo ready checks and note by NPIC-ID (<see cref="ContactLog"/>, student-contacts.csv).</summary>
         private Dictionary<string, ContactRecord> _contacts = new Dictionary<string, ContactRecord>(StringComparer.OrdinalIgnoreCase);
         private string _contactError;   // student-contacts.csv could not be read
+        private string _rfidError;      // the RFID file could not be read
 
         // ===================== UI =====================
+        private readonly TextBox _txtFind;
         private readonly DataGridView _groupGrid;
         private readonly Label _lblEmpty, _lblStatus;
         private readonly Button _btnView;
@@ -97,9 +102,18 @@ namespace NPIC_CARD_APP
             KeyPreview = true;
             var tip = new ToolTip();
 
-            // ---- Toolbar ----
+            // ---- Toolbar: find a student by NPIC-ID or RFID card, Refresh ----
+            _txtFind = new TextBox { Width = 260, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 5, 6, 0) };
+            _txtFind.HandleCreated += (s, e) => Lang.SetCueBanner(_txtFind, "Find NPIC-ID or tap RFID card…  (Ctrl+F)");
+            tip.SetTip(_txtFind, "Type an NPIC-ID or tap a student's RFID card on the reader, then press Enter: " +
+                                 "the student list opens with the student selected");
+            Button btnFind = ModalUi.ToolButton("Find", (s, e) => FindStudent());
+            tip.SetTip(btnFind, "Find the student with this NPIC-ID or RFID card (Enter)");
+
             var toolbar = ModalUi.Toolbar();
             Button btnRefresh = ModalUi.ToolButton("Refresh", (s, e) => Reload());
+            toolbar.Controls.Add(_txtFind);
+            toolbar.Controls.Add(btnFind);
             toolbar.Controls.Add(btnRefresh);
             toolbar.Controls.Add(new Label
             {
@@ -179,7 +193,17 @@ namespace NPIC_CARD_APP
             switch (keyData)
             {
                 case Keys.F5: Reload(); return true;
-                case Keys.Escape: Close(); return true;
+                case Keys.Control | Keys.F: _txtFind.Focus(); _txtFind.SelectAll(); return true;
+                case Keys.Enter:
+                    // An RFID reader types the card number and then Enter, like a keyboard.
+                    if (!_txtFind.Focused) break;
+                    FindStudent();
+                    return true;
+                case Keys.Escape:
+                    // First Esc clears the Find box, the next one closes the page.
+                    if (_txtFind.Focused && _txtFind.TextLength > 0) _txtFind.Clear();
+                    else Close();
+                    return true;
             }
             return base.ProcessCmdKey(ref msg, keyData);
         }
@@ -210,6 +234,7 @@ namespace NPIC_CARD_APP
             _groups = new List<Group>();
             _duplicates = 0;
             HashSet<string> photos = StudentReportForm.PhotoIds(_photoFolder);
+            Dictionary<string, string> rfids = LoadRfids();
 
             foreach (string path in ExcelFiles(_folder))
             {
@@ -229,7 +254,12 @@ namespace NPIC_CARD_APP
                 {
                     string phone = g.PhoneColumn == null ? "" : s.Column(g.PhoneColumn).Trim();
                     string id = (s.StudentId ?? "").Trim();
-                    g.Students.Add(new Entry { Student = s, File = g.Name, Phone = phone, HasPhoto = id.Length > 0 && photos.Contains(id) });
+                    string uid;
+                    g.Students.Add(new Entry
+                    {
+                        Student = s, File = g.Name, Phone = phone, HasPhoto = id.Length > 0 && photos.Contains(id),
+                        Rfid = id.Length > 0 && rfids.TryGetValue(id, out uid) ? uid : ""
+                    });
                 }
             }
 
@@ -243,6 +273,23 @@ namespace NPIC_CARD_APP
                 all.Students.Add(e);
             }
             _groups.Add(all);
+        }
+
+        /// <summary>The saved RFID card number by NPIC-ID (the RFID file of the RFID tab); empty when it cannot be read.</summary>
+        private Dictionary<string, string> LoadRfids()
+        {
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            _rfidError = null;
+            try
+            {
+                foreach (RfidRecord r in RfidCardWriter.Load(RfidCardWriter.FilePath(_settings)))
+                {
+                    string id = (r.StudentId ?? "").Trim(), uid = (r.RfidUid ?? "").Trim();
+                    if (id.Length > 0 && uid.Length > 0) map[id] = uid;
+                }
+            }
+            catch (Exception ex) when (IsReadError(ex)) { _rfidError = ex.Message; }
+            return map;
         }
 
         /// <summary>The header of the first column that names a phone (Phone, Tel, Mobile, ទូរស័ព្ទ…), or null.</summary>
@@ -343,6 +390,7 @@ namespace NPIC_CARD_APP
             if (all != null) parts.Add(Lang.F("{0} photo(s) ready", PhotoReadyCount(all).ToString("N0")));
             if (all != null) parts.Add(Lang.F("{0} of {1} complete", CompleteCount(all).ToString("N0"), all.Students.Count.ToString("N0")));
             if (_contactError != null) parts.Add(Lang.F("Cannot read the contact list: {0}", FirstLine(_contactError)));
+            if (_rfidError != null) parts.Add(Lang.F("Cannot read the RFID file: {0}", FirstLine(_rfidError)));
             string photo = string.IsNullOrEmpty(_photoFolder) ? Lang.T("No photo folder is chosen (Card → Photo Folder…)")
                          : Directory.Exists(_photoFolder) ? Lang.F("Photo folder: {0}", _photoFolder)
                          : Lang.F("Photo folder not found: {0}", _photoFolder);
@@ -372,18 +420,88 @@ namespace NPIC_CARD_APP
         /// <summary>View Students… / double-click / Enter: the students of the selected file in their own popup (no overlay).</summary>
         private void ShowStudentList()
         {
-            Group g = SelectedGroup;
+            OpenStudentList(SelectedGroup, null, null);
+            _groupGrid.Focus();
+        }
+
+        /// <summary>The students of <paramref name="g"/> in their popup, searched for <paramref name="search"/> with <paramref name="select"/> selected.</summary>
+        private void OpenStudentList(Group g, string search, Entry select)
+        {
             if (g == null || _groups.Count <= 1) return;
             if (g.Error != null)
             {
                 AppDialog.Show(this, g.Name + "\n\n" + g.Error, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            using (var form = new StudentListForm(this, g))
+            using (var form = new StudentListForm(this, g, search, select))
                 form.ShowDialog(this);
             UpdateGroupCounts();
             UpdateStatus();
-            _groupGrid.Focus();
+        }
+
+        // ===================== Find by NPIC-ID / RFID card =====================
+        /// <summary>
+        /// Find / Enter in the Find box: the students whose NPIC-ID or saved RFID card number is the text typed (or, when none is,
+        /// contains it). Found in one file → that file's list opens; in several → All files. The found student is selected.
+        /// </summary>
+        private void FindStudent()
+        {
+            string q = _txtFind.Text.Trim();
+            if (q.Length == 0 || _groups.Count <= 1) { _txtFind.Focus(); return; }
+
+            List<Entry> found = FindEntries(q);
+            if (found.Count == 0)
+            {
+                System.Media.SystemSounds.Beep.Play();
+                _lblStatus.Text = Lang.F("No student found with NPIC-ID or RFID card “{0}”.", q);
+                _lblStatus.ForeColor = Warning;
+                _txtFind.Focus();
+                _txtFind.SelectAll();   // the next card tapped replaces it
+                return;
+            }
+
+            List<string> files = found.Select(e => e.File).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            Group g = files.Count == 1
+                ? _groups.FirstOrDefault(x => !x.IsTotal && string.Equals(x.Name, files[0], StringComparison.OrdinalIgnoreCase))
+                : _groups.FirstOrDefault(x => x.IsTotal);
+            Entry first = found[0];
+            if (g != null && g.IsTotal) first = g.Students.FirstOrDefault(found.Contains) ?? g.Students.FirstOrDefault(e => SameId(e, first)) ?? first;
+            SelectGroupRow(g);
+
+            // One student: search the list for the NPIC-ID (also right when the card number was typed); several: the text typed.
+            bool one = found.Select(e => e.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1 && first.Id.Length > 0;
+            OpenStudentList(g, one ? first.Id : q, first);
+            _txtFind.Focus();
+            _txtFind.SelectAll();
+        }
+
+        /// <summary>Exact NPIC-ID / RFID matches first; when there are none, the ones that contain the text.</summary>
+        private List<Entry> FindEntries(string q)
+        {
+            string card = CardKey(q);
+            List<Entry> files = _groups.Where(g => !g.IsTotal).SelectMany(g => g.Students).ToList();
+            List<Entry> exact = files.Where(e => (e.Id.Length > 0 && string.Equals(e.Id, q, StringComparison.OrdinalIgnoreCase)) ||
+                                                 (card.Length > 0 && CardKey(e.Rfid) == card)).ToList();
+            if (exact.Count > 0) return exact;
+            return files.Where(e => (e.Id.Length > 0 && e.Id.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                                    (card.Length >= 4 && CardKey(e.Rfid).Contains(card))).ToList();
+        }
+
+        /// <summary>A card number to compare: letters and digits only, upper case ("04:a1 B2" → "04A1B2").</summary>
+        private static string CardKey(string uid)
+        {
+            return new string((uid ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+        }
+
+        private static bool SameId(Entry a, Entry b)
+        {
+            return a.Id.Length > 0 && string.Equals(a.Id, b.Id, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void SelectGroupRow(Group g)
+        {
+            foreach (DataGridViewRow row in _groupGrid.Rows)
+                if (row.Tag == g) { _groupGrid.CurrentCell = row.Cells[0]; return; }
         }
 
         // ===================== Contacts (saved checks and notes) =====================

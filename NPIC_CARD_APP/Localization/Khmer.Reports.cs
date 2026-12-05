@@ -234,6 +234,16 @@ namespace NPIC_CARD_APP
             A("Nothing copied: the column is blank for these students.", "មិនបានចម្លងអ្វីទេ៖ ជួរឈរនេះទទេសម្រាប់និស្សិតទាំងនេះ។");
             A("Stock left: {0} lanyard(s), {1} holder(s), {2} back-printed card(s).",
                 "ស្តុកនៅសល់៖ ខ្សែរកាត {0} សំបកកាត {1} កាតព្រីនខាងក្រោយ {2}។");
+            A("Find NPIC-ID or tap RFID card…  (Ctrl+F)", "ស្វែងរកអត្តលេខ ឬប៉ះកាត RFID…  (Ctrl+F)");
+            A("Type an NPIC-ID or tap a student's RFID card on the reader, then press Enter: the student list opens with the student selected",
+                "វាយអត្តលេខ ឬប៉ះកាត RFID របស់និស្សិតលើឧបករណ៍អាន រួចចុច Enter៖ បញ្ជីនិស្សិតនឹងបើក ដោយជ្រើសនិស្សិតនោះ");
+            A("Find", "ស្វែងរក");
+            A("Find the student with this NPIC-ID or RFID card (Enter)", "ស្វែងរកនិស្សិតដែលមានអត្តលេខ ឬកាត RFID នេះ (Enter)");
+            A("No student found with NPIC-ID or RFID card “{0}”.", "រកមិនឃើញនិស្សិតដែលមានអត្តលេខ ឬកាត RFID “{0}” ទេ។");
+            A("Cannot read the RFID file: {0}", "មិនអាចអានឯកសារ RFID បានទេ៖ {0}");
+            A("Search ID, RFID, name or phone…  (Ctrl+F)", "ស្វែងរកអត្តលេខ RFID ឈ្មោះ ឬលេខទូរស័ព្ទ…  (Ctrl+F)");
+            A("Found {0}.", "បានរកឃើញ {0}។");
+            A("Found {0} (RFID card {1}).", "បានរកឃើញ {0} (កាត RFID {1})។");
 
             // ---- Card Stock (CardStockForm) ----
             A("Card Stock…", "ស្តុកកាត…");
