@@ -2,7 +2,7 @@
 
 Release date: not released yet
 
-This version adds Edit Photo: one page to rotate, straighten, brighten, sharpen and crop a student photo, clean its background and dress it in uploaded clothes such as a suit — fitted automatically, on many photos at once, or on every new photo as it arrives.
+This version adds Edit Photo: one page to rotate, straighten, brighten, sharpen and crop a student photo, clean its background and dress it in uploaded clothes such as a suit — fitted automatically, on many photos at once, or on every new photo as it arrives. It also adds Student Groups by File, to contact the students of each Excel file and track them, and PDF Designer cards that repeat for every record.
 
 ## Feature
 * Edit Photo… (Card menu, Ctrl+R): rotate, straighten, adjust and crop the selected student's photo, and clean its background
@@ -13,7 +13,7 @@ This version adds Edit Photo: one page to rotate, straighten, brighten, sharpen 
 * Background: Keep, White, Blue or Transparent, with the Tolerance slider
 * Clothes: Upload… a picture of clothes (for example a suit on a white background) to put it over the photo. Remove white background takes the white around it out, with its own Tolerance; untick it for a cut-out PNG
 * Drag the clothes on the result to place them, or use Size, Move ↔ and Move ↕
-* Uploaded clothes are kept in %AppData%\NPIC_CARD_APP\Clothes (and in backups), so they stay in the list. The clothes last used, with their size and place, are ready for the next student
+* Uploaded clothes are kept in the Clothes folder of the workspace (%AppData%\NPIC_CARD_APP\Clothes for the default one) and in its backups, so they stay in the list. The clothes last used, with their size and place, are ready for the next student
 * Fit to the student automatically: Edit Photo finds the head and neck and sizes and places the clothes to match, again after every change. Moving the clothes by hand turns it off
 * Add Clothes to Photos… (Card menu, Ctrl+Shift+A): put the chosen clothes on many photos at once, each fitted to the student, with a preview of the selected student. Background: Keep, White or Blue
 * Add Clothes to Photos: tick the students (Tick All / Tick None). Photos edited before are skipped unless "Skip photos that were edited before" is unticked. Each photo keeps its original in _original
@@ -21,11 +21,21 @@ This version adds Edit Photo: one page to rotate, straighten, brighten, sharpen 
 * Save Photo (Ctrl+S) writes {StudentId}.png at full size and keeps the untouched photo in _original, the folder Remove Background uses. Editing again always starts from the original, and Restore Original puts it back
 * Reset All undoes every change on the page before it is saved
 * Student Gallery: new "Edit Photo… (Ctrl+R)" button for the selected student. Its photo and thumbnail refresh after saving
-* User guide (F1): Photos explains Edit Photo, Shortcuts lists Ctrl+R and the keys of the Edit Photo page, and Troubleshooting has "A photo is sideways, tilted, too dark or blurry"
+* User guide (F1): Photos explains Edit Photo and Add Clothes to Photos, Shortcuts lists Ctrl+R, Ctrl+Shift+A and the keys of the Edit Photo page, and Troubleshooting has "A photo is sideways, tilted, too dark or blurry"
+* Student Groups by File… (Report menu, Ctrl+Shift+4): every workbook of the Excel folder with its students. Double-click a file, or press Enter, to see its students
+* Student Groups: search by ID, name or phone (Ctrl+F), and copy the phone numbers, English names or NPIC-IDs one per line, or all three for each student. The selected rows are copied, or every student shown
+* Student Groups: tick Contacted (Space), Photo ready (Ctrl+Space) and Complete (Shift+Space), and write a short note (F2). Right-click for the same commands
+* A student can be marked Complete only once Contacted and Photo ready are ticked. A student whose photo is in the photo folder is always Photo ready
+* Student Groups: show everyone, or only those contacted / not contacted, with / without a photo, photo ready / not ready, complete / not complete. Counts show how many are contacted, ready and complete
+* The ticks and notes are kept in student-contacts.csv in the workspace data folder, with the date and who ticked them, and are in its backups
+* PDF Designer: a card with "Repeat for each record" is designed once. Preview (F5) and Export repeat it for every record of Data ▾, to the right and down as many as fit inside the margins, then on new pages
+* PDF Designer: "Space between cards (mm)" sets the gap between the repeated cards. "Show back card" prints no back, the back beside each card, or the backs on the next page, mirrored so each lands behind its front when printed on both sides
+* PDF Designer: a title, subtitle or other object can be grouped with a repeated card (select them with the card, then Ctrl+G, or "Repeat with the card"). It moves with the card and is printed with every card, its fields showing that card's student. "Add a title above the card" adds one already grouped
 * Khmer translations for all of the above
 
 ## Change
 * The Remove Background window is now titled "Remove Background" (it was "Edit Photo")
+* The title bar shows "— Workspace: 2026" (it was "— Prefix: 2026"), in English in both languages
 
 ## Known issue
 * Edit Photo starts from the original photo, so a background removed earlier with Remove Background must be chosen again there
@@ -33,6 +43,8 @@ This version adds Edit Photo: one page to rotate, straighten, brighten, sharpen 
 * Clothes on a white backdrop with a very light collar may lose part of the collar at a high Tolerance. Keep it low (about 24) for such pictures
 * Auto fit finds the head by the plain wall behind the student. On a busy background no head is found and the size and place of Edit Photo are used
 * Add Clothes to Photos and new photos cut each photo to the card's photo shape, the same part the card shows
+* A new workspace starts with no clothes, even when the card designs come along. Upload them again after switching to it
+* The user guide (F1) does not explain Student Groups by File or the repeated cards of the PDF Designer yet
 
 ---
 

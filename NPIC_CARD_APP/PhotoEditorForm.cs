@@ -50,6 +50,7 @@ namespace NPIC_CARD_APP
         private readonly TextureBrush _checker;
         private readonly ToolTip _tip = new ToolTip();
         private bool _toneDirty;                         // the debounce must rebuild _work, not only the result
+        private bool _geoDirty;                          // the straighten angle changed: _geoSmall must be made again
 
         /// <summary>Path of the saved photo, or null when nothing was saved.</summary>
         public string SavedPath { get; private set; }
@@ -120,7 +121,7 @@ namespace NPIC_CARD_APP
             tools.Controls.Add(turnRow);
             _straighten = new Slider("Straighten", (int)(-MaxStraighten * 2), (int)(MaxStraighten * 2), v => (v / 2f).ToString("0.0") + "°");
             _tip.SetTip(_straighten.NameLabel, "Turn the photo a little when it was taken at a slant (double-click the name to reset)");
-            _straighten.Changed += (s, e) => Schedule(true);
+            _straighten.Changed += (s, e) => { _geoDirty = true; Schedule(true); };
             tools.Controls.Add(_straighten);
 
             // Adjust
@@ -354,8 +355,10 @@ namespace NPIC_CARD_APP
             Cursor = Cursors.WaitCursor;
             try
             {
-                if (geometry || _geoSmall == null)
+                // Straighten (_geoDirty) keeps the photo's size, so unlike a turn or flip the crop frame stays where it is below.
+                if (geometry || _geoDirty || _geoSmall == null)
                 {
+                    _geoDirty = false;
                     Bitmap oldGeo = _geoSmall;
                     _geoSmall = ApplyGeometry(_small);
                     if (oldGeo != null) oldGeo.Dispose();

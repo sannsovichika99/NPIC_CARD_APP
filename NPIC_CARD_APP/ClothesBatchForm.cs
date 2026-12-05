@@ -444,7 +444,10 @@ namespace NPIC_CARD_APP
                     {
                         row.Edited = true;
                         row.Item.SubItems[2].Text = Lang.T(text);
-                        row.Item.Checked = false;
+                        // _filling: ItemCheck refuses tick changes while _running, which would undo this untick too.
+                        _filling = true;
+                        try { row.Item.Checked = false; }
+                        finally { _filling = false; }
                         row.Item.EnsureVisible();
                         _lblStatus.Text = Lang.F("{0} of {1} photos…", n, todo.Count);
                     });
