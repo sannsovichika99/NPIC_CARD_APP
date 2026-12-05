@@ -300,6 +300,7 @@ namespace NPIC_CARD_APP.Services
                         {
                             byte[] bytes = await fetch(item.File, cancel).ConfigureAwait(false);
                             SavePhoto(item, bytes, photoFolder);
+                            PhotoDresser.TryAutoDress(photoFolder, item.StudentId);   // clothes on new photos, when turned on
                             item.Status = PhotoSyncStatus.Downloaded;
                         }
                         catch (Exception ex) when (!(ex is OperationCanceledException))

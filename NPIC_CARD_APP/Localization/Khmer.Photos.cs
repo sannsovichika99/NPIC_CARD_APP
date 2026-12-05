@@ -217,6 +217,127 @@ namespace NPIC_CARD_APP
             A("Could not save the photo:", "មិនអាចរក្សាទុករូបថតបានទេ៖");
             A("If the photo is open in another program, close it and try again.", "ប្រសិនបើរូបថតកំពុងបើកក្នុងកម្មវិធីផ្សេង សូមបិទវា រួចព្យាយាមម្ដងទៀត។");
             A("Could not restore the original photo:", "មិនអាចស្ដាររូបថតដើមបានទេ៖");
+            A("Remove Background", "លុបផ្ទៃខាងក្រោយ");
+
+            // ---- Edit Photo (PhotoEditorForm) ----
+            A("Rotate, adjust colour, crop and clean the background of student {0}",
+                "បង្វិល កែពណ៌ កាត់ និងសម្អាតផ្ទៃខាងក្រោយរបស់និស្សិត {0}");
+            A("Photo — drag to crop", "រូបថត — អូសដើម្បីកាត់");
+            A("Rotate & Flip", "បង្វិល និងត្រឡប់");
+            A("Rotate Left", "បង្វិលទៅឆ្វេង");
+            A("Rotate Right", "បង្វិលទៅស្ដាំ");
+            A("Flip ↔", "ត្រឡប់ ↔");
+            A("Flip ↕", "ត្រឡប់ ↕");
+            A("Turn the photo a quarter to the left", "បង្វិលរូបថតមួយភាគបួនទៅឆ្វេង");
+            A("Turn the photo a quarter to the right", "បង្វិលរូបថតមួយភាគបួនទៅស្ដាំ");
+            A("Mirror the photo left to right", "ត្រឡប់រូបថតពីឆ្វេងទៅស្ដាំ");
+            A("Mirror the photo top to bottom", "ត្រឡប់រូបថតពីលើចុះក្រោម");
+            A("Straighten", "តម្រង់");
+            A("Turn the photo a little when it was taken at a slant (double-click the name to reset)",
+                "បង្វិលរូបថតបន្តិច ពេលវាថតទៀង (ចុចពីរដងលើឈ្មោះដើម្បីកំណត់ឡើងវិញ)");
+            A("Adjust", "កែសម្រួល");
+            A("Brightness", "ពន្លឺ");
+            A("Contrast", "កម្រិតពន្លឺផ្ទុយ");
+            A("Saturation", "កម្រិតពណ៌");
+            A("Warmth", "ភាពកក់ក្ដៅ");
+            A("Sharpen", "ភាពច្បាស់");
+            A("Double-click the name to set it back to 0", "ចុចពីរដងលើឈ្មោះ ដើម្បីកំណត់វាទៅ 0 វិញ");
+            A("Auto Fix", "កែស្វ័យប្រវត្តិ");
+            A("Stretch the light and dark parts of the photo to the full range",
+                "ពង្រីកផ្នែកភ្លឺ និងងងឹតនៃរូបថតឱ្យពេញកម្រិត");
+            A("Reset Adjust", "កំណត់ការកែសម្រួលឡើងវិញ");
+            A("Put brightness, contrast, saturation, warmth and sharpen back to 0",
+                "កំណត់ ពន្លឺ កម្រិតពន្លឺផ្ទុយ កម្រិតពណ៌ ភាពកក់ក្ដៅ និងភាពច្បាស់ ទៅ 0 វិញ");
+            A("Leave the background as it is", "ទុកផ្ទៃខាងក្រោយដដែល");
+            A("Raise it if background is left over; lower it if parts of the face, hair or clothes disappear",
+                "បង្កើនវា ប្រសិនបើផ្ទៃខាងក្រោយនៅសល់ បន្ថយវា ប្រសិនបើផ្នែកមុខ សក់ ឬសម្លៀកបំពាក់បាត់");
+            A("Drag inside the frame to move it, drag a corner to resize, drag outside to draw a new one (arrow keys nudge). " +
+              "Double-click a slider's name to set it back.",
+                "អូសក្នុងស៊ុមដើម្បីផ្លាស់ទី អូសជ្រុងដើម្បីប្ដូរទំហំ អូសខាងក្រៅដើម្បីគូរស៊ុមថ្មី (គ្រាប់ចុចព្រួញរំកិលបន្តិច)។ " +
+                "ចុចពីរដងលើឈ្មោះរបារ ដើម្បីកំណត់វាឡើងវិញ។");
+            A("Reset All", "កំណត់ទាំងអស់ឡើងវិញ");
+            A("Undo every change made on this page (the saved photo is not touched until Save Photo)",
+                "បោះបង់ការផ្លាស់ប្ដូរទាំងអស់នៅទំព័រនេះ (រូបថតដែលបានរក្សាទុកមិនត្រូវបានប៉ះពាល់ រហូតដល់ចុច រក្សាទុករូបថត)");
+            A("Put back the photo as it was before it was first edited", "ដាក់រូបថតត្រឡប់ដូចមុនពេលកែលើកដំបូង");
+
+            // ---- Edit Photo: clothes ----
+            A("Clothes", "សម្លៀកបំពាក់");
+            A("(No clothes)", "(គ្មានសម្លៀកបំពាក់)");
+            A("Upload…", "ផ្ទុកឡើង…");
+            A("Move ↔", "ផ្លាស់ទី ↔");
+            A("Move ↕", "ផ្លាស់ទី ↕");
+            A("Clothes put over the photo. Upload… adds a picture to the list",
+                "សម្លៀកបំពាក់ដាក់លើរូបថត។ ផ្ទុកឡើង… បន្ថែមរូបភាពទៅក្នុងបញ្ជី");
+            A("Add a picture of clothes (PNG or JPG), e.g. a suit on a white background",
+                "បន្ថែមរូបភាពសម្លៀកបំពាក់ (PNG ឬ JPG) ឧ. អាវធំលើផ្ទៃខាងក្រោយពណ៌ស");
+            A("Take the chosen clothes off the list (student photos already saved keep them)",
+                "ដកសម្លៀកបំពាក់ដែលបានជ្រើសចេញពីបញ្ជី (រូបថតនិស្សិតដែលបានរក្សាទុករួច នៅតែមានវា)");
+            A("Drag the clothes on the result to move them. Double-click the name to set it back",
+                "អូសសម្លៀកបំពាក់លើលទ្ធផល ដើម្បីផ្លាស់ទីវា។ ចុចពីរដងលើឈ្មោះ ដើម្បីកំណត់វាឡើងវិញ");
+            A("Take the white around the clothes out. Untick it for a cut-out PNG that has no backdrop",
+                "ដកពណ៌សជុំវិញសម្លៀកបំពាក់ចេញ។ ដោះធីកសម្រាប់ PNG ដែលកាត់រួច គ្មានផ្ទៃខាងក្រោយ");
+            A("Raise it if white is left around the clothes; lower it if the shirt or collar disappears",
+                "បង្កើនវា ប្រសិនបើពណ៌សនៅសល់ជុំវិញសម្លៀកបំពាក់ បន្ថយវា ប្រសិនបើអាវ ឬកអាវបាត់");
+            A("Choose a picture of clothes", "ជ្រើសរូបភាពសម្លៀកបំពាក់");
+            A("Could not add the clothes:", "មិនអាចបន្ថែមសម្លៀកបំពាក់បានទេ៖");
+            A("Delete {0} from the clothes list?", "លុប {0} ចេញពីបញ្ជីសម្លៀកបំពាក់ឬ?");
+            A("Could not delete the clothes:", "មិនអាចលុបសម្លៀកបំពាក់បានទេ៖");
+            A("Fit to the student automatically", "តម្រូវទៅនឹងនិស្សិតដោយស្វ័យប្រវត្តិ");
+            A("Find the head and neck and size and place the clothes to match. Moving the clothes by hand turns it off",
+                "រកក្បាល និងក ហើយកំណត់ទំហំ និងទីតាំងសម្លៀកបំពាក់ឱ្យត្រូវគ្នា។ ការផ្លាស់ទីសម្លៀកបំពាក់ដោយដៃ នឹងបិទវា");
+            A("The head was not found: place the clothes by hand.", "រកមិនឃើញក្បាល៖ សូមដាក់សម្លៀកបំពាក់ដោយដៃ។");
+
+            // ---- Add Clothes to Photos (ClothesBatchForm) ----
+            A("Add Clothes to Photos", "ដាក់សម្លៀកបំពាក់លើរូបថត");
+            A("Add Clothes to Photos…", "ដាក់សម្លៀកបំពាក់លើរូបថត…");
+            A("Put a suit or uniform on many student photos at once, fitted to each student",
+                "ដាក់អាវធំ ឬឯកសណ្ឋានលើរូបថតនិស្សិតច្រើនក្នុងពេលតែមួយ ដោយតម្រូវតាមនិស្សិតម្នាក់ៗ");
+            A("Put a suit or uniform on many student photos at once, fitted to each student, and on new photos automatically (Ctrl+Shift+A)",
+                "ដាក់អាវធំ ឬឯកសណ្ឋានលើរូបថតនិស្សិតច្រើនក្នុងពេលតែមួយ ដោយតម្រូវតាមនិស្សិតម្នាក់ៗ និងលើរូបថតថ្មីដោយស្វ័យប្រវត្តិ (Ctrl+Shift+A)");
+            A("Place", "ទីតាំង");
+            A("Fit to each student (automatic)", "តម្រូវតាមនិស្សិតម្នាក់ៗ (ស្វ័យប្រវត្តិ)");
+            A("Same size and place as in Edit Photo", "ទំហំ និងទីតាំងដូចក្នុង កែរូបថត");
+            A("Find each student's head and neck and size and place the clothes to match. " +
+              "When no head is found, the size and place of Edit Photo are used",
+                "រកក្បាល និងករបស់និស្សិតម្នាក់ៗ ហើយកំណត់ទំហំ និងទីតាំងសម្លៀកបំពាក់ឱ្យត្រូវគ្នា។ " +
+                "ពេលរកមិនឃើញក្បាល ទំហំ និងទីតាំងនៃ កែរូបថត ត្រូវបានប្រើ");
+            A("Skip photos that were edited before", "រំលងរូបថតដែលបានកែពីមុន");
+            A("Leave out photos changed with Edit Photo or Remove Background, so their changes are kept",
+                "ទុករូបថតដែលបានកែដោយ កែរូបថត ឬ លុបផ្ទៃខាងក្រោយ ចោល ដើម្បីរក្សាការកែរបស់វា");
+            A("Tick All", "ធីកទាំងអស់");
+            A("Tick every student who has a photo", "ធីកនិស្សិតគ្រប់រូបដែលមានរូបថត");
+            A("Tick None", "ដោះធីកទាំងអស់");
+            A("New photos", "រូបថតថ្មី");
+            A("Add the clothes to new photos automatically", "ដាក់សម្លៀកបំពាក់លើរូបថតថ្មីដោយស្វ័យប្រវត្តិ");
+            A("Photos downloaded from Google Drive or OneDrive, or taken with the phone app, get these clothes, " +
+              "place and background as soon as they arrive",
+                "រូបថតដែលទាញយកពី Google Drive ឬ OneDrive ឬថតដោយកម្មវិធីទូរស័ព្ទ ទទួលបានសម្លៀកបំពាក់ ទីតាំង " +
+                "និងផ្ទៃខាងក្រោយទាំងនេះ ភ្លាមៗពេលវាមកដល់");
+            A("Each photo starts from its original, is cut to the card's photo shape and keeps the original in _original. " +
+              "Fine-tune one student in Edit Photo (Ctrl+R).",
+                "រូបថតនីមួយៗចាប់ផ្ដើមពីរូបដើមរបស់វា ត្រូវបានកាត់តាមរាងរូបថតលើកាត ហើយរក្សារូបដើមក្នុង _original។ " +
+                "កែលម្អនិស្សិតម្នាក់ក្នុង កែរូបថត (Ctrl+R)។");
+            A("Edited before", "បានកែពីមុន");
+            A("Add Clothes", "ដាក់សម្លៀកបំពាក់");
+            A("Choose or upload the clothes first.", "សូមជ្រើស ឬផ្ទុកឡើងសម្លៀកបំពាក់ជាមុនសិន។");
+            A("{0} of {1} photos ticked", "បានធីករូបថត {0} ក្នុងចំណោម {1}");
+            A("Select a student to see the result.", "ជ្រើសនិស្សិតម្នាក់ ដើម្បីមើលលទ្ធផល។");
+            A("This student has no photo.", "និស្សិតនេះគ្មានរូបថតទេ។");
+            A("The head was not found: the size and place of Edit Photo are used.",
+                "រកមិនឃើញក្បាល៖ ទំហំ និងទីតាំងនៃ កែរូបថត ត្រូវបានប្រើ។");
+            A("The clothes picture is missing:", "រូបភាពសម្លៀកបំពាក់បាត់៖");
+            A("Add the clothes to {0} photos?", "ដាក់សម្លៀកបំពាក់លើរូបថត {0} ឬ?");
+            A("Each photo is saved as {StudentId}.png; the untouched photo is kept in _original, so Restore Original can bring it back.",
+                "រូបថតនីមួយៗត្រូវរក្សាទុកជា {StudentId}.png រូបថតមិនទាន់កែត្រូវរក្សាទុកក្នុង _original ដូច្នេះ ស្ដាររូបដើម អាចយកវាមកវិញ។");
+            A("Clothes added", "បានដាក់សម្លៀកបំពាក់");
+            A("Clothes added (head not found: placed like Edit Photo)", "បានដាក់សម្លៀកបំពាក់ (រកមិនឃើញក្បាល៖ ដាក់ដូច កែរូបថត)");
+            A("Failed:", "បរាជ័យ៖");
+            A("{0} of {1} photos…", "រូបថត {0} ក្នុងចំណោម {1}…");
+            A("Clothes added to {0} photos", "បានដាក់សម្លៀកបំពាក់លើរូបថត {0}");
+            A(" ({0} placed like Edit Photo)", " ({0} ដាក់ដូច កែរូបថត)");
+            A(", {0} failed", ", បរាជ័យ {0}");
+            A(" — stopped", " — បានបញ្ឈប់");
+            A("originals kept in _original", "រូបដើមរក្សាទុកក្នុង _original");
 
             // ---- Folders ----
             A("Folders", "ថត");

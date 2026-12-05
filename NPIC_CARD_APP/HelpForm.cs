@@ -751,6 +751,85 @@ namespace NPIC_CARD_APP
                      "ជ្រើសរើសនិស្សិត រួចចុចម៉ឺនុយ **កាត → Remove Background…** (Ctrl+B)។ កាត់រូបថត ហើយលុបជញ្ជាំង ឬផ្ទាំងខាងក្រោយនិស្សិតចេញ។ " +
                      "រូបដើមត្រូវបានរក្សាទុកក្នុងថតរង **_original** ដូច្នេះអ្នកអាចធ្វើម្តងទៀត ឬចុច **Restore Original** នៅពេលណាក៏បាន។"));
 
+            w.Heading(T("Edit a photo", "កែរូបថត"));
+            w.Para(T("Select a student, then menu **Card → Edit Photo…** (Ctrl+R), or **Edit Photo…** in the Gallery. " +
+                     "The photo with its crop frame is on the left, the finished result in the middle and the tools on the right. " +
+                     "The result follows every change straight away.",
+                     "ជ្រើសរើសនិស្សិត រួចចុចម៉ឺនុយ **កាត → Edit Photo…** (Ctrl+R) ឬ **Edit Photo…** ក្នុង Gallery។ " +
+                     "រូបថតជាមួយស៊ុមកាត់នៅខាងឆ្វេង លទ្ធផលចុងក្រោយនៅកណ្ដាល ហើយឧបករណ៍នៅខាងស្ដាំ។ " +
+                     "លទ្ធផលផ្លាស់ប្ដូរភ្លាមៗតាមការកែនីមួយៗ។"));
+            w.Key(T("Rotate & Flip", "បង្វិល និងត្រឡប់"),
+                  T("Turn the photo a quarter left or right (Ctrl+L / Ctrl+R), mirror it, and **Straighten** a photo taken at a slant " +
+                    "(up to 15° either way; the photo zooms in a little so no empty corner shows).",
+                    "បង្វិលរូបថតមួយភាគបួនទៅឆ្វេង ឬស្ដាំ (Ctrl+L / Ctrl+R) ត្រឡប់វា ហើយ **តម្រង់** រូបថតដែលថតទៀង " +
+                    "(រហូតដល់ 15° ម្ខាងៗ រូបថតពង្រីកបន្តិច ដើម្បីកុំឱ្យឃើញជ្រុងទទេ)។"));
+            w.Key(T("Adjust", "កែសម្រួល"),
+                  T("**Brightness**, **Contrast**, **Saturation**, **Warmth** and **Sharpen**. **Auto Fix** makes a dull, dark or " +
+                    "washed-out photo clear in one click. Double-click a slider's name to set it back to 0.",
+                    "**ពន្លឺ** **កម្រិតពន្លឺផ្ទុយ** **កម្រិតពណ៌** **ភាពកក់ក្ដៅ** និង **ភាពច្បាស់**។ **កែស្វ័យប្រវត្តិ** ធ្វើឱ្យរូបថតស្រអាប់ ងងឹត " +
+                    "ឬស្លេក ច្បាស់ឡើងវិញដោយចុចតែម្ដង។ ចុចពីរដងលើឈ្មោះរបារ ដើម្បីកំណត់វាទៅ 0 វិញ។"));
+            w.Key(T("Crop", "កាត់"),
+                  T("Drag inside the frame to move it, drag a corner to resize it, drag outside to draw a new one; arrow keys nudge it. " +
+                    "**Card photo shape** keeps the frame the shape of the photo box on the card.",
+                    "អូសក្នុងស៊ុមដើម្បីផ្លាស់ទី អូសជ្រុងដើម្បីប្ដូរទំហំ អូសខាងក្រៅដើម្បីគូរស៊ុមថ្មី គ្រាប់ចុចព្រួញរំកិលវាបន្តិច។ " +
+                    "**រាងរូបថតលើកាត** រក្សាស៊ុមឱ្យមានរាងដូចប្រអប់រូបថតលើកាត។"));
+            w.Key(T("Background", "ផ្ទៃខាងក្រោយ"),
+                  T("**Keep** leaves it as it is; **White**, **Blue** or **Transparent** replace the wall behind the student, " +
+                    "with the same **Tolerance** as Remove Background.",
+                    "**រក្សាដដែល** ទុកវាដដែល **ស** **ខៀវ** ឬ **ថ្លា** ជំនួសជញ្ជាំងខាងក្រោយនិស្សិត " +
+                    "ដោយប្រើ **កម្រិតអត់ធ្មត់** ដូច Remove Background។"));
+            w.Key(T("Clothes", "សម្លៀកបំពាក់"),
+                  T("**Upload…** a picture of clothes, such as a suit on a white background, and it is put over the photo. " +
+                    "**Remove white background** takes the white around it out (raise **Tolerance** if white is left, lower it if " +
+                    "the collar disappears; untick it for a cut-out PNG). Drag the clothes on the result, or use **Size**, " +
+                    "**Move ↔** and **Move ↕**. Uploaded clothes stay in the list, and the last ones used, with their size and " +
+                    "place, are ready for the next student.",
+                    "**ផ្ទុកឡើង…** រូបភាពសម្លៀកបំពាក់ ដូចជាអាវធំលើផ្ទៃខាងក្រោយពណ៌ស ហើយវាត្រូវដាក់លើរូបថត។ " +
+                    "**លុបផ្ទៃខាងក្រោយពណ៌ស** ដកពណ៌សជុំវិញវាចេញ (បង្កើន **កម្រិតអត់ធ្មត់** បើពណ៌សនៅសល់ បន្ថយវាបើកអាវបាត់ " +
+                    "ដោះធីកសម្រាប់ PNG ដែលកាត់រួច)។ អូសសម្លៀកបំពាក់លើលទ្ធផល ឬប្រើ **ទំហំ** **ផ្លាស់ទី ↔** និង **ផ្លាស់ទី ↕**។ " +
+                    "សម្លៀកបំពាក់ដែលបានផ្ទុកឡើងនៅក្នុងបញ្ជីជានិច្ច ហើយសម្លៀកបំពាក់ចុងក្រោយ ជាមួយទំហំ និងទីតាំងរបស់វា " +
+                    "ត្រៀមរួចសម្រាប់និស្សិតបន្ទាប់។"));
+            w.Key(T("Auto fit", "តម្រូវស្វ័យប្រវត្តិ"),
+                  T("With **Fit to the student automatically** the page finds the head and neck and sizes and places the clothes to " +
+                    "match, again after every change. Moving the clothes by hand turns it off. It needs a plain wall behind the " +
+                    "student; when no head is found, place the clothes by hand.",
+                    "ជាមួយ **តម្រូវទៅនឹងនិស្សិតដោយស្វ័យប្រវត្តិ** ទំព័ររកក្បាល និងក ហើយកំណត់ទំហំ និងទីតាំងសម្លៀកបំពាក់ឱ្យត្រូវគ្នា " +
+                    "រាល់ពេលមានការកែ។ ការផ្លាស់ទីសម្លៀកបំពាក់ដោយដៃ នឹងបិទវា។ វាត្រូវការជញ្ជាំងធម្មតានៅខាងក្រោយនិស្សិត " +
+                    "ពេលរកមិនឃើញក្បាល សូមដាក់សម្លៀកបំពាក់ដោយដៃ។"));
+            w.Para(T("**Save Photo** (Ctrl+S) writes **{StudentId}.png** at full size and keeps the untouched photo in **_original**, " +
+                     "the same folder Remove Background uses. Editing again always starts from that original, so changes never pile up, " +
+                     "and **Restore Original** puts it back. **Reset All** undoes the changes on the page before you save.",
+                     "**រក្សាទុករូបថត** (Ctrl+S) សរសេរ **{StudentId}.png** ទំហំពេញ ហើយរក្សាទុករូបថតមិនទាន់កែក្នុង **_original** " +
+                     "ដែលជាថតដូចគ្នានឹង Remove Background។ ការកែម្ដងទៀតតែងចាប់ផ្ដើមពីរូបដើមនោះ ដូច្នេះការកែមិនជាន់គ្នាទេ " +
+                     "ហើយ **ស្ដាររូបដើម** ដាក់វាត្រឡប់មកវិញ។ **កំណត់ទាំងអស់ឡើងវិញ** បោះបង់ការកែនៅលើទំព័រ មុនពេលរក្សាទុក។"));
+            w.Note(T("Edit Photo also cleans the background, so after Remove Background use Edit Photo for further changes: it starts " +
+                     "from the original, so choose the background again there.",
+                     "Edit Photo ក៏សម្អាតផ្ទៃខាងក្រោយបានដែរ ដូច្នេះក្រោយ Remove Background សូមប្រើ Edit Photo សម្រាប់ការកែបន្ថែម៖ " +
+                     "វាចាប់ផ្ដើមពីរូបដើម ដូច្នេះសូមជ្រើសផ្ទៃខាងក្រោយម្ដងទៀតនៅទីនោះ។"));
+
+            w.Heading(T("Add clothes to many photos", "ដាក់សម្លៀកបំពាក់លើរូបថតច្រើន"));
+            w.Para(T("Menu **Card → Add Clothes to Photos…** (Ctrl+Shift+A) puts the chosen clothes on many photos at once. " +
+                     "Choose or **Upload…** the clothes, how to place them (**Fit to each student**, or the same size and place as in " +
+                     "Edit Photo) and the background (Keep, White or Blue), tick the students, then click **Add Clothes**. " +
+                     "Click a student to see the result first.",
+                     "ម៉ឺនុយ **កាត → Add Clothes to Photos…** (Ctrl+Shift+A) ដាក់សម្លៀកបំពាក់ដែលបានជ្រើសលើរូបថតច្រើនក្នុងពេលតែមួយ។ " +
+                     "ជ្រើស ឬ **ផ្ទុកឡើង…** សម្លៀកបំពាក់ របៀបដាក់វា (**តម្រូវតាមនិស្សិតម្នាក់ៗ** ឬទំហំ និងទីតាំងដូចក្នុង កែរូបថត) " +
+                     "និងផ្ទៃខាងក្រោយ (រក្សាដដែល ស ឬខៀវ) ធីកនិស្សិត រួចចុច **ដាក់សម្លៀកបំពាក់**។ ចុចលើនិស្សិតម្នាក់ ដើម្បីមើលលទ្ធផលជាមុន។"));
+            w.Bullet(T("Each photo starts from its original, is cut to the card's photo shape and is saved as {StudentId}.png, " +
+                       "with the untouched photo kept in **_original**. Photos edited before are left out unless you untick " +
+                       "**Skip photos that were edited before**.",
+                       "រូបថតនីមួយៗចាប់ផ្ដើមពីរូបដើម ត្រូវបានកាត់តាមរាងរូបថតលើកាត ហើយរក្សាទុកជា {StudentId}.png " +
+                       "ដោយរក្សារូបថតមិនទាន់កែក្នុង **_original**។ រូបថតដែលបានកែពីមុនត្រូវបានរំលង លុះត្រាតែអ្នកដោះធីក " +
+                       "**រំលងរូបថតដែលបានកែពីមុន**។"));
+            w.Bullet(T("**Add the clothes to new photos automatically** dresses every new photo from Google Drive, OneDrive and the " +
+                       "phone app as soon as it arrives, with the same clothes, place and background.",
+                       "**ដាក់សម្លៀកបំពាក់លើរូបថតថ្មីដោយស្វ័យប្រវត្តិ** ដាក់សម្លៀកបំពាក់លើរូបថតថ្មីពី Google Drive, OneDrive និង" +
+                       "កម្មវិធីទូរស័ព្ទ ភ្លាមៗពេលវាមកដល់ ដោយប្រើសម្លៀកបំពាក់ ទីតាំង និងផ្ទៃខាងក្រោយដដែល។"));
+            w.Bullet(T("Auto fit needs a plain wall behind the student. When no head is found, the size and place of Edit Photo are " +
+                       "used: check those photos and fix them one by one in Edit Photo (Ctrl+R).",
+                       "ការតម្រូវស្វ័យប្រវត្តិត្រូវការជញ្ជាំងធម្មតានៅខាងក្រោយនិស្សិត។ ពេលរកមិនឃើញក្បាល ទំហំ និងទីតាំងនៃ កែរូបថត ត្រូវបានប្រើ៖ " +
+                       "សូមពិនិត្យរូបថតទាំងនោះ ហើយកែម្ដងមួយៗក្នុង កែរូបថត (Ctrl+R)។"));
+
             w.Note(T("**Gallery** (Ctrl+G) shows every student with their photo — the quickest way to spot missing photos.",
                      "**Gallery** (Ctrl+G) បង្ហាញនិស្សិតទាំងអស់ជាមួយរូបថត — ជាវិធីលឿនបំផុតដើម្បីរកមើលរូបថតដែលខ្វះ។"));
         }
@@ -912,10 +991,12 @@ namespace NPIC_CARD_APP
             w.Heading("Gallery (Ctrl+G)");
             w.Para(T("Every loaded student with their photo, details and print status. Missing photos stand out. Choose a student " +
                      "to select them in the main list. **Show** lists only the students with a missing photo, a print status, " +
-                     "or a fee status (Fee paid / Fee not paid / No fee status, from the fee_status column).",
+                     "or a fee status (Fee paid / Fee not paid / No fee status, from the fee_status column). " +
+                     "**Remove Background…** (Ctrl+B) and **Edit Photo…** (Ctrl+R) work on the chosen student's photo.",
                      "និស្សិតទាំងអស់ដែលបាននាំចូល ជាមួយរូបថត ព័ត៌មាន និងស្ថានភាពបោះពុម្ព។ រូបថតដែលខ្វះត្រូវបានបង្ហាញឱ្យឃើញច្បាស់។ " +
                      "ជ្រើសរើសនិស្សិត ដើម្បីជ្រើសគេក្នុងបញ្ជីមេ។ **បង្ហាញ** បង្ហាញតែនិស្សិតដែលខ្វះរូបថត តាមស្ថានភាពបោះពុម្ព " +
-                     "ឬតាមស្ថានភាពបង់ថ្លៃ (បានបង់ / មិនទាន់បង់ / គ្មានស្ថានភាព ពីជួរឈរ fee_status)។"));
+                     "ឬតាមស្ថានភាពបង់ថ្លៃ (បានបង់ / មិនទាន់បង់ / គ្មានស្ថានភាព ពីជួរឈរ fee_status)។ " +
+                     "**Remove Background…** (Ctrl+B) និង **Edit Photo…** (Ctrl+R) កែរូបថតរបស់និស្សិតដែលបានជ្រើស។"));
 
             w.Heading("Print Queue");
             w.Para(T("The Windows queue of the card printer. Cancel a job that is stuck before printing again.",
@@ -1005,6 +1086,8 @@ namespace NPIC_CARD_APP
             w.Key("Ctrl+Shift+D", T("Download photos from Google Drive", "ទាញយករូបថតពី Google Drive"));
             w.Key("Ctrl+Shift+O", T("Download photos from OneDrive", "ទាញយករូបថតពី OneDrive"));
             w.Key("Ctrl+B", T("Remove the background of the selected photo", "លុបផ្ទៃខាងក្រោយនៃរូបថតដែលបានជ្រើស"));
+            w.Key("Ctrl+R", T("Edit the selected photo: rotate, adjust, crop, background", "កែរូបថតដែលបានជ្រើស៖ បង្វិល កែសម្រួល កាត់ ផ្ទៃខាងក្រោយ"));
+            w.Key("Ctrl+Shift+A", T("Add clothes to many photos", "ដាក់សម្លៀកបំពាក់លើរូបថតច្រើន"));
             w.Key("Ctrl+G", T("Gallery", "វិចិត្រសាល (Gallery)"));
             w.Key("Ctrl+H", T("Print History", "ប្រវត្តិបោះពុម្ព"));
             w.Key("Ctrl+Shift+R", T("RFID Cards", "កាត RFID"));
@@ -1020,6 +1103,12 @@ namespace NPIC_CARD_APP
             w.Key(T("Down arrow", "ព្រួញចុះ"), T("From the search box into the list", "ពីប្រអប់ស្វែងរក ទៅក្នុងបញ្ជី"));
             w.Key(T("Double-click a row", "ចុចពីរដងលើជួរ"), T("Full-screen preview of that student", "មើលនិស្សិតនោះជាមុនពេញអេក្រង់"));
             w.Key("Enter", T("In the RFID box: save the card number", "ក្នុងប្រអប់ RFID៖ រក្សាទុកលេខកាត"));
+
+            w.Heading(T("Edit Photo", "កែរូបថត"));
+            w.Key("Ctrl+L / Ctrl+R", T("Rotate the photo a quarter left / right", "បង្វិលរូបថតមួយភាគបួនទៅឆ្វេង / ស្ដាំ"));
+            w.Key(T("Arrow keys", "គ្រាប់ចុចព្រួញ"), T("Nudge the crop frame (Shift: 10 pixels)", "រំកិលស៊ុមកាត់ (Shift៖ 10 ភីកសែល)"));
+            w.Key("Ctrl+S", T("Save the photo", "រក្សាទុករូបថត"));
+            w.Key("Esc", T("Close without saving", "បិទដោយមិនរក្សាទុក"));
 
             w.Heading(T("Messages and this guide", "សារ និងការណែនាំនេះ"));
             w.Key("Ctrl+C", T("In any message: copy its text (useful for error messages)",
@@ -1049,6 +1138,11 @@ namespace NPIC_CARD_APP
                   "**Gallery** shows who has no photo.",
                   "ឈ្មោះឯកសារត្រូវតែដូចអត្តលេខនិស្សិតទាំងស្រុង (ឧ. NPIC24001.jpg) ហើយស្ថិតក្នុងថតរូបថត។ " +
                   "**Gallery** បង្ហាញថាអ្នកណាគ្មានរូបថត។"));
+            Problem(w, T("A photo is sideways, tilted, too dark or blurry", "រូបថតផ្អៀង ទៀង ងងឹតពេក ឬព្រិល"),
+                T("Select the student and open **Card → Edit Photo…** (Ctrl+R): rotate or straighten it, try **Auto Fix** or the " +
+                  "Brightness and Sharpen sliders, then **Save Photo**. **Restore Original** brings the first photo back.",
+                  "ជ្រើសនិស្សិត ហើយបើក **កាត → Edit Photo…** (Ctrl+R)៖ បង្វិល ឬតម្រង់វា សាក **កែស្វ័យប្រវត្តិ** ឬរបារ " +
+                  "ពន្លឺ និងភាពច្បាស់ រួចចុច **រក្សាទុករូបថត**។ **ស្ដាររូបដើម** យករូបថតដំបូងមកវិញ។"));
             Problem(w, T("Khmer text looks wrong or uses another font", "អក្សរខ្មែរមើលទៅខុស ឬប្រើពុម្ពអក្សរផ្សេង"),
                 T("A card font is missing. Card Studio installs missing card fonts from **Assets\\Fonts** by itself when it starts. " +
                   "If one is still missing, check **System info**, install it from Assets\\Fonts for all users, then restart the app.",

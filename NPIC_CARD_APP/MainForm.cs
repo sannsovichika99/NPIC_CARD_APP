@@ -138,6 +138,7 @@ namespace NPIC_CARD_APP
         public MainForm()
         {
             _settings = AppSettings.Load();
+            PhotoDresser.CurrentSettings = () => _settings;   // new photos get the clothes when that is turned on
             _dataFilter = new GlobalDataFilter(_settings);
             SqlScriptSamples.InstallOnce(_settings);   // ready-made scripts in Data › SQL Scripts (saved with the settings)
 
@@ -329,6 +330,10 @@ namespace NPIC_CARD_APP
                 "or download photos into it from Google Drive (Ctrl+Shift+D) or OneDrive (Ctrl+Shift+O)");
             AddCommand(card, "Remove Background…", Theme.IcoBrush, RemovePhotoBackground, "Ctrl+B",
                 "Crop the selected student's photo and remove the wall / screen behind it (Ctrl+B)");
+            AddCommand(card, "Edit Photo…", Theme.IcoEdit, EditPhoto, "Ctrl+R",
+                "Rotate, straighten, brighten, sharpen and crop the selected student's photo, and clean its background (Ctrl+R)");
+            AddCommand(card, "Add Clothes to Photos…", Theme.IcoPeople, ShowClothesBatch, "Ctrl+Shift+A",
+                "Put a suit or uniform on many student photos at once, fitted to each student, and on new photos automatically (Ctrl+Shift+A)");
             card.DropDownItems.Add(new ToolStripSeparator());
             AddCommand(card, "Card Template…", Theme.IcoTemplate, ChooseCardTemplate, null,
                 "Choose the card design (Classic, Modern, Minimal, Ribbon or your Custom design) with a live preview of front and back");
@@ -2821,6 +2826,67 @@ namespace NPIC_CARD_APP
             }
         }
 
+        /// <summary>Opens the Edit Photo page (rotate, adjust, crop, background) for the current student's photo.</summary>
+        private void EditPhoto()
+        {
+            Student s = CurrentStudent();
+            if (s == null)
+            {
+                AppDialog.Show(this, "Search for a student first (Ctrl+F).", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (string.IsNullOrEmpty(_settings.PhotoFolder) || !Directory.Exists(_settings.PhotoFolder))
+            {
+                AppDialog.Show(this, "Choose the photo folder first (Photo Folder… in the sidebar).", Text,
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (CardRenderer.FindPhoto(_settings.PhotoFolder, s.StudentId) == null &&
+                BackgroundRemovalForm.FindOriginal(_settings.PhotoFolder, s.StudentId) == null)
+            {
+                AppDialog.Show(this, "No photo found for " + Describe(s) + ".\n\nExpected " + s.StudentId +
+                    ".jpg / .png in:\n" + _settings.PhotoFolder, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            PhotoEditorForm dlg;
+            Cursor = Cursors.WaitCursor;
+            try { dlg = new PhotoEditorForm(_settings.PhotoFolder, s.StudentId, _settings); }
+            catch (Exception ex) { ShowError(ex); return; }
+            finally { Cursor = Cursors.Default; }
+
+            using (dlg)
+            {
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                SaveSettings(false);   // the clothes used are remembered for the next student
+                UpdatePreview();
+                SetStatus(dlg.Restored
+                    ? "Original photo restored: " + Path.GetFileName(dlg.SavedPath)
+                    : "Photo saved: " + Path.GetFileName(dlg.SavedPath) + "  (original kept in _original)");
+            }
+        }
+
+        /// <summary>Add Clothes to Photos: the chosen clothes on many photos at once, and on new photos automatically.</summary>
+        private void ShowClothesBatch()
+        {
+            if (string.IsNullOrEmpty(_settings.PhotoFolder) || !Directory.Exists(_settings.PhotoFolder))
+            {
+                AppDialog.Show(this, "Choose the photo folder first (Photo Folder… in the sidebar).", Text,
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            int dressed;
+            using (var form = new ClothesBatchForm(BrowseList(), _settings))
+            {
+                form.ShowDialog(this);
+                dressed = form.DressedCount;
+            }
+            SaveSettings(false);   // the clothes, place, background and "new photos" choice
+            if (dressed == 0) return;
+            UpdatePreview();
+            SetStatus(Lang.F("Clothes added to {0} photos", dressed) + "  (" + Lang.T("originals kept in _original") + ")");
+        }
+
         /// <summary>Card Template…: picks the card design; preview, full screen and printing use it from now on.</summary>
         private void ChooseCardTemplate()
         {
@@ -3054,6 +3120,8 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.P: PrintSelected(); return true;
                 case Keys.Control | Keys.Shift | Keys.P: PrintBacks(); return true;
                 case Keys.Control | Keys.B: RemovePhotoBackground(); return true;
+                case Keys.Control | Keys.R: EditPhoto(); return true;
+                case Keys.Control | Keys.Shift | Keys.A: ShowClothesBatch(); return true;
                 case Keys.Control | Keys.H: ShowPrintHistory(); return true;
                 case Keys.Control | Keys.G: ShowGallery(); return true;
                 case Keys.Control | Keys.Oemcomma: ShowAllSettings(); return true;

@@ -15,7 +15,7 @@ namespace NPIC_CARD_APP
     public class BackgroundRemovalForm : ModalForm
     {
         private const int PreviewSide = 640;            // live preview works on a downscaled copy (fast)
-        private const string BackupFolderName = "_original";
+        internal const string BackupFolderName = "_original";   // also used by PhotoEditorForm
 
         private static readonly Color IdBlue = Color.FromArgb(67, 142, 219);
         private const float CardShape = CardRenderer.PhotoWidthMm / CardRenderer.PhotoHeightMm;
@@ -51,7 +51,7 @@ namespace NPIC_CARD_APP
             _small = BackgroundRemover.Downscale(_full, PreviewSide);
             _checker = new TextureBrush(BackgroundRemover.Checkerboard());
 
-            Text = "Edit Photo";
+            Text = "Remove Background";
             Subtitle = "Crop and clean the background of student " + studentId;
             Glyph = Theme.IcoPhoto;
             StartPosition = FormStartPosition.CenterParent;
@@ -293,7 +293,7 @@ namespace NPIC_CARD_APP
             DialogResult = DialogResult.OK;
         }
 
-        private static void DeleteCurrentPhotos(string folder, string studentId)
+        internal static void DeleteCurrentPhotos(string folder, string studentId)
         {
             foreach (string ext in new[] { ".jpg", ".jpeg", ".png", ".bmp" })
             {

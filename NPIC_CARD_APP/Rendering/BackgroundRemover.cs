@@ -52,7 +52,9 @@ namespace NPIC_CARD_APP.Rendering
         /// </summary>
         /// <param name="tolerance">0–200: how far (RGB distance) a colour may be from the background colour.</param>
         /// <param name="fill">Colour put behind the subject; <see cref="Color.Transparent"/> keeps it see-through.</param>
-        public static Bitmap Remove(Bitmap src, int tolerance, Color fill)
+        /// <param name="backdrop">Colour of the background to remove; null = the most common colour along the border. Only border
+        /// pixels close to it start the fill, so e.g. white can be taken out of a picture whose bottom edge is dark clothes.</param>
+        public static Bitmap Remove(Bitmap src, int tolerance, Color fill, Color? backdrop = null)
         {
             int w = src.Width, h = src.Height;
             var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
@@ -65,7 +67,7 @@ namespace NPIC_CARD_APP.Rendering
             byte[] px = new byte[stride * h];
             Marshal.Copy(data.Scan0, px, 0, px.Length);
 
-            Color bg = BorderColor(px, w, h, stride);
+            Color bg = backdrop ?? BorderColor(px, w, h, stride);
             int tol2 = tolerance * tolerance;
 
             // 1. Flood fill from every border pixel close to the background colour.

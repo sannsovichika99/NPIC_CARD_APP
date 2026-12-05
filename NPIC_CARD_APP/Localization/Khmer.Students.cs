@@ -33,6 +33,7 @@ namespace NPIC_CARD_APP
             A("Open Photo", "បើករូបថត");
             A("Show in Folder", "បង្ហាញក្នុងថត");
             A("Remove Background… (Ctrl+B)", "លុបផ្ទៃខាងក្រោយ… (Ctrl+B)");
+            A("Edit Photo… (Ctrl+R)", "កែរូបថត… (Ctrl+R)");
             A("No students loaded.", "មិនទាន់ផ្ទុកនិស្សិតទេ។");
             A("Import a student list in the main window first.", "សូមនាំចូលបញ្ជីនិស្សិតក្នុងផ្ទាំងមេជាមុនសិន។");
             A("No students match the search or the “Show” filter.", "គ្មាននិស្សិតត្រូវនឹងការស្វែងរក ឬតម្រង “បង្ហាញ” ទេ។");

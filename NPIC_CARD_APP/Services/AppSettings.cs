@@ -132,6 +132,32 @@ namespace NPIC_CARD_APP.Services
         /// </summary>
         public string TelegramBotFolder { get; set; }
 
+        // ---- Edit Photo: clothes put over the photo (PhotoEditorForm) ----
+        /// <summary>File name (in <see cref="ClothesFolder"/>) of the clothes last used on Edit Photo; empty = none.</summary>
+        public string PhotoClothes { get; set; }
+
+        /// <summary>Width of the clothes, in % of the photo width. 0 (older settings) = 100.</summary>
+        public int PhotoClothesSize { get; set; }
+
+        /// <summary>Move of the clothes from the bottom centre, in % of the photo width / height (+ = right / down).</summary>
+        public int PhotoClothesX { get; set; }
+        public int PhotoClothesY { get; set; }
+
+        /// <summary>True = keep the white of the clothes picture (it is already a cut-out); false = take the white backdrop out.</summary>
+        public bool PhotoClothesKeepWhite { get; set; }
+
+        /// <summary>How far from white a backdrop pixel of the clothes picture may be. 0 (older settings) = the default.</summary>
+        public int PhotoClothesTolerance { get; set; }
+
+        /// <summary>True = always the size and place above; false = fit the clothes to each student's head and neck.</summary>
+        public bool PhotoClothesFixedPlace { get; set; }
+
+        /// <summary>Add the clothes to every new photo from Google Drive, OneDrive and the phone app (Add Clothes to Photos).</summary>
+        public bool PhotoClothesAutoNew { get; set; }
+
+        /// <summary>Background put behind the student by Add Clothes to Photos and on new photos: Keep (empty), White or Blue.</summary>
+        public string PhotoClothesBackground { get; set; }
+
         // ---- OneDrive Photos page ----
         /// <summary>OneDrive folder with the student photos: a share link (online) or a folder synced to this PC.</summary>
         public string OneDriveFolder { get; set; }
@@ -514,6 +540,12 @@ namespace NPIC_CARD_APP.Services
         public static string DefaultExcelFolder
         {
             get { return Path.Combine(Path.GetDirectoryName(FilePath), "Excel"); }
+        }
+
+        /// <summary>%AppData%\NPIC_CARD_APP\Clothes — clothes pictures uploaded on Edit Photo, to put over student photos.</summary>
+        public static string ClothesFolder
+        {
+            get { return Path.Combine(Path.GetDirectoryName(FilePath), "Clothes"); }
         }
 
         /// <summary>%AppData%\NPIC_CARD_APP\TelegramBot — the Telegram bot folder until another one is chosen.</summary>

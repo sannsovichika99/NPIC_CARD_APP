@@ -84,7 +84,8 @@ namespace NPIC_CARD_APP
         private readonly PictureBox _picPhoto;
         private readonly TableLayoutPanel _fields;
         private readonly Label _lblDetailTitle;
-        private readonly Button _btnSelect, _btnOpenPhoto, _btnShowFile, _btnRemoveBg;
+        private readonly AppSettings _settings;   // Edit Photo remembers its clothes here (saved by the main window)
+        private readonly Button _btnSelect, _btnOpenPhoto, _btnShowFile, _btnRemoveBg, _btnEditPhoto;
 
         /// <summary>StudentId the user chose with Enter / double-click / "Select in List" (DialogResult = OK).</summary>
         public string SelectedStudentId { get; private set; }
@@ -114,6 +115,7 @@ namespace NPIC_CARD_APP
             _students = students ?? new List<Student>();
             _hasFeeStatus = FeeStatus.ListHasColumn(_students);
             _photoFolder = settings.PhotoFolder ?? "";
+            _settings = settings;
 
             Text = "Student Gallery";
             Subtitle = "Photos and print status of every student";
@@ -203,6 +205,7 @@ namespace NPIC_CARD_APP
             _btnOpenPhoto = MakeButton("Open Photo", (s, e) => OpenPhoto());
             _btnShowFile = MakeButton("Show in Folder", (s, e) => ShowPhotoInFolder());
             _btnRemoveBg = MakeButton("Remove Background… (Ctrl+B)", (s, e) => RemoveBackground());
+            _btnEditPhoto = MakeButton("Edit Photo… (Ctrl+R)", (s, e) => EditPhoto());
             var detailButtons = new FlowLayoutPanel
             {
                 Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true, BackColor = Surface, Padding = new Padding(0, 6, 0, 0)
@@ -211,6 +214,7 @@ namespace NPIC_CARD_APP
             detailButtons.Controls.Add(_btnOpenPhoto);
             detailButtons.Controls.Add(_btnShowFile);
             detailButtons.Controls.Add(_btnRemoveBg);
+            detailButtons.Controls.Add(_btnEditPhoto);
 
             var fieldsScroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Surface };
             fieldsScroll.Controls.Add(_fields);
@@ -287,6 +291,7 @@ namespace NPIC_CARD_APP
             else if (e.KeyCode == Keys.F5) { Reload(); e.Handled = true; }
             else if (e.KeyData == (Keys.Control | Keys.F)) { _txtSearch.Focus(); _txtSearch.SelectAll(); e.Handled = true; }
             else if (e.KeyData == (Keys.Control | Keys.B)) { RemoveBackground(); e.Handled = e.SuppressKeyPress = true; }
+            else if (e.KeyData == (Keys.Control | Keys.R)) { EditPhoto(); e.Handled = e.SuppressKeyPress = true; }
             else if (e.KeyData == (Keys.Control | Keys.A) && !_txtSearch.Focused)   // in the search box Ctrl+A selects its text
             {
                 ChooseAllShown();
@@ -679,7 +684,7 @@ namespace NPIC_CARD_APP
             {
                 _lblDetailTitle.Text = "";
                 ReplacePhoto(null);
-                _btnSelect.Enabled = _btnOpenPhoto.Enabled = _btnShowFile.Enabled = _btnRemoveBg.Enabled = false;
+                _btnSelect.Enabled = _btnOpenPhoto.Enabled = _btnShowFile.Enabled = _btnRemoveBg.Enabled = _btnEditPhoto.Enabled = false;
                 _fields.ResumeLayout();
                 return;
             }
@@ -717,7 +722,7 @@ namespace NPIC_CARD_APP
             _fields.ResumeLayout(true);
             _btnSelect.Enabled = true;
             _btnOpenPhoto.Enabled = _btnShowFile.Enabled = photo != null;
-            _btnRemoveBg.Enabled = CanRemoveBackground(s);
+            _btnRemoveBg.Enabled = _btnEditPhoto.Enabled = CanRemoveBackground(s);
         }
 
         /// <summary>True when there is a photo (or a kept original to restore) in an existing photo folder.</summary>
@@ -806,6 +811,18 @@ namespace NPIC_CARD_APP
         /// <summary>Opens the background-removal dialog for the selected student, then refreshes their photo and tile.</summary>
         private void RemoveBackground()
         {
+            EditStudentPhoto((folder, id) => new BackgroundRemovalForm(folder, id));
+        }
+
+        /// <summary>Opens the Edit Photo page (rotate, adjust, crop, background) for the selected student.</summary>
+        private void EditPhoto()
+        {
+            EditStudentPhoto((folder, id) => new PhotoEditorForm(folder, id, _settings));
+        }
+
+        /// <summary>Shows a photo dialog made by <paramref name="open"/> for the selected student, then refreshes their photo and tile.</summary>
+        private void EditStudentPhoto(Func<string, string, Form> open)
+        {
             Student s = CurrentStudent();
             if (!CanRemoveBackground(s)) return;
             string id = s.StudentId ?? "";
@@ -814,9 +831,9 @@ namespace NPIC_CARD_APP
             if (_loaderCts != null) _loaderCts.Cancel();
             ReplacePhoto(null);
 
-            BackgroundRemovalForm dlg = null;
+            Form dlg = null;
             Cursor = Cursors.WaitCursor;
-            try { dlg = new BackgroundRemovalForm(_photoFolder, id); }
+            try { dlg = open(_photoFolder, id); }
             catch (Exception ex) { ShowError("Could not open the photo", ex); }
             finally { Cursor = Cursors.Default; }
 

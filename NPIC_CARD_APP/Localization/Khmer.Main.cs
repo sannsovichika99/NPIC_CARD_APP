@@ -163,6 +163,10 @@ namespace NPIC_CARD_APP
                 "ជ្រើស ឬបើកថតដែលមានរូបថតដាក់ឈ្មោះ {StudentId}.jpg / .png ឬទាញយករូបថតចូលវាពី Google Drive " +
                 "(Ctrl+Shift+D) ឬ OneDrive (Ctrl+Shift+O)");
             A("Remove Background…", "លុបផ្ទៃខាងក្រោយ…");
+            A("Edit Photo…", "កែរូបថត…");
+            A("Rotate, straighten, brighten, sharpen and crop the selected student's photo, and clean its background (Ctrl+R)",
+                "បង្វិល តម្រង់ បង្កើនពន្លឺ ធ្វើឱ្យច្បាស់ និងកាត់រូបថតរបស់និស្សិតដែលបានជ្រើស ហើយសម្អាតផ្ទៃខាងក្រោយរបស់វា (Ctrl+R)");
+            A("Photo saved: {0}  (original kept in _original)", "បានរក្សាទុករូបថត៖ {0}  (រូបដើមរក្សាទុកក្នុង _original)");
             A("Crop the selected student's photo and remove the wall / screen behind it (Ctrl+B)",
                 "កាត់រូបថតនិស្សិតដែលបានជ្រើស ហើយលុបជញ្ជាំង / ផ្ទាំងនៅពីក្រោយ (Ctrl+B)");
             A("Card Template…", "គំរូកាត…");

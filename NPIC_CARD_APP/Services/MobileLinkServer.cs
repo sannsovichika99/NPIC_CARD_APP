@@ -754,8 +754,11 @@ namespace NPIC_CARD_APP.Services
             string temp = path + ".uploading";
             File.WriteAllBytes(temp, body);
             File.Move(temp, path);
+            string dressed = PhotoDresser.TryAutoDress(folder, id);   // clothes on new photos, when turned on
+            if (dressed != null) path = dressed;
 
-            Log(req.Device, "Photo saved for " + id + " " + (s.NameEn ?? "") + (moved > 0 ? " (old photo kept in " + ReplacedFolderName + ")" : ""), false);
+            Log(req.Device, "Photo saved for " + id + " " + (s.NameEn ?? "") + (moved > 0 ? " (old photo kept in " + ReplacedFolderName + ")" : "") +
+                (dressed != null ? " (clothes added)" : ""), false);
             try { _host.PhotoReceived(s, path, req.Device); } catch { /* the photo is saved either way */ }
 
             return new Dictionary<string, object>

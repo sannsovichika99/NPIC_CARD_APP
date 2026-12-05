@@ -1,3 +1,41 @@
+### v1.0.1.4
+
+Release date: not released yet
+
+This version adds Edit Photo: one page to rotate, straighten, brighten, sharpen and crop a student photo, clean its background and dress it in uploaded clothes such as a suit — fitted automatically, on many photos at once, or on every new photo as it arrives.
+
+## Feature
+* Edit Photo… (Card menu, Ctrl+R): rotate, straighten, adjust and crop the selected student's photo, and clean its background
+* The photo with its crop frame is on the left, the finished result in the middle and the tools on the right. The result follows every change straight away
+* Rotate left / right (Ctrl+L / Ctrl+R on the page), flip ↔ and ↕, and Straighten up to 15° either way. The photo zooms in just enough that no empty corner shows
+* Adjust: Brightness, Contrast, Saturation, Warmth and Sharpen. Auto Fix makes a dull, dark or washed-out photo clear in one click. Double-click a slider's name to set it back to 0
+* Crop: the same frame as Remove Background, kept to the card's photo shape by default. Arrow keys nudge it
+* Background: Keep, White, Blue or Transparent, with the Tolerance slider
+* Clothes: Upload… a picture of clothes (for example a suit on a white background) to put it over the photo. Remove white background takes the white around it out, with its own Tolerance; untick it for a cut-out PNG
+* Drag the clothes on the result to place them, or use Size, Move ↔ and Move ↕
+* Uploaded clothes are kept in %AppData%\NPIC_CARD_APP\Clothes (and in backups), so they stay in the list. The clothes last used, with their size and place, are ready for the next student
+* Fit to the student automatically: Edit Photo finds the head and neck and sizes and places the clothes to match, again after every change. Moving the clothes by hand turns it off
+* Add Clothes to Photos… (Card menu, Ctrl+Shift+A): put the chosen clothes on many photos at once, each fitted to the student, with a preview of the selected student. Background: Keep, White or Blue
+* Add Clothes to Photos: tick the students (Tick All / Tick None). Photos edited before are skipped unless "Skip photos that were edited before" is unticked. Each photo keeps its original in _original
+* Add the clothes to new photos automatically: every new photo from Google Drive, OneDrive or the phone app gets the clothes, place and background as soon as it arrives
+* Save Photo (Ctrl+S) writes {StudentId}.png at full size and keeps the untouched photo in _original, the folder Remove Background uses. Editing again always starts from the original, and Restore Original puts it back
+* Reset All undoes every change on the page before it is saved
+* Student Gallery: new "Edit Photo… (Ctrl+R)" button for the selected student. Its photo and thumbnail refresh after saving
+* User guide (F1): Photos explains Edit Photo, Shortcuts lists Ctrl+R and the keys of the Edit Photo page, and Troubleshooting has "A photo is sideways, tilted, too dark or blurry"
+* Khmer translations for all of the above
+
+## Change
+* The Remove Background window is now titled "Remove Background" (it was "Edit Photo")
+
+## Known issue
+* Edit Photo starts from the original photo, so a background removed earlier with Remove Background must be chosen again there
+* Sharpen is applied to the full-size photo, so on large phone photos the saved photo looks a little softer than the preview
+* Clothes on a white backdrop with a very light collar may lose part of the collar at a high Tolerance. Keep it low (about 24) for such pictures
+* Auto fit finds the head by the plain wall behind the student. On a busy background no head is found and the size and place of Edit Photo are used
+* Add Clothes to Photos and new photos cut each photo to the card's photo shape, the same part the card shows
+
+---
+
 ### v1.0.1.3
 
 Release date: 2026-12-03
