@@ -270,6 +270,7 @@
     <Compile Include="Rendering\CardTemplates.cs" />
     <Compile Include="Rendering\BuiltInDesigns.cs" />
     <Compile Include="Rendering\KhmerText.cs" />
+    <Compile Include="Rendering\KhmerLunar.cs" />
     <Compile Include="Rendering\PositionGrid.cs" />
     <Compile Include="Rendering\QrEncoder.cs" />
     <Compile Include="Rendering\Mp4VideoWriter.cs" />

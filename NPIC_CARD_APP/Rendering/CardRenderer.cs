@@ -144,8 +144,8 @@ namespace NPIC_CARD_APP.Rendering
                     78.3f, rowTop[5], 5.7f, rowH, TextFormatFlags.Left);
 
                 // Issue date
-                DrawText(g, t.IssueLine1, CardFonts.KhmerSiemreap, IssuePt, FontStyle.Regular, Blue, 34f, 31.3f, 48f, 3.6f, TextFormatFlags.Right);
-                DrawText(g, t.IssueLine2, CardFonts.KhmerSiemreap, IssuePt, FontStyle.Regular, Blue, 34f, 34.3f, 44f, 3.6f, TextFormatFlags.Right);
+                DrawText(g, t.IssueLine1For(s), CardFonts.KhmerSiemreap, IssuePt, FontStyle.Regular, Blue, 34f, 31.3f, 48f, 3.6f, TextFormatFlags.Right);
+                DrawText(g, t.IssueLine2For(s), CardFonts.KhmerSiemreap, IssuePt, FontStyle.Regular, Blue, 34f, 34.3f, 44f, 3.6f, TextFormatFlags.Right);
 
                 // Director, stamp, signature
                 DrawText(g, t.DirectorTitle, CardFonts.Muol, DirectorTitlePt, FontStyle.Regular, Blue, 55f, 37.3f, 24.8f, 3.8f, TextFormatFlags.HorizontalCenter);

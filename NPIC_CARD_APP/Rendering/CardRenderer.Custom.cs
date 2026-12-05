@@ -264,8 +264,8 @@ namespace NPIC_CARD_APP.Rendering
         {
             switch (field)
             {
-                case CardField.IssueLine1: return t.IssueLine1;
-                case CardField.IssueLine2: return t.IssueLine2;
+                case CardField.IssueLine1: return t.IssueLine1For(s);
+                case CardField.IssueLine2: return t.IssueLine2For(s);
                 case CardField.DirectorTitle: return t.DirectorTitle;
                 case CardField.DirectorName: return t.DirectorName;
                 case CardField.Address: return t.AddressKh;

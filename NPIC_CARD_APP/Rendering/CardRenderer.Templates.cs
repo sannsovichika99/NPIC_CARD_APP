@@ -81,8 +81,8 @@ namespace NPIC_CARD_APP.Rendering
                 DrawFieldRows(g, FieldLabels(), FieldValues(s), rows, 3.6f, 26.6f, 40.4f, 41.7f, 83f, Navy, Navy);
 
                 // Issue date (right-aligned under the fields)
-                DrawText(g, t.IssueLine1, CardFonts.KhmerSiemreap, IssuePt, FontStyle.Regular, Blue, 26.6f, 34.4f, 56.4f, 2.9f, TextFormatFlags.Right);
-                DrawText(g, t.IssueLine2, CardFonts.KhmerSiemreap, IssuePt, FontStyle.Regular, Blue, 26.6f, 37.2f, 56.4f, 2.9f, TextFormatFlags.Right);
+                DrawText(g, t.IssueLine1For(s), CardFonts.KhmerSiemreap, IssuePt, FontStyle.Regular, Blue, 26.6f, 34.4f, 56.4f, 2.9f, TextFormatFlags.Right);
+                DrawText(g, t.IssueLine2For(s), CardFonts.KhmerSiemreap, IssuePt, FontStyle.Regular, Blue, 26.6f, 37.2f, 56.4f, 2.9f, TextFormatFlags.Right);
 
                 // QR (middle) and director block (right)
                 DrawQr(g, BuildQrText(s, t.QrTemplate), 27.0f, 39.6f, 12.6f);
@@ -172,8 +172,8 @@ namespace NPIC_CARD_APP.Rendering
                 DrawQr(g, BuildQrText(s, t.QrTemplate), 3.0f, 39.4f, 12.6f);
                 DrawText(g, KhmerText.Expiry(s.ValidUntil), CardFonts.KhmerSiemreap, ExpiryPt, FontStyle.Regular, IdRed,
                     16.6f, 39.6f, 40f, 3.4f, TextFormatFlags.Left);
-                DrawText(g, t.IssueLine1, CardFonts.KhmerSiemreap, IssuePt, FontStyle.Regular, Blue, 16.6f, 44.2f, 40.4f, 2.9f, TextFormatFlags.Left);
-                DrawText(g, t.IssueLine2, CardFonts.KhmerSiemreap, IssuePt, FontStyle.Regular, Blue, 16.6f, 47.2f, 40.4f, 2.9f, TextFormatFlags.Left);
+                DrawText(g, t.IssueLine1For(s), CardFonts.KhmerSiemreap, IssuePt, FontStyle.Regular, Blue, 16.6f, 44.2f, 40.4f, 2.9f, TextFormatFlags.Left);
+                DrawText(g, t.IssueLine2For(s), CardFonts.KhmerSiemreap, IssuePt, FontStyle.Regular, Blue, 16.6f, 47.2f, 40.4f, 2.9f, TextFormatFlags.Left);
                 DrawDirectorBlock(g, t, 58.4f, 39.0f, 0.9f);
             }
             return bmp;
@@ -248,8 +248,8 @@ namespace NPIC_CARD_APP.Rendering
                 DrawFieldRows(g, FieldLabels(), FieldValues(s), RowTops(11.6f, 4.1f, 6), 4.1f, 17f, 30.8f, 32.1f, 60.2f, Navy, Navy);
 
                 // Issue date + director
-                DrawText(g, t.IssueLine1, CardFonts.KhmerSiemreap, IssuePt, FontStyle.Regular, Blue, 17f, 41.6f, 40f, 2.9f, TextFormatFlags.Left);
-                DrawText(g, t.IssueLine2, CardFonts.KhmerSiemreap, IssuePt, FontStyle.Regular, Blue, 17f, 44.6f, 40f, 2.9f, TextFormatFlags.Left);
+                DrawText(g, t.IssueLine1For(s), CardFonts.KhmerSiemreap, IssuePt, FontStyle.Regular, Blue, 17f, 41.6f, 40f, 2.9f, TextFormatFlags.Left);
+                DrawText(g, t.IssueLine2For(s), CardFonts.KhmerSiemreap, IssuePt, FontStyle.Regular, Blue, 17f, 44.6f, 40f, 2.9f, TextFormatFlags.Left);
                 DrawDirectorBlock(g, t, 58.4f, 38.0f, 0.9f);
             }
             return bmp;

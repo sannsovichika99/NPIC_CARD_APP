@@ -609,6 +609,7 @@ namespace NPIC_CARD_APP.Services
                         settings = (AppSettings)serializer.Deserialize(fs);
                         if (settings.CardText == null) settings.CardText = new CardText();
                         settings.MigrateSignature();
+                        settings.CardText.MigrateIssueLines();
                     }
                 }
             }
@@ -666,6 +667,7 @@ namespace NPIC_CARD_APP.Services
                     var settings = (AppSettings)serializer.Deserialize(fs);
                     if (settings.CardText == null) settings.CardText = new CardText();
                     settings.MigrateSignature();
+                    settings.CardText.MigrateIssueLines();
                     settings.ApplyFolderDefaults();
                     return settings;
                 }

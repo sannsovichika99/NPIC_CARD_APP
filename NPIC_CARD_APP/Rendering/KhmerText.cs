@@ -48,7 +48,13 @@ namespace NPIC_CARD_APP.Rendering
             if (string.IsNullOrWhiteSpace(text)) return "";
             DateTime d;
             if (!TryParseDate(text, out d)) return "ផុតកំណត់ " + Digits(text);
-            return "ផុតកំណត់ថ្ងៃទី" + Digits(d.ToString("dd")) + " ខែ" + Months[d.Month - 1] + " ឆ្នាំ" + Digits(d.Year.ToString());
+            return "ផុតកំណត់" + LongDate(d);
+        }
+
+        /// <summary>30-Dec-2025 → ថ្ងៃទី៣០ ខែធ្នូ ឆ្នាំ២០២៥</summary>
+        public static string LongDate(DateTime d)
+        {
+            return "ថ្ងៃទី" + Digits(d.ToString("dd")) + " ខែ" + Months[d.Month - 1] + " ឆ្នាំ" + Digits(d.Year.ToString());
         }
 
         public static string Gender(string text)

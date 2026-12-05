@@ -3,17 +3,68 @@ using System.ComponentModel;
 using System.Drawing.Design;
 using System.IO;
 using System.Xml.Serialization;
+using NPIC_CARD_APP.Models;
+using NPIC_CARD_APP.Rendering;
 
 namespace NPIC_CARD_APP.Services
 {
     /// <summary>Texts that are the same for every card in a batch. Edited with "Card Text..." (PropertyGrid).</summary>
     public class CardText
     {
-        [Category("1. Front"), DisplayName("Issue line 1"), Description("ថ្ងៃចេញប័ណ្ណ (ចន្ទគតិ)")]
+        [Category("1. Front"), DisplayName("Issue line 1"),
+         Description("Issue date in the lunar calendar. Tokens, filled from each student's start_date (today's date if it is empty): " +
+                     "{lunar_date} = ថ្ងៃចន្ទ ១រោច ខែមិគសិរ ឆ្នាំរោង ឆស័ក ព.ស ២៥៦៨, {start_date} = ថ្ងៃទី៣០ ខែធ្នូ ឆ្នាំ២០២៥.")]
         public string IssueLine1 { get; set; }
 
-        [Category("1. Front"), DisplayName("Issue line 2"), Description("ទីកន្លែង និងថ្ងៃចេញប័ណ្ណ (សុរិយគតិ)")]
+        [Category("1. Front"), DisplayName("Issue line 2"),
+         Description("Place and issue date. Tokens, filled from each student's start_date (today's date if it is empty): " +
+                     "{start_date} = ថ្ងៃទី៣០ ខែធ្នូ ឆ្នាំ២០២៥, {lunar_date} = ថ្ងៃចន្ទ ១រោច ខែមិគសិរ ឆ្នាំរោង ឆស័ក ព.ស ២៥៦៨.")]
         public string IssueLine2 { get; set; }
+
+        public const string DefaultIssueLine1 = "ថ្ងៃចេញប័ណ្ណ " + LunarDateToken;
+        public const string DefaultIssueLine2 = "រាជធានីភ្នំពេញ " + StartDateToken;
+        public const string LunarDateToken = "{lunar_date}";
+        public const string StartDateToken = "{start_date}";
+
+        /// <summary>Issue line 1 for a student: the tokens filled from the student's start_date.</summary>
+        public string IssueLine1For(Student s)
+        {
+            return FillIssueDate(IssueLine1, s);
+        }
+
+        /// <summary>Issue line 2 for a student: the tokens filled from the student's start_date.</summary>
+        public string IssueLine2For(Student s)
+        {
+            return FillIssueDate(IssueLine2, s);
+        }
+
+        /// <summary>
+        /// Replaces {lunar_date} and {start_date} with the student's start_date (Khmer lunar / solar date).
+        /// No student, or no valid start_date: today's date, the day the card is printed.
+        /// </summary>
+        public static string FillIssueDate(string template, Student s)
+        {
+            if (string.IsNullOrEmpty(template) || template.IndexOf('{') < 0) return template ?? "";
+            DateTime date;
+            if (s == null || !KhmerText.TryParseDate(s.StartDate, out date)) date = DateTime.Today;
+            return template.Replace(LunarDateToken, KhmerLunar.Format(date))
+                           .Replace(StartDateToken, KhmerText.LongDate(date));
+        }
+
+        /// <summary>
+        /// Settings saved when the issue lines were fixed text ("ថ្ងៃចេញប័ណ្ណ ថ្ងៃចន្ទ …" / "រាជធានីភ្នំពេញ ថ្ងៃទី…"):
+        /// they become the templates that take the date from start_date. Lines that already use a token are kept.
+        /// </summary>
+        public void MigrateIssueLines()
+        {
+            if (IsFixedDateLine(IssueLine1, "ថ្ងៃចេញប័ណ្ណ")) IssueLine1 = DefaultIssueLine1;
+            if (IsFixedDateLine(IssueLine2, "រាជធានីភ្នំពេញ")) IssueLine2 = DefaultIssueLine2;
+        }
+
+        private static bool IsFixedDateLine(string line, string prefix)
+        {
+            return line != null && line.IndexOf('{') < 0 && line.Trim().StartsWith(prefix, StringComparison.Ordinal);
+        }
 
         [Category("1. Front"), DisplayName("Director title")]
         public string DirectorTitle { get; set; }
@@ -101,8 +152,8 @@ namespace NPIC_CARD_APP.Services
 
         public CardText()
         {
-            IssueLine1 = "ថ្ងៃចេញប័ណ្ណ ថ្ងៃចន្ទ ១រោច ខែមិគសិរ ឆ្នាំរោង ឆស័ក ព.ស ២៥៦៨";
-            IssueLine2 = "រាជធានីភ្នំពេញ ថ្ងៃទី៣០ ខែធ្នូ ឆ្នាំ២០២៥";
+            IssueLine1 = DefaultIssueLine1;
+            IssueLine2 = DefaultIssueLine2;
             DirectorTitle = "នាយកវិទ្យាស្ថាន";
             DirectorName = "តាន់ កុសល";
             SignaturePath = DefaultSignaturePath;

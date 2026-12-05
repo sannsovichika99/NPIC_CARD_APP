@@ -82,6 +82,14 @@ namespace NPIC_CARD_APP
             A("2. Back", "2. ផ្នែកក្រោយ");
             A("Issue line 1", "បន្ទាត់ចេញប័ណ្ណ 1");
             A("Issue line 2", "បន្ទាត់ចេញប័ណ្ណ 2");
+            A("Issue date in the lunar calendar. Tokens, filled from each student's start_date (today's date if it is empty): " +
+              "{lunar_date} = ថ្ងៃចន្ទ ១រោច ខែមិគសិរ ឆ្នាំរោង ឆស័ក ព.ស ២៥៦៨, {start_date} = ថ្ងៃទី៣០ ខែធ្នូ ឆ្នាំ២០២៥.",
+                "ថ្ងៃចេញប័ណ្ណ (ចន្ទគតិ)។ សញ្ញាសម្គាល់ ដែលយកពី start_date របស់និស្សិតម្នាក់ៗ (ថ្ងៃនេះ ប្រសិនបើទទេ)៖ " +
+                "{lunar_date} = ថ្ងៃចន្ទ ១រោច ខែមិគសិរ ឆ្នាំរោង ឆស័ក ព.ស ២៥៦៨, {start_date} = ថ្ងៃទី៣០ ខែធ្នូ ឆ្នាំ២០២៥។");
+            A("Place and issue date. Tokens, filled from each student's start_date (today's date if it is empty): " +
+              "{start_date} = ថ្ងៃទី៣០ ខែធ្នូ ឆ្នាំ២០២៥, {lunar_date} = ថ្ងៃចន្ទ ១រោច ខែមិគសិរ ឆ្នាំរោង ឆស័ក ព.ស ២៥៦៨.",
+                "ទីកន្លែង និងថ្ងៃចេញប័ណ្ណ (សុរិយគតិ)។ សញ្ញាសម្គាល់ ដែលយកពី start_date របស់និស្សិតម្នាក់ៗ (ថ្ងៃនេះ ប្រសិនបើទទេ)៖ " +
+                "{start_date} = ថ្ងៃទី៣០ ខែធ្នូ ឆ្នាំ២០២៥, {lunar_date} = ថ្ងៃចន្ទ ១រោច ខែមិគសិរ ឆ្នាំរោង ឆស័ក ព.ស ២៥៦៨។");
             A("Director title", "តួនាទីនាយក");
             A("Director name", "ឈ្មោះនាយក");
             A("Director signature", "ហត្ថលេខានាយក");

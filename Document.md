@@ -1,3 +1,29 @@
+### v1.0.1.5
+
+Release date: not released yet
+
+This version prints the issue date on each card from the student's start_date, in the Khmer lunar and solar calendars, instead of one fixed date for every card.
+
+## Feature
+* Card Text: Issue line 1 and Issue line 2 can use {lunar_date} and {start_date}, filled from each student's start_date
+* {lunar_date} is the Khmer lunar date, for example ថ្ងៃចន្ទ ១រោច ខែមិគសិរ ឆ្នាំរោង ឆស័ក ព.ស ២៥៦៨, with the day of the week, the waxing or waning day, the month (including the leap months បឋមាសាឍ and ទុតិយាសាឍ), the animal year, the ស័ក and the Buddhist Era year
+* {start_date} is the solar date, for example ថ្ងៃទី៣០ ខែធ្នូ ឆ្នាំ២០២៥
+* New defaults: Issue line 1 is "ថ្ងៃចេញប័ណ្ណ {lunar_date}" and Issue line 2 is "រាជធានីភ្នំពេញ {start_date}"
+* The words around the tokens can still be changed in Card Text…, and a token can be used on either line
+* Works on every card design: Classic, Modern, Minimal, Ribbon and the Issue line fields of Card Designer designs
+* Khmer translations for all of the above
+
+## Change
+* Issue lines saved as fixed text ("ថ្ងៃចេញប័ណ្ណ …" and "រាជធានីភ្នំពេញ …") are changed to the new defaults the first time Card Studio starts. Lines that already use a token are kept
+* A student with no start_date, or one that cannot be read, gets the day the card is printed
+
+## Known issue
+* The animal year changes on 14 April and the ស័ក on 16 April every year. A start_date between about 13 and 17 April can show the previous year's names when Khmer New Year falls on other days
+* The lunar date is worked out for dates from 1 January 1900
+* The user guide (F1) does not explain {lunar_date} and {start_date} yet
+
+---
+
 ### v1.0.1.4
 
 Release date: not released yet
