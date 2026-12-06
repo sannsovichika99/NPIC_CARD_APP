@@ -347,6 +347,125 @@ namespace NPIC_CARD_APP
             A("Not a workspace.", "មិនមែនជាកន្លែងទិន្នន័យទេ។");
             A("New data prefix \"{0}\" is ready. Import the students to begin.",
                 "បុព្វបទទិន្នន័យថ្មី \"{0}\" រួចរាល់ហើយ។ សូមនាំចូលនិស្សិតដើម្បីចាប់ផ្ដើម។");
+
+            // ---- Enroll Student ----
+            A("Enroll Student…", "ចុះឈ្មោះនិស្សិត…");
+            A("Enroll Student", "ចុះឈ្មោះនិស្សិត");
+            A("Type in a new student, with their photo: they are added to the Other Students list (Other Students.xlsx " +
+              "in the Excel folder) automatically (Ctrl+Shift+S)",
+                "បញ្ចូលនិស្សិតថ្មី ជាមួយរូបថតរបស់គេ៖ គេនឹងត្រូវបន្ថែមទៅបញ្ជី និស្សិតផ្សេងៗ (Other Students.xlsx " +
+                "ក្នុងថត Excel) ដោយស្វ័យប្រវត្តិ (Ctrl+Shift+S)");
+            A("Add a new student to the Other Students list, with their photo",
+                "បន្ថែមនិស្សិតថ្មីទៅបញ្ជី និស្សិតផ្សេងៗ ជាមួយរូបថតរបស់គេ");
+            A("Saved to", "រក្សាទុកក្នុង");
+            A("(no Excel folder)", "(គ្មានថត Excel)");
+            A("Every enrolled student is added to this built-in list of the Excel folder",
+                "និស្សិតដែលបានចុះឈ្មោះទាំងអស់ ត្រូវបានបន្ថែមទៅបញ្ជីភ្ជាប់មកជាមួយនេះ នៃថត Excel");
+            A("NPIC-ID *", "អត្តលេខ *");
+            A("Name (Khmer) *", "ឈ្មោះ (ខ្មែរ) *");
+            A("Card valid from", "កាតមានសុពលភាពពី");
+            A("Card valid to", "កាតមានសុពលភាពដល់");
+            A("to", "ដល់");
+            A("Paid", "បានបង់");
+            A("Unpaid", "មិនទាន់បង់");
+            A("(new)", "(ថ្មី)");
+            A("Next ID", "អត្តលេខបន្ទាប់");
+            A("Fill in the NPIC-ID after the last one of this workbook", "បំពេញអត្តលេខបន្ទាប់ពីអត្តលេខចុងក្រោយនៃឯកសារនេះ");
+            A("e.g. NPIC24001", "ឧ. NPIC24001");
+            A("Full name in Khmer", "ឈ្មោះពេញជាអក្សរខ្មែរ");
+            A("Full name in Latin letters", "ឈ្មោះពេញជាអក្សរឡាតាំង");
+            A("* A Khmer or an English name is needed. Type dates as dd-MMM-yyyy (15-Mar-2007) or dd/MM/yyyy. " +
+              "Faculty, degree, generation, card dates and fee status stay filled in for the next student.",
+                "* ត្រូវការឈ្មោះខ្មែរ ឬឈ្មោះឡាតាំង។ វាយកាលបរិច្ឆេទជា dd-MMM-yyyy (15-Mar-2007) ឬ dd/MM/yyyy។ " +
+                "មហាវិទ្យាល័យ កម្រិត ជំនាន់ កាលបរិច្ឆេទកាត និងស្ថានភាពបង់ថ្លៃ នៅដដែលសម្រាប់និស្សិតបន្ទាប់។");
+            A("Click to choose the student's photo, or drop a .jpg / .png file here",
+                "ចុចដើម្បីជ្រើសរូបថតនិស្សិត ឬទម្លាក់ឯកសារ .jpg / .png នៅទីនេះ");
+            A("Choose Photo…", "ជ្រើសរូបថត…");
+            A("Enroll", "ចុះឈ្មោះ");
+            A("Add the student to the Other Students list, then start the next one (Enter)",
+                "បន្ថែមនិស្សិតទៅបញ្ជី និស្សិតផ្សេងៗ រួចចាប់ផ្ដើមនិស្សិតបន្ទាប់ (Enter)");
+            A("Open Other Students.xlsx in Excel to check or change its students",
+                "បើក Other Students.xlsx ក្នុង Excel ដើម្បីពិនិត្យ ឬកែនិស្សិតរបស់វា");
+            A("The student you typed is not enrolled yet. Close and lose it?",
+                "និស្សិតដែលអ្នកបានវាយ មិនទាន់ចុះឈ្មោះនៅឡើយទេ។ បិទ ហើយបោះបង់វាឬ?");
+            A("No Excel folder is chosen yet. Open Data › Excel Files… and choose one first.",
+                "មិនទាន់បានជ្រើសថត Excel នៅឡើយទេ។ សូមបើក ទិន្នន័យ › ឯកសារ Excel… ហើយជ្រើសថតមួយជាមុនសិន។");
+            A("{0} student(s) in {1}.", "និស្សិត {0} នាក់ក្នុង {1}។");
+            A("This workbook cannot be read:", "មិនអាចអានឯកសារនេះបានទេ៖");
+            A("{0} is created from the Excel template with the first student.",
+                "{0} នឹងត្រូវបង្កើតពីគំរូ Excel ជាមួយនិស្សិតដំបូង។");
+            A("There is no NPIC-ID ending in a number to count on from yet: type the first one.",
+                "មិនទាន់មានអត្តលេខដែលបញ្ចប់ដោយលេខ សម្រាប់រាប់បន្តនៅឡើយទេ៖ សូមវាយអត្តលេខដំបូង។");
+            A("Type the student's NPIC-ID.", "សូមវាយអត្តលេខរបស់និស្សិត។");
+            A("The NPIC-ID names the photo file, so it cannot hold \\ / : * ? \" < > |",
+                "អត្តលេខជាឈ្មោះឯកសាររូបថត ដូច្នេះមិនអាចមាន \\ / : * ? \" < > | បានទេ");
+            A("{0} is in {1} already.", "{0} មានក្នុង {1} រួចហើយ។");
+            A("Type the student's name in Khmer or in English.", "សូមវាយឈ្មោះនិស្សិតជាអក្សរខ្មែរ ឬឡាតាំង។");
+            A("The card's end date is before its start date.", "ថ្ងៃផុតកំណត់របស់កាត នៅមុនថ្ងៃចាប់ផ្ដើម។");
+            A("{0} ({1}) is in the loaded student list already. Enroll another student with this NPIC-ID?",
+                "{0} ({1}) មានក្នុងបញ្ជីនិស្សិតដែលបានផ្ទុករួចហើយ។ ចុះឈ្មោះនិស្សិតម្នាក់ទៀតដោយអត្តលេខនេះឬ?");
+            A("{0} is open in Excel. Close it there, then click Enroll again.",
+                "{0} កំពុងបើកក្នុង Excel។ សូមបិទវានៅទីនោះ រួចចុច ចុះឈ្មោះ ម្ដងទៀត។");
+            A("The student could not be saved:", "មិនអាចរក្សាទុកនិស្សិតបានទេ៖");
+            A("✔  {0} {1} was added to {2} (row {3}).", "✔  {0} {1} ត្រូវបានបន្ថែមទៅ {2} (ជួរ {3})។");
+            A("{0}: type the date as dd-MMM-yyyy, e.g. 15-Mar-2007.", "{0}៖ សូមវាយកាលបរិច្ឆេទជា dd-MMM-yyyy ឧ. 15-Mar-2007។");
+            A("Choose the student's photo", "ជ្រើសរូបថតនិស្សិត");
+            A("This file is not a photo that can be read:", "ឯកសារនេះមិនមែនជារូបថតដែលអាចអានបានទេ៖");
+            A("No photo: it can be added later", "គ្មានរូបថត៖ អាចបន្ថែមពេលក្រោយ");
+            A("Photo not copied: the Photo Folder {0} is missing.", "មិនបានចម្លងរូបថតទេ៖ រកមិនឃើញថតរូបថត {0}។");
+            A("{0} has a photo already. Replace it with the new one?", "{0} មានរូបថតរួចហើយ។ ជំនួសដោយរូបថតថ្មីឬ?");
+            A("The old photo was kept.", "បានរក្សារូបថតចាស់។");
+            A("Photo saved.", "បានរក្សាទុករូបថត។");
+            A("Photo not copied:", "មិនបានចម្លងរូបថតទេ៖");
+            A("The workbook is created with the first student you enroll.", "ឯកសារនឹងត្រូវបង្កើតនៅពេលអ្នកចុះឈ្មោះនិស្សិតដំបូង។");
+            A("Old Excel 97-2003 (.xls) files cannot be changed. Save it as .xlsx in Excel first.",
+                "មិនអាចកែឯកសារ Excel 97-2003 (.xls) ចាស់បានទេ។ សូមរក្សាទុកវាជា .xlsx ក្នុង Excel ជាមុនសិន។");
+            A("No sheet of this workbook has an 'NPIC-ID' column in its first row.",
+                "គ្មានសន្លឹកណាមួយនៃឯកសារនេះ មានជួរឈរ 'NPIC-ID' នៅជួរទីមួយទេ។");
+            A("Edit Student…", "កែព័ត៌មាននិស្សិត…");
+            A("Edit Student", "កែព័ត៌មាននិស្សិត");
+            A("New Student", "និស្សិតថ្មី");
+            A("Save Changes", "រក្សាទុកការកែ");
+            A("Change the details or photo of a student of the Other Students list (Ctrl+E)",
+                "កែព័ត៌មាន ឬរូបថតរបស់និស្សិតក្នុងបញ្ជី និស្សិតផ្សេងៗ (Ctrl+E)");
+            A("Stop editing and enroll a new student", "ឈប់កែ ហើយចុះឈ្មោះនិស្សិតថ្មី");
+            A("Choose the student of Other Students to change", "ជ្រើសនិស្សិតក្នុងបញ្ជី និស្សិតផ្សេងៗ ដែលត្រូវកែ");
+            A("Search NPIC-ID or name…", "ស្វែងរកអត្តលេខ ឬឈ្មោះ…");
+            A("There are no students in Other Students yet: enroll one first.",
+                "មិនទាន់មាននិស្សិតក្នុងបញ្ជី និស្សិតផ្សេងៗ នៅឡើយទេ៖ សូមចុះឈ្មោះម្នាក់ជាមុនសិន។");
+            A("Editing {0}: change the details, then click Save Changes.", "កំពុងកែ {0}៖ សូមកែព័ត៌មាន រួចចុច រក្សាទុកការកែ។");
+            A("The changes to {0} are not saved yet. Close and lose them?", "ការកែលើ {0} មិនទាន់រក្សាទុកទេ។ បិទ ហើយបោះបង់វាឬ?");
+            A("{0} is open in Excel. Close it there, then click Save Changes again.",
+                "{0} កំពុងបើកក្នុង Excel។ សូមបិទវានៅទីនោះ រួចចុច រក្សាទុកការកែ ម្ដងទៀត។");
+            A("✔  The changes to {0} {1} were saved (row {2}).", "✔  បានរក្សាទុកការកែលើ {0} {1} (ជួរ {2})។");
+            A("Current photo", "រូបថតបច្ចុប្បន្ន");
+            A("{0} has a photo already, so the photo of {1} was not renamed.",
+                "{0} មានរូបថតរួចហើយ ដូច្នេះរូបថតរបស់ {1} មិនត្រូវបានប្ដូរឈ្មោះទេ។");
+            A("Photo renamed to {0}.", "បានប្ដូរឈ្មោះរូបថតទៅ {0}។");
+            A("Photo not renamed:", "មិនបានប្ដូរឈ្មោះរូបថតទេ៖");
+            A("{0} is not in this workbook any more.", "{0} លែងមានក្នុងឯកសារនេះទៀតហើយ។");
+            A("The student sheet changed while it was being saved.", "សន្លឹកនិស្សិតបានប្ដូរ ខណៈពេលកំពុងរក្សាទុក។");
+            A("No NPIC-ID given.", "មិនបានផ្ដល់អត្តលេខទេ។");
+            A("Delete Student…", "លុបនិស្សិត…");
+            A("Delete Student", "លុបនិស្សិត");
+            A("Delete…", "លុប…");
+            A("Remove a student from the Other Students list: the one being edited, or one you pick. Their photo is kept",
+                "ដកនិស្សិតចេញពីបញ្ជី និស្សិតផ្សេងៗ៖ និស្សិតដែលកំពុងកែ ឬនិស្សិតដែលអ្នកជ្រើស។ រូបថតរបស់គេនៅដដែល");
+            A("Choose the student to remove from Other Students", "ជ្រើសនិស្សិតដែលត្រូវដកចេញពីបញ្ជី និស្សិតផ្សេងៗ");
+            A("Delete {0} {1} from {2}? This cannot be undone.", "លុប {0} {1} ចេញពី {2}ឬ? មិនអាចត្រឡប់វិញបានទេ។");
+            A("{0} is open in Excel. Close it there, then delete the student again.",
+                "{0} កំពុងបើកក្នុង Excel។ សូមបិទវានៅទីនោះ រួចលុបនិស្សិតម្ដងទៀត។");
+            A("The student could not be deleted:", "មិនអាចលុបនិស្សិតបានទេ៖");
+            A("✔  {0} {1} was deleted from {2} (row {3}).", "✔  បានលុប {0} {1} ចេញពី {2} (ជួរ {3})។");
+            A("✔  {0} {1} was deleted from {2}: row {3} is left empty, because the sheet has formulas or merged cells.",
+                "✔  បានលុប {0} {1} ចេញពី {2}៖ ជួរ {3} ត្រូវបានទុកទទេ ព្រោះសន្លឹកមានរូបមន្ត ឬក្រឡាបញ្ចូលគ្នា។");
+            A("Their photo stays in the Photo Folder.", "រូបថតរបស់គេនៅតែក្នុងថតរូបថត។");
+            A("The student sheet has no cells.", "សន្លឹកនិស្សិតគ្មានក្រឡាទេ។");
+            A("The student sheet has no header row.", "សន្លឹកនិស្សិតគ្មានជួរក្បាលទេ។");
+            A("There is nothing to write.", "គ្មានអ្វីត្រូវសរសេរទេ។");
+            A("A part of the workbook is missing.", "ផ្នែកមួយនៃឯកសារបាត់។");
+            A("This file is not a valid .xlsx workbook.\n\nIf it is password-protected, remove the password in Excel first.",
+                "ឯកសារនេះមិនមែនជាឯកសារ .xlsx ត្រឹមត្រូវទេ។\n\nបើវាមានពាក្យសម្ងាត់ សូមដកពាក្យសម្ងាត់ក្នុង Excel ជាមុនសិន។");
         }
     }
 }

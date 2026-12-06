@@ -333,11 +333,15 @@ namespace NPIC_CARD_APP
             Student first = students.FirstOrDefault();
             if (first == null) return null;
             foreach (string header in first.Columns.Keys)
-            {
-                string key = StudentColumns.Squash(header);
-                if (PhoneHeaders.Contains(key) || key.Contains("phone") || header.Contains("ទូរស័ព្ទ")) return header;
-            }
+                if (IsPhoneHeader(header)) return header;
             return null;
+        }
+
+        /// <summary>True for a header that names a phone column: Phone, Phone Number, Tel, Mobile, Contact, ទូរស័ព្ទ…</summary>
+        internal static bool IsPhoneHeader(string header)
+        {
+            string key = StudentColumns.Squash(header);
+            return PhoneHeaders.Contains(key) || key.Contains("phone") || (header ?? "").Contains("ទូរស័ព្ទ");
         }
 
         /// <summary>The workbooks of the Excel Files folder (.xlsx / .xlsm / .xls, not Excel's ~$ lock files), by name.</summary>
@@ -679,7 +683,7 @@ namespace NPIC_CARD_APP
         }
 
         // ===================== Helpers (also used by the student list) =====================
-        private static DataGridView NewGrid()
+        internal static DataGridView NewGrid()
         {
             var grid = new DataGridView
             {

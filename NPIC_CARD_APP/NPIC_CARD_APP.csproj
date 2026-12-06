@@ -46,6 +46,7 @@
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
+    <Reference Include="System.Xml.Linq" />
     <Reference Include="Microsoft.VisualBasic" />
   </ItemGroup>
   <ItemGroup>
@@ -195,6 +196,9 @@
     <Compile Include="ModalKit.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="EnrollStudentForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="SqlServerForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -245,6 +249,7 @@
     <Compile Include="Services\CardText.cs" />
     <Compile Include="Services\CsvStudentLoader.cs" />
     <Compile Include="Services\ExcelStudentLoader.cs" />
+    <Compile Include="Services\ExcelStudentWriter.cs" />
     <Compile Include="Services\ExcelTemplateWriter.cs" />
     <Compile Include="Services\ReportExcelWriter.cs" />
     <Compile Include="Services\GoogleDrivePhotoSync.cs" />

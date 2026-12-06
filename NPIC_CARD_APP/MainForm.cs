@@ -141,6 +141,8 @@ namespace NPIC_CARD_APP
             PhotoDresser.CurrentSettings = () => _settings;   // new photos get the clothes when that is turned on
             _dataFilter = new GlobalDataFilter(_settings);
             SqlScriptSamples.InstallOnce(_settings);   // ready-made scripts in Data › SQL Scripts (saved with the settings)
+            // First start of this workspace (new install or new data prefix): a built-in "Other Students.xlsx" in the Excel folder.
+            ExcelTemplateWriter.EnsureOtherStudents(_settings.ExcelFolder, DataWorkspace.DataFolder);
 
             UpdateTitle();
             if (Branding.Icon != null) Icon = Branding.Icon;
@@ -308,6 +310,9 @@ namespace NPIC_CARD_APP
                 "Student CSV files in one folder: check, preview, create, rename, delete or load them (Ctrl+Shift+C)");
             AddCommand(data, "Excel Files…", StudentFileKind.Excel.Glyph, () => ShowStudentFiles(StudentFileKind.Excel), "Ctrl+Shift+X",
                 "Student Excel workbooks in one folder: check, preview, create from the template, rename, delete or load them (Ctrl+Shift+X)");
+            AddCommand(data, "Enroll Student…", Theme.IcoAddPerson, ShowEnrollStudent, "Ctrl+Shift+S",
+                "Type in a new student, with their photo: they are added to the Other Students list (Other Students.xlsx " +
+                "in the Excel folder) automatically (Ctrl+Shift+S)");
             _miDataFilter = AddCommand(data, "SQL Data Filter…", Theme.IcoDatabase, EditDataFilter, "Ctrl+Shift+Q",
                 "Choose the students the whole app works with by a SQL condition, e.g.  faculty = 'IT' AND HasPhoto = true ORDER BY name_en. " +
                 "Search, Gallery, previews, PDF, RFID and the phone app then show only them, until it is turned off (Ctrl+Shift+Q)");
@@ -3131,6 +3136,7 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Shift | Keys.B: ShowBackup(); return true;
                 case Keys.Control | Keys.Shift | Keys.C: ShowStudentFiles(StudentFileKind.Csv); return true;
                 case Keys.Control | Keys.Shift | Keys.X: ShowStudentFiles(StudentFileKind.Excel); return true;
+                case Keys.Control | Keys.Shift | Keys.S: ShowEnrollStudent(); return true;
                 case Keys.Control | Keys.Shift | Keys.E: DriverSetup(); return true;
                 case Keys.Control | Keys.Shift | Keys.R: ShowRfidList(); return true;
                 case Keys.Control | Keys.Shift | Keys.Q: EditDataFilter(); return true;
@@ -3890,6 +3896,26 @@ namespace NPIC_CARD_APP
             if (loadAll != null) LoadStudents(loadAll);      // also saves the settings
             else if (load != null) LoadStudents(load);
             else if (settingsChanged) SaveSettings(false);   // new folder, or the loaded file was renamed
+        }
+
+        /// <summary>
+        /// Data › Enroll Student…: new students go to the Other Students list (Other Students.xlsx in the Excel folder).
+        /// When the list loaded here is that workbook it is read again, so the new students can be printed straight away.
+        /// </summary>
+        private void ShowEnrollStudent()
+        {
+            List<string> changed;
+            bool photos;
+            using (var form = new EnrollStudentForm(_settings, _loaded))
+            {
+                form.ShowDialog(this);
+                changed = form.ChangedFiles;
+                photos = form.PhotosChanged;
+            }
+            string loaded = _settings.LastCsvPath;
+            if (!string.IsNullOrEmpty(loaded) && changed.Any(f => AppSettings.SameFolderPath(f, loaded)))
+                LoadStudents(loaded);
+            else if (photos) UpdatePreview();
         }
 
         /// <summary>

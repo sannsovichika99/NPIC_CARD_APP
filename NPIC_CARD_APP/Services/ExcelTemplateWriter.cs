@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.IO.Compression;
 using System.Security;
@@ -38,6 +39,46 @@ namespace NPIC_CARD_APP.Services
         private const string MainNs = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
         private const string RelNs = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
         private const string PkgRelNs = "http://schemas.openxmlformats.org/package/2006/relationships";
+
+        /// <summary>File name of the built-in workbook for students that are in no other list.</summary>
+        public const string OtherStudentsFileName = "Other Students.xlsx";
+
+        /// <summary>Left in the workspace's data folder once <see cref="OtherStudentsFileName"/> was put in its Excel folder.</summary>
+        private const string OtherStudentsFlagFile = "other-students-excel.flag";
+
+        /// <summary>
+        /// First start of a workspace (the default one or a new data prefix): puts an empty "Other Students.xlsx" made from
+        /// the template in the Excel folder, so students that belong to no other list have a workbook from day one.
+        /// Done once per workspace: a file the user deletes or renames later does not come back. A workbook of that name
+        /// already in the folder is kept as it is. Quiet: when the folder is missing (a chosen folder on an unplugged drive)
+        /// or cannot be written, it is tried again at the next start.
+        /// </summary>
+        public static void EnsureOtherStudents(string excelFolder, string dataFolder)
+        {
+            if (string.IsNullOrWhiteSpace(excelFolder) || string.IsNullOrWhiteSpace(dataFolder)) return;
+            string flag = Path.Combine(dataFolder, OtherStudentsFlagFile);
+            try
+            {
+                if (File.Exists(flag) || !Directory.Exists(excelFolder)) return;
+                string path = Path.Combine(excelFolder, OtherStudentsFileName);
+                if (!File.Exists(path))
+                {
+                    try { Write(path); }
+                    catch
+                    {
+                        try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }   // no half-written workbook
+                        throw;
+                    }
+                }
+                Directory.CreateDirectory(dataFolder);
+                File.WriteAllText(flag, "");
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException ||
+                                       ex is NotSupportedException)
+            {
+                // try again at the next start
+            }
+        }
 
         public static void Write(string path)
         {

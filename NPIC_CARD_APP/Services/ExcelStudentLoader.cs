@@ -50,29 +50,60 @@ namespace NPIC_CARD_APP.Services
             using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             using (ZipArchive zip = OpenZip(fs))
             {
-                string workbookPath = FindWorkbookPath(zip);
-                Dictionary<string, Rel> rels = ReadRels(zip, workbookPath);
-
-                bool date1904;
-                List<SheetRef> sheets = ReadSheetRefs(zip, workbookPath, rels, out date1904);
-                if (sheets.Count == 0)
-                    throw new InvalidDataException("The workbook has no worksheets.");
-
-                Rel sharedRel = rels.Values.FirstOrDefault(x => x.Type.EndsWith("/sharedStrings", StringComparison.OrdinalIgnoreCase));
-                List<string> shared = sharedRel != null ? ReadSharedStrings(zip, sharedRel.Target) : new List<string>();
-
-                List<List<string>> chosen = null;
-                string chosenName = null;
-                foreach (SheetRef sheet in sheets)
-                {
-                    List<List<string>> rows = ReadSheet(zip, sheet.Path, shared);
-                    if (chosen == null) { chosen = rows; chosenName = sheet.Name; }   // fallback: first sheet (gives a clear header error)
-                    if (HeaderIndex(rows, StudentColumns.StudentId) >= 0) { chosen = rows; chosenName = sheet.Name; break; }
-                }
-
-                ConvertDateSerials(chosen, date1904);
-                return new ExcelTable(chosen, chosenName, sheets.Select(x => x.Name).ToList());
+                string sheetPath;
+                return ReadTable(zip, out sheetPath);
             }
+        }
+
+        /// <summary>
+        /// <see cref="ReadTable(string)"/> on an open workbook; <paramref name="sheetPath"/> = the zip path of the worksheet
+        /// part that was read (for <see cref="ExcelStudentWriter"/>, which adds rows to that same sheet).
+        /// </summary>
+        internal static ExcelTable ReadTable(ZipArchive zip, out string sheetPath)
+        {
+            string workbookPath = FindWorkbookPath(zip);
+            Dictionary<string, Rel> rels = ReadRels(zip, workbookPath);
+
+            bool date1904;
+            List<SheetRef> sheets = ReadSheetRefs(zip, workbookPath, rels, out date1904);
+            if (sheets.Count == 0)
+                throw new InvalidDataException("The workbook has no worksheets.");
+
+            Rel sharedRel = rels.Values.FirstOrDefault(x => x.Type.EndsWith("/sharedStrings", StringComparison.OrdinalIgnoreCase));
+            List<string> shared = sharedRel != null ? ReadSharedStrings(zip, sharedRel.Target) : new List<string>();
+
+            List<List<string>> chosen = null;
+            string chosenName = null;
+            sheetPath = null;
+            foreach (SheetRef sheet in sheets)
+            {
+                List<List<string>> rows = ReadSheet(zip, sheet.Path, shared);
+                if (chosen == null) { chosen = rows; chosenName = sheet.Name; sheetPath = sheet.Path; }   // fallback: first sheet (gives a clear header error)
+                if (HeaderIndex(rows, StudentColumns.StudentId) >= 0) { chosen = rows; chosenName = sheet.Name; sheetPath = sheet.Path; break; }
+            }
+
+            ConvertDateSerials(chosen, date1904);
+            return new ExcelTable(chosen, chosenName, sheets.Select(x => x.Name).ToList());
+        }
+
+        /// <summary>Zip paths of the Excel tables (Insert › Table) on the worksheet part <paramref name="sheetPath"/>.</summary>
+        internal static List<string> TableParts(ZipArchive zip, string sheetPath)
+        {
+            return ReadRels(zip, sheetPath).Values
+                .Where(x => x.Type.EndsWith("/table", StringComparison.OrdinalIgnoreCase) && Entry(zip, x.Target) != null)
+                .Select(x => x.Target).ToList();
+        }
+
+        /// <summary>Zip path of the workbook part (xl/workbook.xml in files Excel writes).</summary>
+        internal static string WorkbookPart(ZipArchive zip)
+        {
+            return FindWorkbookPath(zip);
+        }
+
+        /// <summary>The part at <paramref name="path"/> (zip paths are matched without regard to case), or null.</summary>
+        internal static ZipArchiveEntry FindEntry(ZipArchive zip, string path)
+        {
+            return Entry(zip, path);
         }
 
         // ===================== Workbook structure =====================
