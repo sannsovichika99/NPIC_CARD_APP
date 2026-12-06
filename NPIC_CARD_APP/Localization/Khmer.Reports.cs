@@ -147,6 +147,14 @@ namespace NPIC_CARD_APP
             A("Copy Name (English)", "ចម្លងឈ្មោះ (អង់គ្លេស)");
             A("Copy NPIC-ID", "ចម្លងអត្តលេខ");
             A("Copy Phone · Name · ID", "ចម្លង ទូរស័ព្ទ · ឈ្មោះ · អត្តលេខ");
+            A("Full info", "ព័ត៌មានពេញ");
+            A("Copy Full Info", "ចម្លងព័ត៌មានពេញ");
+            A("Copy everything about the students (every Excel column, RFID card, photo, checks and note), " +
+              "one “Name: value” per line, with a blank line between students (Ctrl+Shift+C)",
+                "ចម្លងព័ត៌មានទាំងអស់របស់និស្សិត (គ្រប់ជួរឈរ Excel កាត RFID រូបថត សញ្ញាធីក និងកំណត់ចំណាំ) " +
+                "មួយ «ឈ្មោះ: តម្លៃ» ក្នុងមួយបន្ទាត់ ដោយមានបន្ទាត់ទទេរវាងនិស្សិតម្នាក់ៗ (Ctrl+Shift+C)");
+            A("the full information of {0} student(s)", "ព័ត៌មានពេញរបស់និស្សិត {0} នាក់");
+            A("RFID card", "កាត RFID");
             A("the {0} selected", "{0} ដែលបានជ្រើស");
             A("all {0} shown", "ទាំង {0} ដែលបង្ហាញ");
             A("Students — {0}  ·  {1} student(s)", "និស្សិត — {0}  ·  {1} នាក់");

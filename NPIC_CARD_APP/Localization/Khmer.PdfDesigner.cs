@@ -634,6 +634,10 @@ namespace NPIC_CARD_APP
                 "បានបន្ថែមតារាងសង្ខេបចំនួន៖ លេខត្រូវបានបោះពុម្ពក្នុង PDF។ លុបជួរដែលមិនត្រូវការ។");
             A("Student counts: {CountAll} {CountPaid} {CountNotPaid} {CountPhoto} {CountNoPhoto} {CountReady} {CountPaidNoPhoto} {CountPrinted} {CountNotPrinted} {Gender:Male} {Gender:Female} count every record of the data (the filter does not change them); {Count} is the number used. Data ▾ › Add a student count summary puts them in a table.",
                 "ចំនួននិស្សិត៖ {CountAll} {CountPaid} {CountNotPaid} {CountPhoto} {CountNoPhoto} {CountReady} {CountPaidNoPhoto} {CountPrinted} {CountNotPrinted} {Gender:Male} {Gender:Female} រាប់កំណត់ត្រាទាំងអស់នៃទិន្នន័យ (តម្រងមិនប្ដូរវាទេ); {Count} គឺចំនួនដែលប្រើ។ ទិន្នន័យ ▾ › បន្ថែមតារាងសង្ខេបចំនួននិស្សិត ដាក់វាក្នុងតារាង។");
+            A("Male in the filter", "ប្រុស ក្នុងតម្រង");
+            A("Female in the filter", "ស្រី ក្នុងតម្រង");
+            A("Gender within the filter: {FilterMale} {FilterFemale} count the male and female students of the records used (after Data ▾ › Filter and the SQL filter), so “Fully paid: {Count}, of them {FilterFemale} female” works.",
+                "ភេទក្នុងតម្រង៖ {FilterMale} {FilterFemale} រាប់និស្សិតប្រុស និងស្រី នៃកំណត់ត្រាដែលប្រើ (បន្ទាប់ពី ទិន្នន័យ ▾ › តម្រង និងតម្រង SQL) ដូច្នេះ «បានបង់ពេញ៖ {Count} ក្នុងនោះស្រី {FilterFemale}» ប្រើបាន។");
 
             A("4. Data", "4. ទិន្នន័យ");
             A("5. Data", "5. ទិន្នន័យ");

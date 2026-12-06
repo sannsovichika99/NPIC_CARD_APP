@@ -14,14 +14,15 @@ namespace NPIC_CARD_APP
     {
         /// <summary>
         /// The students of one file (or All files) in a popup of their own, opened from Student Groups by File, without the dimmed
-        /// overlay. The Copy buttons put the Phone, the Name (English), the NPIC-ID, or all three on the clipboard: the
+        /// overlay. The Copy buttons put the Phone, the Name (English), the NPIC-ID, all three, or the Full info (every column,
+        /// RFID card, photo, checks and note, see <see cref="FullInfo"/>) on the clipboard: the
         /// selected rows when more than one is selected, otherwise every student shown (narrowed by the search and filters).
         /// Contacted, Photo ready and Complete are ticked here, and a note written; they are saved by the page that opened it.
         /// </summary>
         private sealed class StudentListForm : ModalForm
         {
             /// <summary>What a Copy button copies.</summary>
-            private enum CopyField { Phone, NameEn, Id, All }
+            private enum CopyField { Phone, NameEn, Id, All, Full }
 
             private readonly StudentGroupsForm _page;   // owns the data and saves the checks and notes
             private readonly Group _group;
@@ -104,6 +105,9 @@ namespace NPIC_CARD_APP
                 AddCopyButton(copyBar, tip, "NPIC-ID", CopyField.Id, "Copy the NPIC-IDs, one per line");
                 AddCopyButton(copyBar, tip, "Phone · Name · ID", CopyField.All,
                     "Copy Phone, Name (English) and NPIC-ID, each on its own line, with a blank line between students");
+                AddCopyButton(copyBar, tip, "Full info", CopyField.Full,
+                    "Copy everything about the students (every Excel column, RFID card, photo, checks and note), " +
+                    "one “Name: value” per line, with a blank line between students (Ctrl+Shift+C)");
                 _lblCopyScope = new Label { AutoSize = true, ForeColor = TextMuted, Margin = new Padding(8, 8, 0, 0), UseMnemonic = false };
                 copyBar.Controls.Add(_lblCopyScope);
 
@@ -192,6 +196,11 @@ namespace NPIC_CARD_APP
                 switch (keyData)
                 {
                     case Keys.Control | Keys.F: _txtSearch.Focus(); _txtSearch.SelectAll(); return true;
+                    case Keys.Control | Keys.Shift | Keys.C:
+                        if (_grid.IsCurrentCellInEditMode || _txtSearch.Focused) break;
+                        // The selected students; every student shown when none is selected.
+                        Copy(CopyField.Full, _grid.SelectedRows.Count > 0);
+                        return true;
                     case Keys.Escape:
                         if (_grid.IsCurrentCellInEditMode) break;   // Esc cancels the note being typed
                         // First Esc clears the search, the next one closes the popup.
@@ -627,6 +636,7 @@ namespace NPIC_CARD_APP
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Name (English)"), () => Copy(CopyField.NameEn, true)));
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Copy NPIC-ID"), () => Copy(CopyField.Id, true)));
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Phone · Name · ID"), () => Copy(CopyField.All, true)));
+                menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Full Info") + "\tCtrl+Shift+C", () => Copy(CopyField.Full, true)));
                 menu.Items.Add(new ToolStripSeparator());
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Mark as Contacted") + "\tSpace", () => SetFlag(SelectedEntries(), Flag.Contacted, true)));
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Mark as Not Contacted"), () => SetFlag(SelectedEntries(), Flag.Contacted, false)));
@@ -708,8 +718,12 @@ namespace NPIC_CARD_APP
                                     .Where(block => block.Length > 0).ToList();
                         what = Lang.F("{0} student(s): Phone, Name (English), NPIC-ID", lines.Count.ToString("N0"));
                         break;
+                    case CopyField.Full:
+                        lines = list.Select(FullInfo).Where(block => block.Length > 0).ToList();
+                        what = Lang.F("the full information of {0} student(s)", lines.Count.ToString("N0"));
+                        break;
                 }
-                string separator = field == CopyField.All ? Environment.NewLine + Environment.NewLine : Environment.NewLine;
+                string separator = field == CopyField.All || field == CopyField.Full ?Environment.NewLine + Environment.NewLine : Environment.NewLine;
 
                 if (lines.Count == 0)
                 {
@@ -724,6 +738,70 @@ namespace NPIC_CARD_APP
                     if (skipped > 0) text += "  " + Lang.F("{0} without a value skipped.", skipped.ToString("N0"));
                     SetStatus(text, Success);
                 }
+            }
+
+            /// <summary>
+            /// Everything known about a student, one "Name: value" per line (blank values left out): the card columns, the phone,
+            /// every other column of the Excel file, the RFID card, the photo, the Contacted / Photo ready / Complete checks, the note
+            /// and the file.
+            /// </summary>
+            private string FullInfo(Entry e)
+            {
+                Student s = e.Student;
+                ContactRecord c = _page.ContactOf(e);
+                var lines = new List<string>();
+                Action<string, string> add = (label, value) =>
+                {
+                    value = Cell(value);
+                    if (value.Length > 0) lines.Add(Lang.T(label) + ": " + value);
+                };
+                add("NPIC-ID", s.StudentId);
+                add("Name (Khmer)", s.NameKh);
+                add("Name (English)", s.NameEn);
+                add("Gender", s.Gender);
+                add("Date of birth", s.DateOfBirth);
+                add("Phone", e.Phone);
+                add("Faculty", s.Faculty);
+                add("Degree", s.Level);
+                add("Generation", s.Generation);
+                add("Start date", s.StartDate);
+                add("Valid until", s.ValidUntil);
+                add("Fee status", s.Column(StudentColumns.FeeStatus));
+
+                // The other columns of the Excel file (Address, Parent phone…), under their own header.
+                string phoneColumn = PhoneColumnOf(e);
+                foreach (KeyValuePair<string, string> col in s.Columns)
+                {
+                    if (StudentColumns.IsStandard(col.Key)) continue;   // shown above
+                    if (phoneColumn != null && string.Equals(col.Key, phoneColumn, StringComparison.OrdinalIgnoreCase)) continue;
+                    string value = Cell(col.Value);
+                    if (value.Length > 0) lines.Add(Cell(col.Key) + ": " + value);
+                }
+
+                add("RFID card", e.Rfid);
+                lines.Add(Lang.T("Photo") + ": " + (e.HasPhoto ? Lang.T("Has photo") : Lang.T("No photo")));
+                lines.Add(Lang.T("Contacted") + ": " + (c != null && c.Contacted
+                    ? Lang.T("Yes") + (c.ContactedAt.HasValue ? " (" + AppDate.FormatWithTime(c.ContactedAt.Value) + ")" : "")
+                    : Lang.T("No")));
+                lines.Add(Lang.T("Photo ready") + ": " + (_page.IsPhotoReady(e) ? Lang.T("Yes") : Lang.T("No")));
+                if (c != null && c.Complete)
+                {
+                    lines.Add(Lang.T("Complete") + ": " + Lang.T("Yes") +
+                              (c.CompleteAt.HasValue ? " (" + AppDate.FormatWithTime(c.CompleteAt.Value) + ")" : ""));
+                    lines.Add(CardStockForm.ReceivedText(c));
+                }
+                else lines.Add(Lang.T("Complete") + ": " + Lang.T("No"));
+                add("Note", c == null ? null : c.Note);
+                add("File", e.File);
+                return string.Join(Environment.NewLine, lines);
+            }
+
+            /// <summary>The header of the phone column of the student's file (already copied as Phone), or null.</summary>
+            private string PhoneColumnOf(Entry e)
+            {
+                if (!_group.IsTotal) return _group.PhoneColumn;
+                Group g = _page._groups.FirstOrDefault(x => !x.IsTotal && string.Equals(x.Name, e.File, StringComparison.OrdinalIgnoreCase));
+                return g == null ? null : g.PhoneColumn;
             }
 
             /// <summary>Double-click a cell: copies just that value.</summary>

@@ -887,7 +887,8 @@ namespace NPIC_CARD_APP.Rendering
     ///   {student_id} {StudentId} {NameKh} … {ValidUntil} work too), any column
     ///   header of the list ({Phone}), and {No} (record / row number), {Count} (records), {Date} (today), {Page} {Pages}.
     /// A format after a colon: {DateOfBirth:KhmerDate}, {StudentId:KhmerDigits}, {NameEn:Upper}, {Gender:KhmerGender}.
-    /// {Gender:Male} / {Gender:Female} are student counts (see <see cref="CountFields"/>), not formats.
+    /// {Gender:Male} / {Gender:Female} are student counts (see <see cref="CountFields"/>), not formats; {FilterMale} /
+    /// {FilterFemale} count the same within the filtered records (see <see cref="FilterCountFields"/>).
     /// A field that cannot be filled (no data chosen, a name the list does not have) stays as it was typed, so it shows.
     /// </summary>
     public sealed class PdfFieldContext
@@ -918,6 +919,16 @@ namespace NPIC_CARD_APP.Rendering
             new[] { "CountNotPrinted", "Card not printed yet" },
             new[] { "Gender:Male", "Male" },
             new[] { "Gender:Female", "Female" }
+        };
+
+        /// <summary>
+        /// Gender counts of the records used (after the Data ▾ › Filter, like {Count}), filled from <see cref="Totals"/>:
+        /// name and what it counts. Without a filter they equal {Gender:Male} / {Gender:Female}.
+        /// </summary>
+        public static readonly string[][] FilterCountFields =
+        {
+            new[] { "FilterMale", "Male in the filter" },
+            new[] { "FilterFemale", "Female in the filter" }
         };
 
         public static readonly string[] Formats = { "Upper", "KhmerDigits", "KhmerDate", "KhmerGender" };

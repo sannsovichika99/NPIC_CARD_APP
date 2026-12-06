@@ -2322,6 +2322,10 @@ namespace NPIC_CARD_APP
                     { "CountPrinted", printed }, { "CountNotPrinted", all - printed },
                     { "Gender:Male", male }, { "Gender:Female", female }
                 };
+                // {FilterMale} / {FilterFemale}: the same within the records the filter keeps (SetFilter clears _totals).
+                List<Student> used = Records;
+                _totals["FilterMale"] = used.Count(s => GenderOf(s) == GenderFilter.Male);
+                _totals["FilterFemale"] = used.Count(s => GenderOf(s) == GenderFilter.Female);
                 _totalsFrom = source;
                 return _totals;
             }
@@ -2600,6 +2604,14 @@ namespace NPIC_CARD_APP
                 string value = totals != null && totals.TryGetValue(c[0], out n) ? n.ToString("N0") : "";
                 counts.DropDownItems.Add(ThemedMenu.Item(Lang.T(c[1]) + (value.Length > 0 ? " = " + value : "") + "\t" + token, () => InsertField(token)));
             }
+            counts.DropDownItems.Add(new ToolStripSeparator());   // the counts below follow Data ▾ › Filter
+            foreach (string[] c in PdfFieldContext.FilterCountFields)
+            {
+                string token = "{" + c[0] + "}";
+                int n;
+                string value = totals != null && totals.TryGetValue(c[0], out n) ? n.ToString("N0") : "";
+                counts.DropDownItems.Add(ThemedMenu.Item(Lang.T(c[1]) + (value.Length > 0 ? " = " + value : "") + "\t" + token, () => InsertField(token)));
+            }
             items.Add(counts);
             items.Add(ThemedMenu.Item("{Date}\t" + Lang.T("today"), () => InsertField("{Date}")));
             items.Add(ThemedMenu.Item("{Page} / {Pages}\t" + Lang.T("page numbers"), () => InsertField(Lang.F("Page {0} of {1}", "{Page}", "{Pages}"))));
@@ -2768,7 +2780,11 @@ namespace NPIC_CARD_APP
         {
             var rows = new List<string[]> { new[] { Lang.T("Students"), Lang.T("Count") } };
             foreach (string[] c in PdfFieldContext.CountFields) rows.Add(new[] { Lang.T(c[1]), "{" + c[0] + "}" });
-            if (Filtering) rows.Add(new[] { Lang.F("Used in this PDF ({0})", FilterName()), "{Count}" });
+            if (Filtering)
+            {
+                rows.Add(new[] { Lang.F("Used in this PDF ({0})", FilterName()), "{Count}" });
+                foreach (string[] c in PdfFieldContext.FilterCountFields) rows.Add(new[] { Lang.T(c[1]), "{" + c[0] + "}" });
+            }
 
             PdfTableItem t = PdfTableItem.Create(rows.Count, 2);
             for (int r = 0; r < rows.Count; r++)
@@ -2819,6 +2835,8 @@ namespace NPIC_CARD_APP
                           "\n\n" + Lang.T("Student counts: {CountAll} {CountPaid} {CountNotPaid} {CountPhoto} {CountNoPhoto} {CountReady} " +
                                           "{CountPaidNoPhoto} {CountPrinted} {CountNotPrinted} {Gender:Male} {Gender:Female} count every record of the data (the filter does not " +
                                           "change them); {Count} is the number used. Data ▾ › Add a student count summary puts them in a table.") +
+                          "\n\n" + Lang.T("Gender within the filter: {FilterMale} {FilterFemale} count the male and female students of the " +
+                                          "records used (after Data ▾ › Filter and the SQL filter), so “Fully paid: {Count}, of them {FilterFemale} female” works.") +
                           "\n\n" + Lang.T("The data is the student list of the main window, its selected students, or an Excel / CSV file " +
                                           "imported here (any columns; the first row is the header). ◀ ▶ at the bottom show another record.");
             AppDialog.Show(this, text, Lang.T("Data fields"), MessageBoxButtons.OK, MessageBoxIcon.Information);
