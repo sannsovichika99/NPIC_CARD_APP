@@ -25,6 +25,7 @@ namespace NPIC_CARD_APP
         private const int StripHeight = 3;
         private const int TopGrip = 6;       // band along the top edge that resizes instead of moving
         private const int CaptionSize = 34;
+        private const int TopBorder = 1;     // frame kept above the header for the window border (not when maximized)
 
         private readonly CaptionButton _btnClose, _btnMax;
         private string _subtitle, _glyph = Theme.IcoDocument;
@@ -288,6 +289,12 @@ namespace NPIC_CARD_APP
                 Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER);
         }
 
+        /// <summary>Setting ClientSize sizes the window from the standard frame: add the 1 px top border kept for Windows.</summary>
+        protected override void SetClientSizeCore(int x, int y)
+        {
+            base.SetClientSizeCore(x, IsHandleCreated && WindowState == FormWindowState.Normal ? y + TopBorder : y);
+        }
+
         /// <summary>The top frame is client area (see WM_NCCALCSIZE), so ClientSize needs only the side and bottom frames.</summary>
         protected override Size SizeFromClientSize(Size clientSize)
         {
@@ -300,7 +307,7 @@ namespace NPIC_CARD_APP
                                     clientSize.Height + (wr.Bottom - wr.Top) - cr.Bottom);
             }
             Size s = base.SizeFromClientSize(clientSize);
-            return new Size(s.Width, s.Height - (s.Height - clientSize.Height) / 2);
+            return new Size(s.Width, s.Height - (s.Height - clientSize.Height) / 2 + TopBorder);
         }
 
         protected override void WndProc(ref Message m)
@@ -313,6 +320,8 @@ namespace NPIC_CARD_APP
                 int top = before.rgrc0.Top;
                 // Maximized windows hang over the screen edge by the frame width: keep the header on screen.
                 if (Native.IsZoomed(m.HWnd)) top += before.rgrc0.Bottom - after.rgrc0.Bottom;
+                // Keep 1 px of frame on top: Windows draws its window border there, like on the other three sides.
+                else top += TopBorder;
                 after.rgrc0.Top = top;
                 Marshal.StructureToPtr(after, m.LParam, false);
                 m.Result = IntPtr.Zero;
