@@ -14,7 +14,7 @@ namespace NPIC_CARD_APP
     /// Report menu → Card Stock (Ctrl+Shift+5): how many card lanyards, card holders, blank cards and back-printed cards are
     /// in stock, and how many cards are finished (front + back printed) and received by the students.
     ///
-    /// Stock comes in with Add Stock…, blank cards become back-printed cards with Print Backs…, and Stock Count… sets an
+    /// Stock comes in with Add Stock…, damaged or lost stock goes out with Lost Stock…, blank cards become back-printed cards with Print Backs…, and Stock Count… sets an
     /// item to what was counted by hand; each is one line of the ledger (<see cref="CardStock"/>, card-stock.csv).
     /// A card received by a student is the Complete check of Report → Student Groups by File: ticking it opens
     /// <see cref="CardReceivedPrompt"/> to choose what the student received (the back-printed card, a lanyard, a holder),
@@ -67,6 +67,7 @@ namespace NPIC_CARD_APP
             // ---- Toolbar ----
             var toolbar = ModalUi.Toolbar();
             Button btnAdd = ModalUi.ToolButton("Add Stock…", (s, e) => Change(StockPrompt.Mode.Add));
+            Button btnLost = ModalUi.ToolButton("Lost Stock…", (s, e) => Change(StockPrompt.Mode.Lost));
             Button btnBacks = ModalUi.ToolButton("Print Backs…", (s, e) => Change(StockPrompt.Mode.PrintBacks));
             Button btnCount = ModalUi.ToolButton("Stock Count…", (s, e) => Change(StockPrompt.Mode.Count));
             Button btnRefresh = ModalUi.ToolButton("Refresh", (s, e) => Reload());
@@ -75,13 +76,15 @@ namespace NPIC_CARD_APP
             _cboShow.SelectedIndex = 0;
             _cboShow.SelectedIndexChanged += (s, e) => FillGrid();
             toolbar.Controls.Add(btnAdd);
+            toolbar.Controls.Add(btnLost);
             toolbar.Controls.Add(btnBacks);
             toolbar.Controls.Add(btnCount);
             toolbar.Controls.Add(btnRefresh);
             toolbar.Controls.Add(new Label { Text = "Show", AutoSize = true, ForeColor = TextMuted, Margin = new Padding(12, 8, 0, 0) });
             toolbar.Controls.Add(_cboShow);
-            tip.SetTip(btnAdd, "Lanyards, holders or blank cards received, or taken out when damaged or lost (Ctrl+N)");
-            tip.SetTip(btnBacks, "Blank cards whose back was printed: they move from Blank cards to Back-printed cards (Ctrl+B)");
+            tip.SetTip(btnAdd, "Lanyards, holders or blank cards received (Ctrl+N)");
+            tip.SetTip(btnLost, "Lanyards, holders or cards damaged or lost: take them out of the stock (Ctrl+L)");
+            tip.SetTip(btnBacks,"Blank cards whose back was printed: they move from Blank cards to Back-printed cards (Ctrl+B)");
             tip.SetTip(btnCount, "Set an item to the number counted by hand (Ctrl+K)");
             tip.SetTip(btnRefresh, "Read the stock and the Complete checks again (F5)");
 
@@ -167,6 +170,7 @@ namespace NPIC_CARD_APP
                 case Keys.F5: Reload(); return true;
                 case Keys.Escape: Close(); return true;
                 case Keys.Control | Keys.N: Change(StockPrompt.Mode.Add); return true;
+                case Keys.Control | Keys.L: Change(StockPrompt.Mode.Lost); return true;
                 case Keys.Control | Keys.B: Change(StockPrompt.Mode.PrintBacks); return true;
                 case Keys.Control | Keys.K: Change(StockPrompt.Mode.Count); return true;
                 case Keys.Delete:
@@ -400,15 +404,14 @@ namespace NPIC_CARD_APP
         }
     }
 
-    /// <summary>Add Stock… / Print Backs… / Stock Count… of the Card Stock page: what changes, how many, and a note.</summary>
+    /// <summary>Add Stock… / Lost Stock… / Print Backs… / Stock Count… of the Card Stock page: what changes, how many, and a note.</summary>
     internal sealed class StockPrompt : ModalForm
     {
-        public enum Mode { Add, PrintBacks, Count }
+        public enum Mode { Add, Lost, PrintBacks, Count }
 
         private readonly Mode _mode;
         private readonly StockSummary _stock;
         private readonly ComboBox _cboItem;      // Add, Count: the item
-        private readonly ComboBox _cboWay;       // Add: 0 = received, 1 = taken out (damaged, lost…)
         private readonly NumericUpDown _numQty;
         private readonly TextBox _txtNote;
         private readonly Label _lblNow, _lblError;
@@ -418,24 +421,20 @@ namespace NPIC_CARD_APP
         {
             _mode = mode;
             _stock = stock;
-            Text = mode == Mode.Add ? "Add Stock" : mode == Mode.PrintBacks ? "Print Backs" : "Stock Count";
-            Subtitle = mode == Mode.Add ? "Lanyards, holders or blank cards received, or taken out"
+            Text = mode == Mode.Add ? "Add Stock" : mode == Mode.Lost ? "Lost Stock" : mode == Mode.PrintBacks ? "Print Backs" : "Stock Count";
+            Subtitle = mode == Mode.Add ? "Lanyards, holders or blank cards received"
+                     : mode == Mode.Lost ? "Lanyards, holders or cards damaged or lost"
                      : mode == Mode.PrintBacks ? "Blank cards whose back was printed"
                      : "Set an item to the number counted by hand";
             Glyph = mode == Mode.PrintBacks ? Theme.IcoPrint : Theme.IcoList;
             Resizable = false;
-            ClientSize = new Size(500, mode == Mode.PrintBacks ? 330 : mode == Mode.Add ? 420 : 380);
+            ClientSize = new Size(500, mode == Mode.PrintBacks ? 330 : 380);
 
             var font = new Font(CardFonts.UI, 10.5f);
             _cboItem = new ComboBox { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList, Font = font };
             foreach (StockItem item in CardStock.Items) _cboItem.Items.Add(CardStock.NameOf(item));
             _cboItem.SelectedIndex = 0;
             _cboItem.SelectedIndexChanged += (s, e) => { ShowNow(); _lblError.Text = ""; };
-
-            _cboWay = new ComboBox { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList, Font = font };
-            _cboWay.Items.AddRange(new object[] { "Received: add to the stock", "Damaged or lost: take out of the stock" });
-            _cboWay.SelectedIndex = 0;
-            _cboWay.SelectedIndexChanged += (s, e) => _lblError.Text = "";
 
             _numQty = new NumericUpDown
             {
@@ -462,13 +461,8 @@ namespace NPIC_CARD_APP
             body.Controls.Add(Caption("Note (optional)"));
             body.Controls.Add(_lblNow);
             body.Controls.Add(_numQty);
-            body.Controls.Add(Caption(mode == Mode.Count ? "Counted now" : mode == Mode.PrintBacks ? "Cards printed" : "How many"));
-            if (mode == Mode.Add)
-            {
-                body.Controls.Add(Gap());
-                body.Controls.Add(_cboWay);
-                body.Controls.Add(Caption("What happened"));
-            }
+            body.Controls.Add(Caption(mode == Mode.Count ? "Counted now" : mode == Mode.PrintBacks ? "Cards printed"
+                                    : mode == Mode.Lost ? "How many damaged or lost" : "How many"));
             if (mode != Mode.PrintBacks)
             {
                 body.Controls.Add(Gap());
@@ -477,7 +471,7 @@ namespace NPIC_CARD_APP
             }
 
             var footer = ModalUi.Footer();
-            Button ok = ModalUi.Button(mode == Mode.Add ? "Save" : mode == Mode.PrintBacks ? "Save" : "Set Count", PillKind.Primary,
+            Button ok = ModalUi.Button(mode == Mode.Count ? "Set Count" : mode == Mode.Lost ? "Take Out" : "Save", PillKind.Primary,
                 (s, e) => TryAccept());
             Button cancel = ModalUi.Button("Cancel", PillKind.Secondary, (s, e) => DialogResult = DialogResult.Cancel);
             footer.Controls.Add(ok);
@@ -565,7 +559,7 @@ namespace NPIC_CARD_APP
             }
             else
             {
-                bool takeOut = _cboWay.SelectedIndex == 1;
+                bool takeOut = _mode == Mode.Lost;
                 if (takeOut && qty > have)
                 {
                     Fail(Lang.F("Only {0} in stock: {1}.", have.ToString("N0"), name));

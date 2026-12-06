@@ -267,8 +267,8 @@ namespace NPIC_CARD_APP
             A("Every change", "ការប្រែប្រួលទាំងអស់");
             A("Stock changes", "ការប្រែប្រួលស្តុក");
             A("Cards received", "កាតដែលសិស្សបានទទួល");
-            A("Lanyards, holders or blank cards received, or taken out when damaged or lost (Ctrl+N)",
-                "ខ្សែរកាត សំបកកាត ឬកាតមិនទាន់ព្រីន ដែលបានទទួល ឬដកចេញពេលខូច ឬបាត់ (Ctrl+N)");
+            A("Lanyards, holders or blank cards received (Ctrl+N)",
+                "ខ្សែរកាត សំបកកាត ឬកាតមិនទាន់ព្រីន ដែលបានទទួល (Ctrl+N)");
             A("Blank cards whose back was printed: they move from Blank cards to Back-printed cards (Ctrl+B)",
                 "កាតដែលបានព្រីនខាងក្រោយ៖ ផ្លាស់ពី កាតមិនទាន់ព្រីន ទៅ កាតព្រីនខាងក្រោយ (Ctrl+B)");
             A("Set an item to the number counted by hand (Ctrl+K)", "កំណត់ចំនួនតាមការរាប់ផ្ទាល់ដៃ (Ctrl+K)");
@@ -326,16 +326,13 @@ namespace NPIC_CARD_APP
             A("Add Stock", "បន្ថែមស្តុក");
             A("Print Backs", "ព្រីនខាងក្រោយ");
             A("Stock Count", "រាប់ស្តុក");
-            A("Lanyards, holders or blank cards received, or taken out", "ខ្សែរកាត សំបកកាត ឬកាតមិនទាន់ព្រីន ដែលបានទទួល ឬដកចេញ");
+            A("Lanyards, holders or blank cards received", "ខ្សែរកាត សំបកកាត ឬកាតមិនទាន់ព្រីន ដែលបានទទួល");
             A("Blank cards whose back was printed", "កាតដែលបានព្រីនខាងក្រោយ");
             A("Set an item to the number counted by hand", "កំណត់ចំនួនតាមការរាប់ផ្ទាល់ដៃ");
-            A("Received: add to the stock", "បានទទួល៖ បន្ថែមចូលស្តុក");
-            A("Damaged or lost: take out of the stock", "ខូច ឬបាត់៖ ដកចេញពីស្តុក");
             A("Note (optional)", "កំណត់សម្គាល់ (មិនចាំបាច់)");
             A("Counted now", "ចំនួនរាប់បានឥឡូវ");
             A("Cards printed", "ចំនួនកាតបានព្រីន");
             A("How many", "ចំនួន");
-            A("What happened", "ប្រភេទ");
             A("Set Count", "កំណត់ចំនួន");
             A("In stock now: {0} blank card(s), {1} back-printed card(s)", "ក្នុងស្តុកឥឡូវ៖ កាតមិនទាន់ព្រីន {0} កាតព្រីនខាងក្រោយ {1}");
             A("In stock now: {0}", "ក្នុងស្តុកឥឡូវ៖ {0}");
@@ -347,6 +344,13 @@ namespace NPIC_CARD_APP
             A("Only {0} in stock: {1}.", "មានតែ {0} ក្នុងស្តុក៖ {1}។");
             A("Damaged or lost", "ខូច ឬបាត់");
             A("Received", "បានទទួល");
+            A("Lost Stock…", "ស្តុកខូច ឬបាត់…");
+            A("Lost Stock", "ស្តុកខូច ឬបាត់");
+            A("Lanyards, holders or cards damaged or lost: take them out of the stock (Ctrl+L)",
+                "ខ្សែរកាត សំបកកាត ឬកាត ដែលខូច ឬបាត់៖ ដកចេញពីស្តុក (Ctrl+L)");
+            A("Lanyards, holders or cards damaged or lost", "ខ្សែរកាត សំបកកាត ឬកាត ដែលខូច ឬបាត់");
+            A("How many damaged or lost", "ចំនួនខូច ឬបាត់");
+            A("Take Out", "ដកចេញ");
         }
     }
 }
