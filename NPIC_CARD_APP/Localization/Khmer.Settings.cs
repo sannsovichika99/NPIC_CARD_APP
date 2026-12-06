@@ -166,6 +166,9 @@ namespace NPIC_CARD_APP
             A("Rotate back 180°", "បង្វិលផ្នែកក្រោយ 180°");
             A("Appearance", "រូបរាង");
             A("Colour theme", "ស្បែកពណ៌");
+            A("Dim behind popups", "ស្រអាប់ពីក្រោយផ្ទាំង");
+            A("Switch with Settings & Help… → Dim Behind Popups (applies right away).",
+                "ប្ដូរនៅ ការកំណត់ និងជំនួយ… → ធ្វើឲ្យស្រអាប់ពីក្រោយផ្ទាំង (មានប្រសិទ្ធភាពភ្លាមៗ)។");
             A("Dark", "ងងឹត");
             A("Light", "ភ្លឺ");
             A("Switch with Settings & Help… → Dark Mode / Light Mode in the sidebar (restarts the app). Printed cards are not affected.",

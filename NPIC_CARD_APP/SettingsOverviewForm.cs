@@ -534,6 +534,8 @@ namespace NPIC_CARD_APP
             add("Appearance", "Language", Lang.IsKhmerCode(s.UiLanguage) ? "Khmer" : "English", false,
                 "Switch with the language menu in the top bar, Settings & Help… → Language or Ctrl+Shift+L (restarts the app). " +
                 "Printed cards are not affected.", null);
+            add("Appearance", "Dim behind popups", YesNo(s.DimBehindPopups), false,
+                "Switch with Settings & Help… → Dim Behind Popups (applies right away).", null);
 
             // ---- Files & folders ----
             const string files = "Files & folders";

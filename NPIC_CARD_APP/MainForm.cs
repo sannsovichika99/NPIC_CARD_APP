@@ -138,6 +138,7 @@ namespace NPIC_CARD_APP
         public MainForm()
         {
             _settings = AppSettings.Load();
+            ModalBackdrop.Enabled = _settings.DimBehindPopups;
             PhotoDresser.CurrentSettings = () => _settings;   // new photos get the clothes when that is turned on
             _dataFilter = new GlobalDataFilter(_settings);
             SqlScriptSamples.InstallOnce(_settings);   // ready-made scripts in Data › SQL Scripts (saved with the settings)
@@ -3664,7 +3665,7 @@ namespace NPIC_CARD_APP
         private void ShowSettingsHub()
         {
             SettingsHubChoice choice;
-            using (var form = new SettingsHubForm(_settings.AccentColor))
+            using (var form = new SettingsHubForm(_settings.AccentColor, _settings.DimBehindPopups, SetDimBehindPopups))
             {
                 if (form.ShowDialog(this) != DialogResult.OK) return;
                 choice = form.Choice;
@@ -3684,6 +3685,14 @@ namespace NPIC_CARD_APP
                 case SettingsHubChoice.HelpAbout: ShowHelp(HelpForm.Page.Overview); break;
                 case SettingsHubChoice.License: ShowLicense(); break;
             }
+        }
+
+        /// <summary>Settings &amp; Help → Dim Behind Popups switch: applies at once (also to the open popups) and saves.</summary>
+        private void SetDimBehindPopups(bool on)
+        {
+            _settings.DimBehindPopups = on;
+            ModalBackdrop.Enabled = on;
+            SaveSettings(false);
         }
 
         // ===================== Updates =====================
@@ -3793,6 +3802,7 @@ namespace NPIC_CARD_APP
                 LoadPrinters();          // falls back to an installed card printer if the imported one is not on this PC
                 ApplySettingsToUi();
                 SaveSettings(false);
+                ModalBackdrop.Enabled = _settings.DimBehindPopups;
                 UpdatePageInfo();
                 UpdatePreview();
                 UpdateSlotHint();

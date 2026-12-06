@@ -614,6 +614,11 @@ namespace NPIC_CARD_APP
             A("Dark colours, easier on the eyes in a dim room. The app restarts to apply it; printed cards are not affected.",
                 "ពណ៌ងងឹត ស្រួលភ្នែកក្នុងបន្ទប់ស្រអាប់។ កម្មវិធីនឹងបើកឡើងវិញ កាតដែលបោះពុម្ពមិនប៉ះពាល់ទេ។");
             A("Theme Color…", "ពណ៌ចម្បង…");
+            A("Dim Behind Popups", "ធ្វើឲ្យស្រអាប់ពីក្រោយផ្ទាំង");
+            A("Darken the screen behind a popup window while it is open. Turn it off to keep the windows behind fully " +
+              "visible. Applies right away.",
+                "ធ្វើឲ្យអេក្រង់ពីក្រោយផ្ទាំងលេចឡើងស្រអាប់ ពេលផ្ទាំងនោះបើក។ បិទវា ដើម្បីឲ្យបង្អួចខាងក្រោយមើលឃើញច្បាស់។ " +
+                "មានប្រសិទ្ធភាពភ្លាមៗ។");
             A("Primary colour of buttons, tabs and highlights, now {0}. Pick a preset or any colour, with a live preview.",
                 "ពណ៌ប៊ូតុង ផ្ទាំង និងការរំលេច ឥឡូវជា {0}។ ជ្រើសពណ៌ណាមួយ ដោយមើលផ្ទាល់។");
             A("All Settings…", "ការកំណត់ទាំងអស់…");

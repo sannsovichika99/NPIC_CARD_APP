@@ -50,6 +50,11 @@ namespace NPIC_CARD_APP.Services
         /// Never affects the printed cards. Read once at start-up.
         /// </summary>
         public string AccentColor { get; set; }
+        /// <summary>
+        /// Darken the screen behind a popup while it is open (Settings &amp; Help → Dim Behind Popups). Applies at once, no
+        /// restart. Missing in older settings files = on.
+        /// </summary>
+        public bool DimBehindPopups { get; set; }
         /// <summary>Language of the About &amp; User Guide page: false = English, true = Khmer.</summary>
         public bool HelpKhmer { get; set; }
         /// <summary>
@@ -445,6 +450,7 @@ namespace NPIC_CARD_APP.Services
         {
             PrinterName = "";
             UiLanguage = "";
+            DimBehindPopups = true;
             CardPrinterKeywords = "L8050;L8058;L18050;Card;PVC";
             ShowAllPrinters = false;
             DevModeBase64 = "";

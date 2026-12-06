@@ -10,11 +10,12 @@ namespace NPIC_CARD_APP
     public enum SettingsHubChoice { None, DarkMode, ThemeColor, Folders, Backup, AllSettings, DriverSetup, SystemInfo, Updates, HelpAbout, License, Language }
 
     /// <summary>
-    /// "Settings &amp; Help" page: Dark Mode, Theme Color…, Language, All Settings…, Folders…, Backup &amp; Restore…, Epson Driver Setup…,
+    /// "Settings &amp; Help" page: Dark Mode, Theme Color…, Language, Dim Behind Popups, All Settings…, Folders…, Backup &amp; Restore…, Epson Driver Setup…,
     /// Help &amp; About, System Info, Check for Updates and License… as a grouped list (Appearance · Settings &amp; files ·
     /// Printer · Help &amp; system), each row showing its current state on the right (dark mode switch, colour swatch,
     /// language flag, installed version, licence status). Picking a row closes the page and sets <see cref="Choice"/>; the
-    /// main window then runs that command, so each page itself is unchanged. Their keyboard shortcuts keep working here
+    /// main window then runs that command, so each page itself is unchanged. Dim Behind Popups is the exception: its switch
+    /// flips in place and applies at once. Their keyboard shortcuts keep working here
     /// and in the main window; ↑ ↓ move between the rows.
     /// </summary>
     public class SettingsHubForm : ModalForm
@@ -26,7 +27,9 @@ namespace NPIC_CARD_APP
         private readonly Panel _scroll;
 
         /// <param name="accentHex">Saved primary colour (<see cref="Services.AppSettings.AccentColor"/>), shown on the Theme Color row.</param>
-        public SettingsHubForm(string accentHex)
+        /// <param name="dimPopups">Saved <see cref="Services.AppSettings.DimBehindPopups"/>, shown on its switch.</param>
+        /// <param name="setDimPopups">Called with the new value each time the Dim Behind Popups switch is flipped.</param>
+        public SettingsHubForm(string accentHex, bool dimPopups, Action<bool> setDimPopups)
         {
             Text = "Settings & Help";
             Subtitle = "Appearance, language, folders, settings, printer driver, system info, updates and the user guide";
@@ -60,6 +63,18 @@ namespace NPIC_CARD_APP
             language.Flag = Lang.Khmer ? "kh" : "gb";
             language.Status = Lang.Khmer ? "ខ្មែរ" : "English";
 
+            HubRow dim = null;
+            dim = Row("Dim Behind Popups", Theme.IcoFullScreen, "",
+                "Darken the screen behind a popup window while it is open. Turn it off to keep the windows behind fully " +
+                "visible. Applies right away.",
+                () =>
+                {
+                    dim.Toggle = !dim.Toggle.Value;
+                    dim.Invalidate();
+                    if (setDimPopups != null) setDimPopups(dim.Toggle.Value);
+                });
+            dim.Toggle = dimPopups;
+
             // ---- Settings & files ----
             HubRow all = Row(SettingsHubChoice.AllSettings, "All Settings…", Theme.IcoSettings, "Ctrl+,",
                 "Every setting of the app and this PC: printer, tray, files, API, card text, fonts. Export, import or back them up.");
@@ -91,7 +106,7 @@ namespace NPIC_CARD_APP
             licenseRow.StatusColor = !license.IsActivated ? Theme.Danger : license.ExpiresSoon ? Theme.Warning : Theme.Success;
 
             var sections = new List<Control>();
-            AddGroup(sections, "APPEARANCE", _first, color, language);
+            AddGroup(sections, "APPEARANCE", _first, color, language, dim);
             AddGroup(sections, "SETTINGS & FILES", all, folders, backup);
             AddGroup(sections, "PRINTER", driver);
             AddGroup(sections, "HELP & SYSTEM", help, info, updates, licenseRow);
@@ -139,8 +154,13 @@ namespace NPIC_CARD_APP
 
         private HubRow Row(SettingsHubChoice choice, string title, string glyph, string shortcut, string description)
         {
+            return Row(title, glyph, shortcut, description, () => Pick(choice));
+        }
+
+        private HubRow Row(string title, string glyph, string shortcut, string description, Action onClick)
+        {
             var row = new HubRow(title, glyph, shortcut, description);
-            row.Click += (s, e) => Pick(choice);
+            row.Click += (s, e) => onClick();
             row.GotFocus += (s, e) =>
             {
                 if (row.Heading != null) _scroll.ScrollControlIntoView(row.Heading);   // first row: keep its heading in view

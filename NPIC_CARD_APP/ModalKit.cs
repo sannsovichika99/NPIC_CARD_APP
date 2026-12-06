@@ -16,7 +16,7 @@ namespace NPIC_CARD_APP
     ///     optional subtitle and close / maximize buttons. Drag it to move, double-click to maximize;
     ///   - the normal Windows frame on the other sides, so resizing, snapping, the shadow and the
     ///     Windows 11 rounded corners keep working;
-    ///   - a dimmed backdrop over every screen while the popup is open with ShowDialog (see ModalBackdrop).
+    ///   - a dimmed backdrop over the popup's screen while it is open with ShowDialog (see ModalBackdrop).
     /// Derived forms add their controls as usual: docking starts below the header (see DisplayRectangle).
     /// </summary>
     public class ModalForm : Form
@@ -722,11 +722,14 @@ namespace NPIC_CARD_APP
     }
 
     /// <summary>
-    /// Translucent veil over every display while a popup is open, like a web modal:
-    ///   - one borderless window per monitor, sized to the whole screen (any resolution, DPI or layout);
+    /// Translucent veil over the popup's display while a popup is open, like a web modal:
+    ///   - one borderless window sized to the whole monitor the popup is on (any resolution or DPI); other
+    ///     monitors stay undimmed;
+    ///   - follows the popup when it is dragged to another monitor;
     ///   - fades in quickly, never takes focus; a click on it brings the popup back to the front;
     ///   - rebuilt when a monitor is plugged in / removed or the resolution changes while the popup is open;
-    ///   - nested popups hand the dim over instead of stacking it, so the screen never gets darker and darker.
+    ///   - nested popups hand the dim over instead of stacking it, so the screen never gets darker and darker;
+    ///   - turned off and on for the whole app with <see cref="Enabled"/> (Settings &amp; Help → Dim Behind Popups).
     /// </summary>
     internal sealed class ModalBackdrop : IDisposable
     {
@@ -734,9 +737,38 @@ namespace NPIC_CARD_APP
 
         /// <summary>Open backdrops, outermost first. Only the last one is dimmed.</summary>
         private static readonly List<ModalBackdrop> Open = new List<ModalBackdrop>();
+        private static bool _enabled = true;
+
+        /// <summary>
+        /// Dim behind popups (<see cref="Services.AppSettings.DimBehindPopups"/>). Takes effect at once, also on the popups
+        /// already open: off clears the dim, on dims the screen under the front-most popup again.
+        /// </summary>
+        public static bool Enabled
+        {
+            get { return _enabled; }
+            set
+            {
+                if (_enabled == value) return;
+                _enabled = value;
+                if (Open.Count == 0) return;
+                if (!value)
+                {
+                    foreach (ModalBackdrop b in Open)
+                    {
+                        b.StopFade();
+                        b.CloseVeils();
+                    }
+                }
+                else
+                {
+                    Open[Open.Count - 1].Rebuild(0, true);
+                }
+            }
+        }
 
         private readonly Form _owner, _dialog;
-        private readonly List<Veil> _veils = new List<Veil>();
+        private Veil _veil;
+        private Rectangle _area;   // bounds of the monitor being dimmed
         private Timer _fade;
         private int _fadeStart;
         private double _opacity;
@@ -748,7 +780,10 @@ namespace NPIC_CARD_APP
             _dialog = dialog;
         }
 
-        /// <summary>Dims every screen under <paramref name="dialog"/>. Call before the dialog becomes visible.</summary>
+        /// <summary>
+        /// Dims the screen under <paramref name="dialog"/> (unless <see cref="Enabled"/> is off: then it only keeps track of
+        /// the popup, so turning the dim on later can cover it). Call before the dialog becomes visible.
+        /// </summary>
         public static ModalBackdrop Show(Form owner, Form dialog)
         {
             var b = new ModalBackdrop(owner, dialog);
@@ -756,18 +791,22 @@ namespace NPIC_CARD_APP
             Open.Add(b);
             try
             {
-                if (outer == null)
+                if (_enabled)
                 {
-                    b.Build(0);
-                    b.FadeIn();
-                }
-                else
-                {
-                    // Nested popup: the new veils (above the outer popup) take over the dim at once.
-                    b.Build(Theme.BackdropOpacity);
-                    outer.SetOpacity(0);
+                    if (outer == null || outer._veil == null)
+                    {
+                        b.Build(0);
+                        b.FadeIn();
+                    }
+                    else
+                    {
+                        // Nested popup: the new veil (above the outer popup) takes over the dim at once.
+                        b.Build(Theme.BackdropOpacity);
+                        outer.SetOpacity(0);
+                    }
                 }
                 SystemEvents.DisplaySettingsChanged += b.OnDisplaySettingsChanged;
+                dialog.Move += b.OnDialogMoved;
             }
             catch
             {
@@ -782,59 +821,92 @@ namespace NPIC_CARD_APP
             if (_disposed) return;
             _disposed = true;
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+            _dialog.Move -= OnDialogMoved;
             StopFade();
 
             int i = Open.IndexOf(this);
             if (i >= 0)
             {
                 Open.RemoveAt(i);
-                // Closing the innermost popup: the outer popup's veils dim the screens again.
-                if (i == Open.Count && i > 0) Open[i - 1].SetOpacity(Theme.BackdropOpacity);
+                // Closing the innermost popup: the outer popup's veil dims its screen again.
+                if (i == Open.Count && i > 0 && _enabled)
+                {
+                    ModalBackdrop outer = Open[i - 1];
+                    if (outer._veil == null) outer.Rebuild(Theme.BackdropOpacity, false);   // dim was off when it opened
+                    else outer.SetOpacity(Theme.BackdropOpacity);
+                }
             }
             CloseVeils();
         }
 
         // ---- Veils ----
 
+        /// <summary>Whole monitor (not just its working area) that holds most of the popup, else the owner.</summary>
+        private Rectangle ScreenArea()
+        {
+            Form f = _dialog.IsHandleCreated ? _dialog : _owner;
+            return Screen.FromHandle(f.Handle).Bounds;
+        }
+
         private void Build(double opacity)
         {
             _opacity = opacity;
-            foreach (Screen screen in Screen.AllScreens)
-            {
-                var veil = new Veil(this, screen.Bounds, opacity);   // whole monitor, not just its working area
-                _veils.Add(veil);
-                veil.Show(_owner);
-            }
+            _area = ScreenArea();
+            _veil = new Veil(this, _area, opacity);
+            _veil.Show(_owner);
         }
 
         private void CloseVeils()
         {
-            foreach (Veil v in _veils)
+            Veil v = _veil;
+            _veil = null;
+            if (v == null || v.IsDisposed) return;
+            v.Close();
+            v.Dispose();
+        }
+
+        /// <summary>Popup dragged onto another monitor: move the dim with it.</summary>
+        private void OnDialogMoved(object sender, EventArgs e)
+        {
+            if (_disposed || _veil == null || _veil.IsDisposed) return;
+            try
             {
-                if (v.IsDisposed) continue;
-                v.Close();
-                v.Dispose();
+                Rectangle area = ScreenArea();
+                if (area == _area) return;
+                _area = area;
+                _veil.MoveTo(area);
             }
-            _veils.Clear();
+            catch (Exception)
+            {
+                CloseVeils();   // purely visual: never break the dialog
+            }
         }
 
         /// <summary>Monitor added / removed, resolution or scaling changed: cover the new layout.</summary>
         private void OnDisplaySettingsChanged(object sender, EventArgs e)
         {
-            if (_disposed) return;
+            if (_disposed || _veil == null) return;
+            Rebuild(_fade != null ? Theme.BackdropOpacity : _opacity, false);
+        }
+
+        /// <summary>New veil over the popup's screen, at <paramref name="opacity"/> or faded in from clear.</summary>
+        private void Rebuild(double opacity, bool fade)
+        {
+            if (_disposed || _dialog.IsDisposed) return;
             try
             {
-                double opacity = _fade != null ? Theme.BackdropOpacity : _opacity;
                 StopFade();
                 CloseVeils();
-                Build(opacity);
-                // The new veils were shown last, so put the popup (and anything it owns) back on top.
+                Build(fade ? 0 : opacity);
+                // The new veil was shown last, so put the popup (and anything it owns) back on top.
                 if (_dialog.IsHandleCreated)
                     Native.SetWindowPos(_dialog.Handle, IntPtr.Zero, 0, 0, 0, 0,
                         Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+                if (fade) FadeIn();
             }
             catch (Exception)
             {
+                StopFade();
                 CloseVeils();   // purely visual: never break the dialog
             }
         }
@@ -880,15 +952,14 @@ namespace NPIC_CARD_APP
         private void ApplyOpacity(double opacity)
         {
             _opacity = opacity;
-            foreach (Veil v in _veils)
-                if (!v.IsDisposed) v.Opacity = opacity;   // always < 1, so the window stays layered
+            if (_veil != null && !_veil.IsDisposed) _veil.Opacity = opacity;   // always < 1, so the window stays layered
         }
 
         /// <summary>One monitor's worth of dim. Never activates, never shows in the taskbar or Alt+Tab.</summary>
         private sealed class Veil : Form
         {
             private readonly ModalBackdrop _host;
-            private readonly Rectangle _area;
+            private Rectangle _area;
 
             public Veil(ModalBackdrop host, Rectangle area, double opacity)
             {
@@ -922,6 +993,13 @@ namespace NPIC_CARD_APP
                 base.OnHandleCreated(e);
                 Native.SetCorners(Handle, false);   // square: it is the whole screen
                 FitArea();
+            }
+
+            /// <summary>Cover another monitor (the popup moved there).</summary>
+            public void MoveTo(Rectangle area)
+            {
+                _area = area;
+                if (IsHandleCreated) FitArea();
             }
 
             /// <summary>Exact screen rectangle, bypassing the WinForms size clamp.</summary>
