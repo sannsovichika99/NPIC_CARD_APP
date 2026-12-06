@@ -244,6 +244,15 @@ namespace NPIC_CARD_APP
             A("Search ID, RFID, name or phone…  (Ctrl+F)", "ស្វែងរកអត្តលេខ RFID ឈ្មោះ ឬលេខទូរស័ព្ទ…  (Ctrl+F)");
             A("Found {0}.", "បានរកឃើញ {0}។");
             A("Found {0} (RFID card {1}).", "បានរកឃើញ {0} (កាត RFID {1})។");
+            A("Tick when the student is done: Contacted and Photo ready must be ticked and the RFID card saved first " +
+              "(click, or Shift+Space for the selected rows)",
+                "ធីកនៅពេលនិស្សិតបានបញ្ចប់៖ ត្រូវធីក បានទាក់ទង និង រូបថតរួចរាល់ ហើយរក្សាទុកកាត RFID ជាមុនសិន (ចុច ឬ Shift+Space សម្រាប់ជួរដែលបានជ្រើស)");
+            A("Not yet: {0}", "មិនទាន់បាន៖ {0}");
+            A("no RFID card saved yet", "មិនទាន់រក្សាទុកកាត RFID");
+            A("Tick Contacted and Photo ready and save the RFID card first: then the students can be marked complete.",
+                "សូមធីក បានទាក់ទង និង រូបថតរួចរាល់ ហើយរក្សាទុកកាត RFID ជាមុនសិន៖ បន្ទាប់មកទើបអាចសម្គាល់និស្សិតថាបានបញ្ចប់។");
+            A("{0} skipped: not contacted, photo not ready or no RFID card yet.",
+                "រំលង {0}៖ មិនទាន់ទាក់ទង រូបថតមិនទាន់រួចរាល់ ឬមិនទាន់មានកាត RFID។");
 
             // ---- Card Stock (CardStockForm) ----
             A("Card Stock…", "ស្តុកកាត…");

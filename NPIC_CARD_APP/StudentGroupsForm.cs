@@ -252,7 +252,7 @@ namespace NPIC_CARD_APP
                 g.PhoneColumn = PhoneColumn(students);
                 foreach (Student s in students)
                 {
-                    string phone = g.PhoneColumn == null ? "" : s.Column(g.PhoneColumn).Trim();
+                    string phone = g.PhoneColumn == null ? "" : FormatPhones(s.Column(g.PhoneColumn));
                     string id = (s.StudentId ?? "").Trim();
                     string uid;
                     g.Students.Add(new Entry
@@ -290,6 +290,41 @@ namespace NPIC_CARD_APP
             }
             catch (Exception ex) when (IsReadError(ex)) { _rfidError = ex.Message; }
             return map;
+        }
+
+        /// <summary>
+        /// A phone cell in one style: each number as <see cref="FormatPhone"/>, several numbers in one cell
+        /// ("012345678 / 098765432", "…, …", one per line) joined with " / ".
+        /// </summary>
+        internal static string FormatPhones(string cell)
+        {
+            string[] parts = (cell ?? "").Split(new[] { '/', ',', ';', '|', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            return string.Join(" / ", parts.Select(FormatPhone).Where(p => p.Length > 0));
+        }
+
+        /// <summary>
+        /// One Cambodian phone number in local style, grouped 3-3-3 or 3-3-4: "012 345 678", "096 123 4567".
+        /// +855 / 855 becomes 0, and the 0 that Excel drops from a number cell is put back ("12345678" → "012 345 678").
+        /// Anything else (letters, a foreign number, too short or long) is kept as it was typed.
+        /// </summary>
+        internal static string FormatPhone(string text)
+        {
+            text = (text ?? "").Trim();
+            if (text.Length == 0 || text.Any(ch => !char.IsDigit(ch) && " +-(). ".IndexOf(ch) < 0)) return text;
+            if (text.IndexOf('.') >= 0 && !text.EndsWith(".0", StringComparison.Ordinal)) return text;   // "12.5" is not a phone
+            if (text.EndsWith(".0", StringComparison.Ordinal)) text = text.Substring(0, text.Length - 2);  // Excel number "12345678.0"
+
+            string digits = new string(text.Where(char.IsDigit).ToArray());
+            if (digits.StartsWith("855", StringComparison.Ordinal) && digits.Length >= 11)
+                digits = digits.Substring(3);                                   // +855 12 345 678 → 12345678
+            if (!digits.StartsWith("0", StringComparison.Ordinal) && (digits.Length == 8 || digits.Length == 9))
+                digits = "0" + digits;                                          // the 0 Excel dropped
+            else if (digits.StartsWith("00", StringComparison.Ordinal))
+                return text;                                                    // international call prefix: leave it
+
+            // 9 digits → 0XX XXX XXX, 10 digits → 0XX XXX XXXX
+            if (digits.Length != 9 && digits.Length != 10) return text;
+            return digits.Substring(0, 3) + " " + digits.Substring(3, 3) + " " + digits.Substring(6);
         }
 
         /// <summary>The header of the first column that names a phone (Phone, Tel, Mobile, ទូរស័ព្ទ…), or null.</summary>
@@ -536,8 +571,17 @@ namespace NPIC_CARD_APP
             return c != null && c.Complete;
         }
 
-        /// <summary>Complete can be ticked only once the student is both Contacted and Photo ready.</summary>
-        private bool CanComplete(Entry e) { return e.Id.Length > 0 && IsContacted(e) && IsPhotoReady(e); }
+        /// <summary>Complete can be ticked only once the student is Contacted and Photo ready, and has an RFID card saved.</summary>
+        private bool CanComplete(Entry e) { return StaysComplete(e) && HasRfid(e); }
+
+        /// <summary>
+        /// A ticked Complete is cleared when Contacted or Photo ready is cleared. The RFID card is checked only when Complete is
+        /// ticked: an RFID file that cannot be read (or a card removed later) never clears the Complete checks already made.
+        /// </summary>
+        private bool StaysComplete(Entry e) { return e.Id.Length > 0 && IsContacted(e) && IsPhotoReady(e); }
+
+        /// <summary>The student's RFID card number is saved in the RFID file (RFID tab).</summary>
+        private static bool HasRfid(Entry e) { return !string.IsNullOrEmpty(e.Rfid); }
 
         private int CompleteCount(Group g) { return g.Students.Count(IsComplete); }
 
@@ -551,8 +595,8 @@ namespace NPIC_CARD_APP
 
         /// <summary>
         /// Ticks or clears Contacted / Photo ready / Complete for the students and saves. The students must have an NPIC-ID, and for
-        /// Photo ready no photo in the folder (they are always ready). Complete is ticked only for students who are Contacted and
-        /// Photo ready, and is cleared when one of those two is cleared. <paramref name="received"/> is what the students ticked
+        /// Photo ready no photo in the folder (they are always ready). Complete is ticked only for students who are Contacted,
+        /// Photo ready and have an RFID card saved, and is cleared when Contacted or Photo ready is cleared. <paramref name="received"/> is what the students ticked
         /// Complete received (<see cref="CardStock.ReceivedCode"/>, chosen in <see cref="CardReceivedPrompt"/>).
         /// False when the file could not be written.
         /// </summary>
@@ -581,7 +625,7 @@ namespace NPIC_CARD_APP
                     c.PhotoReady = on;
                     c.PhotoReadyAt = on ? DateTime.Now : (DateTime?)null;
                 }
-                if (c.Complete && !CanComplete(e))
+                if (c.Complete && !StaysComplete(e))
                 {
                     // No longer Contacted or Photo ready: no longer complete either.
                     c.Complete = false;

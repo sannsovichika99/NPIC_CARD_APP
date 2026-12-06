@@ -222,8 +222,8 @@ namespace NPIC_CARD_APP
                 _grid.Columns.Add(new DataGridViewCheckBoxColumn
                 {
                     Name = "Complete", HeaderText = Lang.T("Complete"), Width = 86,
-                    ToolTipText = Lang.T("Tick when the student is done: Contacted and Photo ready must be ticked first " +
-                                         "(click, or Shift+Space for the selected rows)")
+                    ToolTipText = Lang.T("Tick when the student is done: Contacted and Photo ready must be ticked and the RFID card " +
+                                         "saved first (click, or Shift+Space for the selected rows)")
                 });
                 AddText(_grid, "Phone", Lang.T("Phone"), 130);
                 AddText(_grid, "NameEn", Lang.T("Name (English)"), 180);
@@ -386,7 +386,8 @@ namespace NPIC_CARD_APP
             }
 
             /// <summary>
-            /// The Complete box is locked (and drawn greyed out) until the student is Contacted and Photo ready; a ticked box always
+            /// The Complete box is locked (and drawn greyed out) until the student is Contacted and Photo ready and has an RFID card
+            /// saved (the RFID tab); a ticked box always
             /// stays clickable so it can be cleared.
             /// </summary>
             private void UpdateCompleteCell(DataGridViewRow row, Entry e, ContactRecord c)
@@ -397,7 +398,7 @@ namespace NPIC_CARD_APP
                 cell.ReadOnly = locked || e.Id.Length == 0;
                 cell.ToolTipText = complete && c.CompleteAt.HasValue
                     ? Lang.F("Complete since {0}", AppDate.FormatWithTime(c.CompleteAt.Value)) + "\n" + CardStockForm.ReceivedText(c)
-                    : locked ? Lang.T("Tick Contacted and Photo ready first") : "";
+                    : locked ? Lang.F("Not yet: {0}", Missing(e)) : "";
             }
 
             /// <summary>Draws a locked, unticked Complete box greyed out, so it is clear it cannot be clicked yet.</summary>
@@ -425,10 +426,17 @@ namespace NPIC_CARD_APP
             /// <summary>Why a student cannot be marked complete yet.</summary>
             private string MissingText(Entry e)
             {
-                bool contacted = _page.IsContacted(e), photo = _page.IsPhotoReady(e);
-                string missing = !contacted && !photo ? Lang.T("not contacted and photo not ready")
-                               : !contacted ? Lang.T("not contacted yet") : Lang.T("photo not ready yet");
-                return Lang.F("{0} cannot be marked complete: {1}.", Describe(e), missing);
+                return Lang.F("{0} cannot be marked complete: {1}.", Describe(e), Missing(e));
+            }
+
+            /// <summary>What is still missing before Complete can be ticked: "not contacted yet, no RFID card saved yet".</summary>
+            private string Missing(Entry e)
+            {
+                var parts = new List<string>();
+                if (!_page.IsContacted(e)) parts.Add(Lang.T("not contacted yet"));
+                if (!_page.IsPhotoReady(e)) parts.Add(Lang.T("photo not ready yet"));
+                if (!HasRfid(e)) parts.Add(Lang.T("no RFID card saved yet"));
+                return string.Join(", ", parts);
             }
 
             private static string Describe(Entry e)
@@ -488,7 +496,8 @@ namespace NPIC_CARD_APP
                     {
                         RefreshRows(entries);
                         SetStatus(entries.Count == 1 ? MissingText(entries[0])
-                            : Lang.T("Tick Contacted and Photo ready first: then the students can be marked complete."), Warning);
+                            : Lang.T("Tick Contacted and Photo ready and save the RFID card first: then the students can be marked complete."),
+                            Warning);
                         return;
                     }
                     skipped = blocked.Count;
@@ -526,7 +535,7 @@ namespace NPIC_CARD_APP
                     ? (on ? Lang.F("Marked {0} as complete.", who) : Lang.F("Marked {0} as not complete.", who))
                     : (on ? Lang.F("Marked the photo of {0} as ready.", who) : Lang.F("Marked the photo of {0} as not ready.", who));
                 if (skipped > 0)
-                    done += "  " + Lang.F("{0} skipped: not contacted or photo not ready yet.", skipped.ToString("N0"));
+                    done += "  " + Lang.F("{0} skipped: not contacted, photo not ready or no RFID card yet.", skipped.ToString("N0"));
                 if (cleared > 0)
                     done += "  " + Lang.F("Complete cleared for {0}.", cleared.ToString("N0"));
                 bool low = false;
