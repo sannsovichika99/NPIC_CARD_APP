@@ -154,6 +154,15 @@ namespace NPIC_CARD_APP
                 "ចម្លងព័ត៌មានទាំងអស់របស់និស្សិត (គ្រប់ជួរឈរ Excel កាត RFID រូបថត សញ្ញាធីក និងកំណត់ចំណាំ) " +
                 "មួយ «ឈ្មោះ: តម្លៃ» ក្នុងមួយបន្ទាត់ ដោយមានបន្ទាត់ទទេរវាងនិស្សិតម្នាក់ៗ (Ctrl+Shift+C)");
             A("the full information of {0} student(s)", "ព័ត៌មានពេញរបស់និស្សិត {0} នាក់");
+            A("Student info", "ព័ត៌មាននិស្សិត");
+            A("Copy Student Info", "ចម្លងព័ត៌មាននិស្សិត");
+            A("Copy the student's details for Telegram: Khmer labels in bold (អត្តលេខ, ឈ្មោះ, ភេទ, ថ្ងៃខែឆ្នាំកំណើត, ទូរស័ព្ទ, " +
+              "មហាវិទ្យាល័យ, កម្រិត, ជំនាន់), the NPIC-ID and phone in monospace (one tap copies them), " +
+              "with a blank line between students",
+              "ចម្លងព័ត៌មាននិស្សិតសម្រាប់ Telegram៖ ស្លាកខ្មែរជាអក្សរដិត (អត្តលេខ, ឈ្មោះ, ភេទ, ថ្ងៃខែឆ្នាំកំណើត, ទូរស័ព្ទ, " +
+              "មហាវិទ្យាល័យ, កម្រិត, ជំនាន់) អត្តលេខ និងទូរស័ព្ទជាអក្សរ monospace (ចុចម្តងដើម្បីចម្លង) " +
+              "ដោយមានបន្ទាត់ទទេរវាងនិស្សិតម្នាក់ៗ");
+            A("the student info of {0} student(s)", "ព័ត៌មានរបស់និស្សិត {0} នាក់");
             A("RFID card", "កាត RFID");
             A("the {0} selected", "{0} ដែលបានជ្រើស");
             A("all {0} shown", "ទាំង {0} ដែលបង្ហាញ");

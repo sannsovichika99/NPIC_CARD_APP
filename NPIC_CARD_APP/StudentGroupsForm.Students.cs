@@ -22,7 +22,7 @@ namespace NPIC_CARD_APP
         private sealed class StudentListForm : ModalForm
         {
             /// <summary>What a Copy button copies.</summary>
-            private enum CopyField { Phone, NameEn, Id, All, Full }
+            private enum CopyField { Phone, NameEn, Id, All, Info, Full }
 
             private readonly StudentGroupsForm _page;   // owns the data and saves the checks and notes
             private readonly Group _group;
@@ -105,6 +105,10 @@ namespace NPIC_CARD_APP
                 AddCopyButton(copyBar, tip, "NPIC-ID", CopyField.Id, "Copy the NPIC-IDs, one per line");
                 AddCopyButton(copyBar, tip, "Phone · Name · ID", CopyField.All,
                     "Copy Phone, Name (English) and NPIC-ID, each on its own line, with a blank line between students");
+                AddCopyButton(copyBar, tip, "Student info", CopyField.Info,
+                    "Copy the student's details for Telegram: Khmer labels in bold (អត្តលេខ, ឈ្មោះ, ភេទ, ថ្ងៃខែឆ្នាំកំណើត, ទូរស័ព្ទ, " +
+                    "មហាវិទ្យាល័យ, កម្រិត, ជំនាន់), the NPIC-ID and phone in monospace (one tap copies them), " +
+                    "with a blank line between students");
                 AddCopyButton(copyBar, tip, "Full info", CopyField.Full,
                     "Copy everything about the students (every Excel column, RFID card, photo, checks and note), " +
                     "one “Name: value” per line, with a blank line between students (Ctrl+Shift+C)");
@@ -636,6 +640,7 @@ namespace NPIC_CARD_APP
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Name (English)"), () => Copy(CopyField.NameEn, true)));
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Copy NPIC-ID"), () => Copy(CopyField.Id, true)));
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Phone · Name · ID"), () => Copy(CopyField.All, true)));
+                menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Student Info"), () => Copy(CopyField.Info, true)));
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Full Info") + "\tCtrl+Shift+C", () => Copy(CopyField.Full, true)));
                 menu.Items.Add(new ToolStripSeparator());
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Mark as Contacted") + "\tSpace", () => SetFlag(SelectedEntries(), Flag.Contacted, true)));
@@ -718,12 +723,16 @@ namespace NPIC_CARD_APP
                                     .Where(block => block.Length > 0).ToList();
                         what = Lang.F("{0} student(s): Phone, Name (English), NPIC-ID", lines.Count.ToString("N0"));
                         break;
+                    case CopyField.Info:
+                        lines = list.Select(StudentInfo).Where(block => block.Length > 0).ToList();
+                        what = Lang.F("the student info of {0} student(s)", lines.Count.ToString("N0"));
+                        break;
                     case CopyField.Full:
                         lines = list.Select(FullInfo).Where(block => block.Length > 0).ToList();
                         what = Lang.F("the full information of {0} student(s)", lines.Count.ToString("N0"));
                         break;
                 }
-                string separator = field == CopyField.All || field == CopyField.Full ?Environment.NewLine + Environment.NewLine : Environment.NewLine;
+                string separator = field == CopyField.All || field == CopyField.Info || field == CopyField.Full ? Environment.NewLine + Environment.NewLine : Environment.NewLine;
 
                 if (lines.Count == 0)
                 {
@@ -738,6 +747,56 @@ namespace NPIC_CARD_APP
                     if (skipped > 0) text += "  " + Lang.F("{0} without a value skipped.", skipped.ToString("N0"));
                     SetStatus(text, Success);
                 }
+            }
+
+            /// <summary>
+            /// The student's details for a Telegram message, with Khmer labels whatever the language of the window (blank values
+            /// left out). Telegram turns **…** into bold and `…` into monospace when the message is sent; a monospace value is
+            /// copied with one tap in Telegram, so the NPIC-ID and the phone are in it. The values line up in a column: each label
+            /// is followed by its own number of spaces (Khmer letters are not all as wide, so the count is set per label):
+            /// <code>
+            /// **អត្តលេខ:**            `NPIC25734`
+            /// **ឈ្មោះ (ខ្មែរ):**         សាវី ស្រីណា
+            /// **ឈ្មោះ (ឡាតាំង):**   SAVI SREYNA
+            /// **ភេទ:**                    ស្រី
+            /// **ថ្ងៃខែឆ្នាំកំណើត:**   25-Feb-2010
+            /// **ទូរស័ព្ទ:**                 `093 212 442`
+            /// **មហាវិទ្យាល័យ:**      សំណង់ និងស្ថាបត្យកម្ម
+            /// **កម្រិត:**                 បរិញ្ញាបត្របច្ចេកទេស
+            /// **ជំនាន់:**                 22
+            /// </code>
+            /// </summary>
+            private static string StudentInfo(Entry e)
+            {
+                Student s = e.Student;
+                var lines = new List<string>();
+                Action<string, int, string, bool> add = (label, spaces, value, mono) =>
+                {
+                    value = TelegramText(value);
+                    if (value.Length == 0) return;
+                    lines.Add("**" + label + ":**" + new string(' ', spaces) + (mono ? "`" + value + "`" : value));
+                };
+                add("អត្តលេខ", 15, s.StudentId, true);
+                add("ឈ្មោះ (ខ្មែរ)", 9, s.NameKh, false);
+                add("ឈ្មោះ (ឡាតាំង)", 3, s.NameEn, false);
+                add("ភេទ", 21, Rendering.KhmerText.Gender(s.Gender), false);   // M / Female → ប្រុស / ស្រី
+                add("ថ្ងៃខែឆ្នាំកំណើត", 6, s.DateOfBirth, false);
+                add("ទូរស័ព្ទ", 17, e.Phone, true);
+                add("មហាវិទ្យាល័យ", 7, s.Faculty, false);
+                add("កម្រិត", 18, s.Level, false);
+                add("ជំនាន់", 18, s.Generation, false);
+                return string.Join(Environment.NewLine, lines);
+            }
+
+            /// <summary>
+            /// A value on one line without the marks Telegram reads as formatting (` * _ ~ |), so a stray one in an Excel cell
+            /// cannot turn the rest of the message bold or monospace.
+            /// </summary>
+            private static string TelegramText(string value)
+            {
+                string text = Cell(value);
+                foreach (char mark in "`*_~|") text = text.Replace(mark, ' ');
+                return string.Join(" ", text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries));
             }
 
             /// <summary>
