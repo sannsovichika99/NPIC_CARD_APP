@@ -387,6 +387,54 @@ namespace NPIC_CARD_APP
             return b;
         }
 
+        /// <summary>
+        /// Flat toolbar button with a line icon (<c>Theme.Ico…</c> or another Segoe Fluent Icons / MDL2 Assets glyph) left of
+        /// its caption: no outline until hovered. <paramref name="dropDown"/> = it opens a menu (a chevron is drawn, a "▾" in
+        /// the caption is dropped); <paramref name="iconOnly"/> = only the icon shows, the caption is its accessible name.
+        /// </summary>
+        public static PillButton IconTool(string glyph, string text, EventHandler onClick, bool dropDown = false, bool iconOnly = false)
+        {
+            var b = new PillButton(PillKind.Tool)
+            {
+                Glyph = glyph, DropDown = dropDown, ShowText = !iconOnly, Text = text, AutoSize = true,
+                Padding = iconOnly ? new Padding(6, 0, 6, 0) : new Padding(8, 0, 10, 0), Margin = new Padding(0, 0, 3, 0),
+                MinimumSize = new Size(iconOnly ? 34 : 0, 34)
+            };
+            b.AccessibleName = Lang.T(text).TrimEnd().TrimEnd('▾').TrimEnd();
+            if (onClick != null) b.Click += onClick;
+            return b;
+        }
+
+        /// <summary>
+        /// Big ribbon toolbar button: a 20 px line icon on top and a small caption under it, flat until hovered.
+        /// <paramref name="dropDown"/> = it opens a menu (a small chevron follows the caption, a "▾" in the caption is dropped).
+        /// </summary>
+        public static PillButton BigTool(string glyph, string text, EventHandler onClick, bool dropDown = false)
+        {
+            var b = new PillButton(PillKind.Tool)
+            {
+                Glyph = glyph, DropDown = dropDown, Stacked = true, Text = text, AutoSize = true, Font = Theme.Small,
+                Padding = new Padding(6, 0, 6, 0), Margin = new Padding(0, 0, 2, 0), MinimumSize = new Size(54, 58)
+            };
+            b.AccessibleName = Lang.T(text).TrimEnd().TrimEnd('▾').TrimEnd();
+            if (onClick != null) b.Click += onClick;
+            return b;
+        }
+
+        /// <summary>
+        /// Small ribbon toolbar button: a line icon left of a small caption, 28 px tall, so two fit above each other beside a
+        /// <see cref="BigTool"/>. <paramref name="iconOnly"/> = only the icon shows, the caption is its accessible name.
+        /// </summary>
+        public static PillButton SmallIconTool(string glyph, string text, EventHandler onClick, bool iconOnly = false)
+        {
+            PillButton b = IconTool(glyph, text, onClick, false, iconOnly);
+            b.Font = Theme.Small;
+            b.Padding = iconOnly ? new Padding(4, 0, 4, 0) : new Padding(6, 0, 8, 0);
+            b.Margin = new Padding(0, 0, 0, 2);
+            b.MinimumSize = new Size(iconOnly ? 32 : 0, 28);
+            return b;
+        }
+
         /// <summary>Bottom button bar: soft background, top divider, buttons right-aligned (first added = rightmost).</summary>
         public static FlowLayoutPanel Footer()
         {

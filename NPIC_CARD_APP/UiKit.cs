@@ -1253,19 +1253,123 @@ namespace NPIC_CARD_APP
         }
     }
 
-    internal enum PillKind { Primary, Secondary, Ghost }
+    /// <summary>Tool = flat toolbar button: no fill or outline until hovered (see <see cref="ModalUi.IconTool"/>).</summary>
+    internal enum PillKind { Primary, Secondary, Ghost, Tool }
 
-    /// <summary>Rounded flat button: Primary = violet gradient, Secondary = white outlined, Ghost = accent text only.</summary>
+    /// <summary>
+    /// Rounded flat button: Primary = violet gradient, Secondary = white outlined, Ghost = accent text only, Tool = flat until
+    /// hovered. Optionally a line icon left of the caption (<see cref="Glyph"/>) and a drop-down chevron (<see cref="DropDown"/>).
+    /// </summary>
     internal sealed class PillButton : Button
     {
-        private bool _hover, _down, _checked;
+        private const string Chevron = "";   // ChevronDown (Segoe Fluent Icons / MDL2 Assets)
+        private const int IconBox = 18, ChevronBox = 10, Gap = 6;
+        private const int StackIconBox = 24, StackChevronBox = 9, StackGap = 3;   // Stacked: big icon on top, caption under it
+        private bool _hover, _down, _checked, _dropDown, _showText = true, _stacked;
+        private string _glyph;
         public PillKind Kind { get; private set; }
 
-        /// <summary>Toggle look: a checked Ghost / Secondary pill stays filled with the soft accent and outlined.</summary>
+        /// <summary>Toggle look: a checked Ghost / Secondary / Tool pill stays filled with the soft accent and outlined.</summary>
         public bool Checked { get { return _checked; } set { if (_checked == value) return; _checked = value; Invalidate(); } }
 
         /// <summary>Caption, in the app's language.</summary>
         public override string Text { get { return base.Text; } set { base.Text = Lang.T(value); } }
+
+        /// <summary>Line icon (<c>Theme.Ico…</c>) drawn left of the caption; null = none. Skipped when Windows has no icon font.</summary>
+        public string Glyph { get { return _glyph; } set { _glyph = value; Relayout(); } }
+
+        /// <summary>The button opens a menu: a chevron is drawn after the caption, and a "▾" at the end of the caption is dropped.</summary>
+        public bool DropDown { get { return _dropDown; } set { _dropDown = value; Relayout(); } }
+
+        /// <summary>
+        /// False = only the icon shows (the caption stays the accessible name). The caption still shows when there is no icon
+        /// font, so the button never goes blank.
+        /// </summary>
+        public bool ShowText { get { return _showText; } set { _showText = value; Relayout(); } }
+
+        /// <summary>
+        /// Ribbon look: a big icon on top and the caption (with the chevron of a <see cref="DropDown"/>) centred under it,
+        /// see <see cref="ModalUi.BigTool"/>. False = icon left of the caption.
+        /// </summary>
+        public bool Stacked { get { return _stacked; } set { _stacked = value; Relayout(); } }
+
+        private bool HasIcon { get { return !string.IsNullOrEmpty(_glyph) && Theme.IconFamily != null; } }
+        private bool HasChevron { get { return _dropDown && Theme.IconFamily != null; } }
+
+        /// <summary>Icon, chevron or stacked: the content is laid out here instead of by the base button.</summary>
+        private bool Custom { get { return HasIcon || HasChevron || _stacked; } }
+
+        /// <summary>The caption as drawn: without the trailing "▾" when a chevron is drawn, empty for an icon-only button.</summary>
+        private string Caption
+        {
+            get
+            {
+                if (!_showText && HasIcon) return "";
+                string t = Text ?? "";
+                return HasChevron ? t.TrimEnd().TrimEnd('▾').TrimEnd() : t;
+            }
+        }
+
+        private void Relayout()
+        {
+            Invalidate();
+            if (AutoSize && Parent != null) Parent.PerformLayout(this, "Bounds");
+        }
+
+        private const TextFormatFlags MeasureFlags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+
+        /// <summary>Width of icon + caption + chevron; <paramref name="textWidth"/> = the caption's part.</summary>
+        private int ContentWidth(out int textWidth)
+        {
+            string caption = Caption;
+            textWidth = caption.Length == 0 ? 0 : TextRenderer.MeasureText(caption, Font, Size.Empty, MeasureFlags).Width;
+            int w = textWidth;
+            if (HasIcon) w += IconBox + (textWidth > 0 ? Gap : 0);
+            if (HasChevron) w += ChevronBox + (w > 0 ? Gap - 1 : 0);
+            return w;
+        }
+
+        /// <summary>Stacked: width of the caption line (caption + chevron); <paramref name="textWidth"/> = the caption's part.</summary>
+        private int StackLineWidth(out int textWidth)
+        {
+            string caption = Caption;
+            textWidth = caption.Length == 0 ? 0 : TextRenderer.MeasureText(caption, Font, Size.Empty, MeasureFlags).Width;
+            return textWidth + (HasChevron ? StackChevronBox + (textWidth > 0 ? 2 : 0) : 0);
+        }
+
+        public override Size GetPreferredSize(Size proposedSize)
+        {
+            if (!Custom) return base.GetPreferredSize(proposedSize);
+            int textWidth, w, h;
+            int lineHeight = TextRenderer.MeasureText("Ag", Font, Size.Empty, MeasureFlags).Height;
+            if (_stacked)
+            {
+                w = Math.Max(HasIcon ? StackIconBox : 0, StackLineWidth(out textWidth)) + Padding.Horizontal + 4;
+                h = (HasIcon ? StackIconBox + StackGap : 0) + lineHeight + 14;
+            }
+            else
+            {
+                w = ContentWidth(out textWidth) + Padding.Horizontal + 4;
+                h = Math.Max(lineHeight, IconBox) + 10;
+            }
+            if (MinimumSize.Width > 0) w = Math.Max(w, MinimumSize.Width);
+            if (MinimumSize.Height > 0) h = Math.Max(h, MinimumSize.Height);
+            if (MaximumSize.Width > 0) w = Math.Min(w, MaximumSize.Width);
+            if (MaximumSize.Height > 0) h = Math.Min(h, MaximumSize.Height);
+            return new Size(w, h);
+        }
+
+        protected override void OnTextChanged(EventArgs e)
+        {
+            base.OnTextChanged(e);
+            if (Custom) Relayout();
+        }
+
+        protected override void OnFontChanged(EventArgs e)
+        {
+            base.OnFontChanged(e);
+            if (Custom) Relayout();
+        }
 
         public PillButton(PillKind kind)
         {
@@ -1293,12 +1397,24 @@ namespace NPIC_CARD_APP
 
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
             Color text;
-            using (GraphicsPath p = Theme.RoundRect(r, 9))
+            using (GraphicsPath p = Theme.RoundRect(r, Kind == PillKind.Tool ? 8 : 9))
             {
                 if (!Enabled)
                 {
-                    using (var b = new SolidBrush(Theme.Tile)) g.FillPath(b, p);
+                    if (Kind != PillKind.Tool)   // a disabled toolbar button stays flat, only greyed out
+                        using (var b = new SolidBrush(Theme.Tile)) g.FillPath(b, p);
                     text = Theme.TextMuted;
+                }
+                else if (Kind == PillKind.Tool)
+                {
+                    if (_down || _checked)
+                        using (var b = new SolidBrush(_down ? Theme.AccentSoftDown : Theme.AccentSoft)) g.FillPath(b, p);
+                    else if (_hover)
+                    {
+                        using (var b = new SolidBrush(Theme.SurfaceHover)) g.FillPath(b, p);
+                        using (var pen = new Pen(Theme.Border)) g.DrawPath(pen, p);
+                    }
+                    text = _checked ? Theme.Accent : Theme.TextMain;
                 }
                 else if (Kind == PillKind.Primary)
                 {
@@ -1331,9 +1447,83 @@ namespace NPIC_CARD_APP
                     g.DrawPath(pen, p);
             }
 
-            TextRenderer.DrawText(g, Text, Font, ClientRectangle, text,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
-                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            if (!Custom)
+            {
+                TextRenderer.DrawText(g, Text, Font, ClientRectangle, text,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                    TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                return;
+            }
+            DrawContent(g, text);
+        }
+
+        /// <summary>Icon, caption and chevron, centred; a caption too long for the button (MaximumSize) ends in "…".</summary>
+        private void DrawContent(Graphics g, Color text)
+        {
+            Color icon = !Enabled ? Theme.TextMuted : Kind == PillKind.Primary ? Color.White : Theme.Accent;
+            Color chevron = !Enabled ? Theme.TextMuted : Kind == PillKind.Primary ? Color.White : Theme.TextSoft;
+            if (_stacked)
+            {
+                DrawStacked(g, text, icon, chevron);
+                return;
+            }
+            string caption = Caption;
+            int textWidth;
+            int content = ContentWidth(out textWidth);
+            Rectangle inner = new Rectangle(Padding.Left, 0, Math.Max(0, Width - Padding.Horizontal), Height);
+            if (content > inner.Width && textWidth > 0)
+            {
+                textWidth = Math.Max(0, textWidth - (content - inner.Width));
+                content = inner.Width;
+            }
+            float x = inner.X + Math.Max(0, (inner.Width - content) / 2);
+            if (HasIcon)
+            {
+                Theme.DrawIcon(g, _glyph, 16f, icon, new RectangleF(x, 0, IconBox, Height));
+                x += IconBox + (textWidth > 0 ? Gap : 0);
+            }
+            if (textWidth > 0)
+            {
+                TextRenderer.DrawText(g, caption, Font, new Rectangle((int)x, 0, textWidth, Height), text,
+                    MeasureFlags | TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+                x += textWidth;
+            }
+            if (HasChevron)
+            {
+                if (x > inner.X + Math.Max(0, (inner.Width - content) / 2)) x += Gap - 1;
+                Theme.DrawIcon(g, Chevron, 10f, chevron, new RectangleF(x, 1, ChevronBox, Height));
+            }
+        }
+
+        /// <summary>
+        /// Stacked: the icon centred on top, the caption line (caption + chevron) centred under it; the block is centred
+        /// vertically and a caption too wide for the button (MaximumSize) ends in "…".
+        /// </summary>
+        private void DrawStacked(Graphics g, Color text, Color icon, Color chevron)
+        {
+            string caption = Caption;
+            int lineHeight = TextRenderer.MeasureText("Ag", Font, Size.Empty, MeasureFlags).Height;
+            int textWidth;
+            int line = StackLineWidth(out textWidth);
+            int room = Math.Max(0, Width - Padding.Horizontal);
+            if (line > room && textWidth > 0)
+            {
+                textWidth = Math.Max(0, textWidth - (line - room));
+                line = room;
+            }
+            int block = (HasIcon ? StackIconBox + StackGap : 0) + lineHeight;
+            int y = Math.Max(0, (Height - block) / 2);
+            if (HasIcon)
+            {
+                Theme.DrawIcon(g, _glyph, 20f, icon, new RectangleF(0, y, Width, StackIconBox));
+                y += StackIconBox + StackGap;
+            }
+            int x = Math.Max(Padding.Left, (Width - line) / 2);
+            if (textWidth > 0)
+                TextRenderer.DrawText(g, caption, Font, new Rectangle(x, y, textWidth, lineHeight), text,
+                    MeasureFlags | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            if (HasChevron)
+                Theme.DrawIcon(g, Chevron, 8f, chevron, new RectangleF(x + line - StackChevronBox, y + 1, StackChevronBox, lineHeight));
         }
     }
 

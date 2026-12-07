@@ -150,52 +150,76 @@ namespace NPIC_CARD_APP
             Font = new Font(CardFonts.UI, 9f);
 
             // ---- Toolbar ----
-            var bar = ModalUi.Toolbar(56);
-            _btnDoc = Tool(bar, "Design ▾", ShowDocumentMenu, "Your PDF designs: open another one, new design, save a copy, delete", false);
-            _btnDoc.MaximumSize = new Size(260, 32);
-            _btnDoc.AutoEllipsis = true;
+            // Ribbon look: big buttons (icon on top, caption under it) in groups: design | insert | page, align, data, preview,
+            // with Clone / Delete and Undo / Redo as two small columns; the zoom sits apart at the right edge.
+            var top = new Panel { Dock = DockStyle.Top, Height = 74, BackColor = Theme.Surface };
+            top.Paint += (s, e) =>
+            {
+                using (var pen = new Pen(Theme.GridLine)) e.Graphics.DrawLine(pen, 0, top.Height - 1, top.Width, top.Height - 1);
+            };
+            var bar = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(10, 7, 6, 0), BackColor = Theme.Surface
+            };
+            var zoom = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false,
+                Padding = new Padding(8, 20, 12, 0), BackColor = Theme.Surface
+            };
+            top.Controls.Add(bar);
+            top.Controls.Add(zoom);
+
+            _btnDoc = BigTool(bar, Theme.IcoDocument, "Design ▾", ShowDocumentMenu,
+                "Your PDF designs: open another one, new design, save a copy, delete", menu: true);
+            _btnDoc.MaximumSize = new Size(150, 0);   // the caption is the design's name: a long one ends in "…"
             _editTools.Add(_btnDoc);
             Divider(bar);
-            _editTools.Add(Tool(bar, "+ Text", () => AddText(null), "Add a text box and type (or double-click the page where the text should go)"));
-            _editTools.Add(Tool(bar, "+ Table", () => AddTable(null), "Add a table: edit its cells on the right, drag its column lines on the page"));
-            _editTools.Add(Tool(bar, "+ Picture", () => AddPicture(null), "Add a logo, stamp or photo from a file (Ctrl+V pastes a copied picture)"));
-            _editTools.Add(Tool(bar, "+ Card", () => AddCard(null),
+            _editTools.Add(BigTool(bar, Theme.IcoFont, "Text", () => AddText(null),
+                "Add a text box and type (or double-click the page where the text should go)"));
+            _editTools.Add(BigTool(bar, IcoTable, "Table", () => AddTable(null),
+                "Add a table: edit its cells on the right, drag its column lines on the page"));
+            _editTools.Add(BigTool(bar, IcoPicture, "Picture", () => AddPicture(null),
+                "Add a logo, stamp or photo from a file (Ctrl+V pastes a copied picture)"));
+            _editTools.Add(BigTool(bar, IcoCard, "Card", () => AddCard(null),
                 "Add a student ID card at real size: the front shows the record chosen in Data ▾, double-click it for the back. " +
                 "For every student's card in Preview (F5) and Export, turn on Data ▾ › One copy of the design for each record"));
-            _editTools.Add(Tool(bar, "+ Card sheet", AddCardSheet,
+            _editTools.Add(BigTool(bar, Theme.IcoTemplate, "Card sheet", AddCardSheet,
                 "Fill the page with cards (2 × 4 on A4), each with “លេខរៀងទី {No} ឈ្មោះ …” above it and the page number at the bottom: " +
                 "Preview (F5) and Export give every student of Data ▾ a place, a page at a time"));
             Divider(bar);
-            _btnClone = Tool(bar, "Clone", CloneSelected, "Put a copy next to the selected object (Ctrl+D). Alt+drag also pulls off a copy");
-            _btnDelete = Tool(bar, "Delete", DeleteSelected, "Delete the selected object (Del)");
+            FlowLayoutPanel edit = ToolColumn(bar);
+            _btnClone = SmallIconTool(edit, IcoClone, "Clone", CloneSelected,
+                "Put a copy next to the selected object (Ctrl+D). Alt+drag also pulls off a copy");
+            _btnDelete = SmallIconTool(edit, Theme.IcoDelete, "Delete", DeleteSelected, "Delete the selected object (Del)");
+            FlowLayoutPanel history = ToolColumn(bar);
+            _btnUndo = SmallIconTool(history, IcoUndo, "Undo", Undo, "Undo (Ctrl+Z)");
+            _btnRedo = SmallIconTool(history, IcoRedo, "Redo", Redo, "Redo (Ctrl+Y)");
             Divider(bar);
-            _btnUndo = Tool(bar, "Undo", Undo, "Undo (Ctrl+Z)");
-            _btnRedo = Tool(bar, "Redo", Redo, "Redo (Ctrl+Y)");
-            Divider(bar);
-            _btnPage = Tool(bar, "Page ▾", ShowPageMenu, "Add, duplicate or delete pages; paper size and orientation", false);
-            _btnAlign = Tool(bar, "Align ▾", () => ShowMenuUnder(AlignMenu(), _btnAlign),
-                "Line objects up with the page margins, or with each other when several are selected (Shift+click or drag a box)", false);
-            _btnData = Tool(bar, "Data ▾", ShowDataMenu,
-                "Fill text and tables from the student list or an Excel / CSV file: type {NameKh}, {StudentId}… or use Insert field", false);
-            _btnData.MaximumSize = new Size(200, 32);
-            _btnData.AutoEllipsis = true;
-            _btnPreview = Tool(bar, "Preview", TogglePreview,
+            _btnPage = BigTool(bar, IcoPage, "Page ▾", ShowPageMenu, "Add, duplicate or delete pages; paper size and orientation", menu: true);
+            _btnAlign = BigTool(bar, IcoAlign, "Align ▾", () => ShowMenuUnder(AlignMenu(), _btnAlign),
+                "Line objects up with the page margins, or with each other when several are selected (Shift+click or drag a box)", menu: true);
+            _btnData = BigTool(bar, Theme.IcoDatabase, "Data ▾", ShowDataMenu,
+                "Fill text and tables from the student list or an Excel / CSV file: type {NameKh}, {StudentId}… or use Insert field", menu: true);
+            _btnData.MaximumSize = new Size(130, 0);   // "Data: 45 of 120 ▾"
+            _btnPreview = BigTool(bar, IcoPreview, "Preview", TogglePreview,
                 "See every page as it is exported: data tables filled with all the records, a long list continuing on the next pages (F5)");
             _editTools.Add(_btnPage);
             _editTools.Add(_btnAlign);
-            Divider(bar);
-            PillButton zoomOut = Tool(bar, "−", () => ZoomBy(1f / 1.2f, null), "Zoom out (Ctrl+−, or Ctrl+mouse wheel)");
-            zoomOut.MinimumSize = new Size(34, 32);
+
+            // Zoom: − 100% + at the right edge, apart from the tools
+            PillButton zoomOut = AddTool(zoom, ModalUi.SmallIconTool(IcoZoomOut, "Zoom out", null, true), () => ZoomBy(1f / 1.2f, null),
+                "Zoom out (Ctrl+−, or Ctrl+mouse wheel)", true, null);
             _zoomLabel = new Label
             {
-                AutoSize = false, Size = new Size(52, 32), TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.TextSoft,
-                BackColor = Theme.Surface, Margin = new Padding(0, 0, 6, 0), Cursor = Cursors.Hand
+                AutoSize = false, Size = new Size(50, 30), TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.TextSoft,
+                BackColor = Theme.Surface, Margin = new Padding(0, 0, 0, 0), Cursor = Cursors.Hand, Font = Theme.Small
             };
             _zoomLabel.Click += (s, e) => FitZoom();
             _tip.SetTip(_zoomLabel, "Click to fit the page width (Ctrl+0)");
-            bar.Controls.Add(_zoomLabel);
-            PillButton zoomIn = Tool(bar, "+", () => ZoomBy(1.2f, null), "Zoom in (Ctrl++, or Ctrl+mouse wheel)");
-            zoomIn.MinimumSize = new Size(34, 32);
+            zoom.Controls.Add(_zoomLabel);
+            PillButton zoomIn = AddTool(zoom, ModalUi.SmallIconTool(IcoZoomIn, "Zoom in", null, true), () => ZoomBy(1.2f, null),
+                "Zoom in (Ctrl++, or Ctrl+mouse wheel)", true, null);
+            zoomOut.MinimumSize = zoomIn.MinimumSize = new Size(30, 30);
 
             // ---- Page ----
             _scroller = new PdfScrollHost { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.AppBack };
@@ -319,7 +343,7 @@ namespace NPIC_CARD_APP
 
             Controls.Add(_scroller);
             Controls.Add(right);
-            Controls.Add(bar);
+            Controls.Add(top);
             Controls.Add(_status);
             Controls.Add(footer);
 
@@ -3081,13 +3105,50 @@ namespace NPIC_CARD_APP
         /// </summary>
         private PillButton Tool(Control parent, string text, Action action, string tip, bool refocus = true, Control focusAfter = null)
         {
-            PillButton b = ModalUi.ToolButton(text, (s, e) =>
+            return AddTool(parent, ModalUi.ToolButton(text, null), action, tip, refocus, focusAfter);
+        }
+
+        // Toolbar icons (Segoe Fluent Icons / MDL2 Assets: the same code points in both)
+        private const string IcoTable = "", IcoPicture = "", IcoCard = "", IcoClone = "",
+                             IcoUndo = "", IcoRedo = "", IcoPage = "", IcoAlign = "",
+                             IcoPreview = "", IcoZoomOut = "", IcoZoomIn = "";
+
+        /// <summary>
+        /// Big toolbar button, icon on top and caption under it (<see cref="ModalUi.BigTool"/>); <paramref name="menu"/> = it
+        /// opens a menu (chevron, the focus stays).
+        /// </summary>
+        private PillButton BigTool(Control parent, string glyph, string text, Action action, string tip, bool menu = false)
+        {
+            return AddTool(parent, ModalUi.BigTool(glyph, text, null, menu), action, tip, !menu, null);
+        }
+
+        /// <summary>Small toolbar button, icon left of the caption (<see cref="ModalUi.SmallIconTool"/>), in a <see cref="ToolColumn"/>.</summary>
+        private PillButton SmallIconTool(Control parent, string glyph, string text, Action action, string tip)
+        {
+            return AddTool(parent, ModalUi.SmallIconTool(glyph, text, null), action, tip, true, null);
+        }
+
+        /// <summary>A column of the toolbar for two small buttons above each other, as tall as a big button.</summary>
+        private static FlowLayoutPanel ToolColumn(Control bar)
+        {
+            var column = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Margin = new Padding(0, 0, 2, 0), Padding = Padding.Empty, BackColor = Theme.Surface
+            };
+            bar.Controls.Add(column);
+            return column;
+        }
+
+        private PillButton AddTool(Control parent, PillButton b, Action action, string tip, bool refocus, Control focusAfter)
+        {
+            b.Click += (s, e) =>
             {
                 action();
                 if (!refocus || _canvas.Editing || !ContainsFocus || !(ActiveControl is Button)) return;
                 Control target = focusAfter != null && focusAfter.Visible ? focusAfter : _canvas;
                 if (target.CanFocus) target.Focus();
-            });
+            };
             parent.Controls.Add(b);
             _tip.SetTip(b, tip);
             return b;
@@ -3105,7 +3166,7 @@ namespace NPIC_CARD_APP
 
         private static void Divider(Control bar)
         {
-            bar.Controls.Add(new Panel { Width = 1, Height = 24, BackColor = Theme.Border, Margin = new Padding(6, 4, 12, 0) });
+            bar.Controls.Add(new Panel { Width = 1, Height = 44, BackColor = Theme.Border, Margin = new Padding(5, 7, 7, 0) });
         }
 
         private static Label SmallNote(string text)
