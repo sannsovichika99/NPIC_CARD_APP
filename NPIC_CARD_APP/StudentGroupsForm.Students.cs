@@ -107,7 +107,7 @@ namespace NPIC_CARD_APP
                     "Copy Phone, Name (English) and NPIC-ID, each on its own line, with a blank line between students");
                 AddCopyButton(copyBar, tip, "Student info", CopyField.Info,
                     "Copy the student's details for Telegram: Khmer labels in bold (អត្តលេខ, ឈ្មោះ, ភេទ, ថ្ងៃខែឆ្នាំកំណើត, ទូរស័ព្ទ, " +
-                    "មហាវិទ្យាល័យ, កម្រិត, ជំនាន់), the NPIC-ID and phone in monospace (one tap copies them), " +
+                    "មហាវិទ្យាល័យ, កម្រិត, ជំនាន់), the NPIC-ID in monospace (one tap copies it), the phone as +855… (a link), " +
                     "with a blank line between students");
                 AddCopyButton(copyBar, tip, "Full info", CopyField.Full,
                     "Copy everything about the students (every Excel column, RFID card, photo, checks and note), " +
@@ -752,15 +752,17 @@ namespace NPIC_CARD_APP
             /// <summary>
             /// The student's details for a Telegram message, with Khmer labels whatever the language of the window (blank values
             /// left out). Telegram turns **…** into bold and `…` into monospace when the message is sent; a monospace value is
-            /// copied with one tap in Telegram, so the NPIC-ID and the phone are in it. The values line up in a column: each label
-            /// is followed by its own number of spaces (Khmer letters are not all as wide, so the count is set per label):
+            /// copied with one tap in Telegram, so the NPIC-ID is in it. The phone is not (monospace is never a link): it is
+            /// written +855… without spaces (<see cref="TelegramPhones"/>), which Telegram makes a link to call or open the chat.
+            /// The values line up in a column: each label is followed by its own number of spaces (Khmer letters are not all as
+            /// wide, so the count is set per label):
             /// <code>
             /// **អត្តលេខ:**            `NPIC25734`
             /// **ឈ្មោះ (ខ្មែរ):**         សាវី ស្រីណា
             /// **ឈ្មោះ (ឡាតាំង):**   SAVI SREYNA
             /// **ភេទ:**                    ស្រី
             /// **ថ្ងៃខែឆ្នាំកំណើត:**   25-Feb-2010
-            /// **ទូរស័ព្ទ:**                 `093 212 442`
+            /// **ទូរស័ព្ទ:**                 +85593212442
             /// **មហាវិទ្យាល័យ:**      សំណង់ និងស្ថាបត្យកម្ម
             /// **កម្រិត:**                 បរិញ្ញាបត្របច្ចេកទេស
             /// **ជំនាន់:**                 22
@@ -781,7 +783,7 @@ namespace NPIC_CARD_APP
                 add("ឈ្មោះ (ឡាតាំង)", 3, s.NameEn, false);
                 add("ភេទ", 21, Rendering.KhmerText.Gender(s.Gender), false);   // M / Female → ប្រុស / ស្រី
                 add("ថ្ងៃខែឆ្នាំកំណើត", 6, s.DateOfBirth, false);
-                add("ទូរស័ព្ទ", 17, e.Phone, true);
+                add("ទូរស័ព្ទ", 17, TelegramPhones(e.Phone), false);
                 add("មហាវិទ្យាល័យ", 7, s.Faculty, false);
                 add("កម្រិត", 18, s.Level, false);
                 add("ជំនាន់", 18, s.Generation, false);
@@ -797,6 +799,23 @@ namespace NPIC_CARD_APP
                 string text = Cell(value);
                 foreach (char mark in "`*_~|") text = text.Replace(mark, ' ');
                 return string.Join(" ", text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries));
+            }
+
+            /// <summary>
+            /// The phone numbers (already in <see cref="FormatPhones"/> style, "093 212 442 / 012 345 678") in the international
+            /// form Telegram turns into a link: "+85593212442 / +85512345678". A number that is not a Cambodian 0XX… number is
+            /// kept as it is.
+            /// </summary>
+            private static string TelegramPhones(string phones)
+            {
+                string[] parts = (phones ?? "").Split(new[] { " / " }, StringSplitOptions.RemoveEmptyEntries);
+                return string.Join(" / ", parts.Select(p =>
+                {
+                    string digits = new string(p.Where(char.IsDigit).ToArray());
+                    bool local = digits.StartsWith("0", StringComparison.Ordinal) && !digits.StartsWith("00", StringComparison.Ordinal) &&
+                                 (digits.Length == 9 || digits.Length == 10) && p.All(ch => char.IsDigit(ch) || ch == ' ');
+                    return local ? "+855" + digits.Substring(1) : p.Trim();
+                }));
             }
 
             /// <summary>

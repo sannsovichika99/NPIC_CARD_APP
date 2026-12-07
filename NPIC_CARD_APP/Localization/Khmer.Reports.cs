@@ -157,10 +157,10 @@ namespace NPIC_CARD_APP
             A("Student info", "ព័ត៌មាននិស្សិត");
             A("Copy Student Info", "ចម្លងព័ត៌មាននិស្សិត");
             A("Copy the student's details for Telegram: Khmer labels in bold (អត្តលេខ, ឈ្មោះ, ភេទ, ថ្ងៃខែឆ្នាំកំណើត, ទូរស័ព្ទ, " +
-              "មហាវិទ្យាល័យ, កម្រិត, ជំនាន់), the NPIC-ID and phone in monospace (one tap copies them), " +
+              "មហាវិទ្យាល័យ, កម្រិត, ជំនាន់), the NPIC-ID in monospace (one tap copies it), the phone as +855… (a link), " +
               "with a blank line between students",
               "ចម្លងព័ត៌មាននិស្សិតសម្រាប់ Telegram៖ ស្លាកខ្មែរជាអក្សរដិត (អត្តលេខ, ឈ្មោះ, ភេទ, ថ្ងៃខែឆ្នាំកំណើត, ទូរស័ព្ទ, " +
-              "មហាវិទ្យាល័យ, កម្រិត, ជំនាន់) អត្តលេខ និងទូរស័ព្ទជាអក្សរ monospace (ចុចម្តងដើម្បីចម្លង) " +
+              "មហាវិទ្យាល័យ, កម្រិត, ជំនាន់) អត្តលេខជាអក្សរ monospace (ចុចម្តងដើម្បីចម្លង) ទូរស័ព្ទជា +855… (តំណភ្ជាប់) " +
               "ដោយមានបន្ទាត់ទទេរវាងនិស្សិតម្នាក់ៗ");
             A("the student info of {0} student(s)", "ព័ត៌មានរបស់និស្សិត {0} នាក់");
             A("RFID card", "កាត RFID");
