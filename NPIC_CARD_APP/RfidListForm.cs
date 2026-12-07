@@ -24,6 +24,7 @@ namespace NPIC_CARD_APP
     {
         private const string DateTimeFormat = "yyyy-MM-dd HH:mm";
         private static readonly Font UidFont = new Font("Consolas", 9.75f);
+        private static readonly Font GroupTitleFont = new Font(CardFonts.UI, 9.75f, FontStyle.Bold);
 
         private readonly string _path;
         private readonly IList<Student> _students;
@@ -33,11 +34,27 @@ namespace NPIC_CARD_APP
 
         private readonly TextBox _txtSearch;
         private readonly ComboBox _cboView;
+        private readonly DateRangeField _rangeField;
+        private readonly FlowLayoutPanel _dateGroup;
+        private readonly CheckBox _chkGroup;
+        private readonly HashSet<string> _collapsed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // collapsed generations
+        private List<RowItem> _shownItems = new List<RowItem>();   // rows matching now, collapsed groups included
         private readonly DataGridView _grid;
         private readonly Label _lblSummary, _lblEmpty;
         private readonly Button _btnCopy, _btnDelete, _btnExport;
 
         private bool MissingView { get { return _cboView.SelectedIndex == 1; } }
+
+        /// <summary>True when the "Saved cards" view is limited to a period (not "All dates").</summary>
+        private bool DateFiltered { get { return !_rangeField.IsAll; } }
+
+        /// <summary>Saved-date filter of the "Saved cards" view: [from, to); false for all dates.</summary>
+        private bool SavedRange(out DateTime from, out DateTime to)
+        {
+            from = _rangeField.Start;
+            to = _rangeField.End.AddDays(1);   // the last day is included
+            return DateFiltered;
+        }
 
         /// <param name="students">The loaded student list (may be empty), to find who has no card yet.</param>
         /// <param name="showStudent">Selects a student (by ID) in the main list; returns false when not loaded. May be null.</param>
@@ -66,14 +83,46 @@ namespace NPIC_CARD_APP
             _cboView.SelectedIndex = 0;
             _cboView.SelectedIndexChanged += (s, e) => ShowRecords();
 
+            // Wraps onto a second line when the window is too narrow, instead of cutting the date range off.
             var filters = new FlowLayoutPanel
             {
-                Dock = DockStyle.Top, Height = 44, Padding = new Padding(13, 2, 13, 0), WrapContents = false,
-                BackColor = Theme.SurfaceAlt
+                Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(0, 44),
+                Padding = new Padding(13, 2, 13, 4), WrapContents = true, BackColor = Theme.SurfaceAlt
             };
+
+            // ---- Saved date: [📅 All dates ▾] → quick choices + calendar in one drop-down ----
+            _rangeField = new DateRangeField { Margin = new Padding(6, 5, 0, 0), MaxDate = DateTime.Today };
+            _rangeField.AddPreset("All dates");
+            _rangeField.AddPreset("Today", () => DateTime.Today);
+            _rangeField.AddPreset("Yesterday", () => DateTime.Today.AddDays(-1));
+            _rangeField.AddPreset("Last 7 days", () => DateTime.Today.AddDays(-6), () => DateTime.Today);
+            _rangeField.AddPreset("Last 30 days", () => DateTime.Today.AddDays(-29), () => DateTime.Today);
+            _rangeField.AddPreset("This month", () => new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1), () => DateTime.Today);
+            _rangeField.AddPreset("Last month",
+                () => new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-1),
+                () => new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddDays(-1));
+            _rangeField.SelectedPreset = 0;
+            _rangeField.RangeChanged += (s, e) => ShowRecords();
+
+            _dateGroup = new FlowLayoutPanel
+            {
+                AutoSize = true, WrapContents = false, Margin = new Padding(14, 0, 0, 0), Padding = Padding.Empty
+            };
+            _dateGroup.Controls.Add(Caption("Saved"));
+            _dateGroup.Controls.Add(_rangeField);
+
+            _chkGroup = new CheckBox
+            {
+                Text = "Group by generation", AutoSize = true, ForeColor = Theme.TextMain, BackColor = Color.Transparent,
+                Margin = new Padding(16, 11, 0, 0)
+            };
+            _chkGroup.CheckedChanged += (s, e) => ShowRecords();
+
             filters.Controls.Add(_txtSearch);
             filters.Controls.Add(Caption("View"));
             filters.Controls.Add(_cboView);
+            filters.Controls.Add(_dateGroup);
+            filters.Controls.Add(_chkGroup);
 
             // ---- Commands ----
             var toolbar = ModalUi.Toolbar();
@@ -114,6 +163,16 @@ namespace NPIC_CARD_APP
             _grid.AlternatingRowsDefaultCellStyle.BackColor = Theme.SurfaceAlt;
             _grid.SelectionChanged += (s, e) => UpdateButtons();
             _grid.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0) ShowStudent(e.RowIndex); };
+            _grid.RowPostPaint += PaintGroupHeader;
+            _grid.CellClick += (s, e) =>
+            {
+                // After the click is done: rebuilding the rows inside a grid event is re-entrant.
+                if (e.RowIndex >= 0 && _grid.Rows[e.RowIndex].Tag is GroupHeader)
+                {
+                    int index = e.RowIndex;
+                    BeginInvoke(new Action(() => ToggleGroup(index)));
+                }
+            };
 
             _lblEmpty = new Label
             {
@@ -137,6 +196,10 @@ namespace NPIC_CARD_APP
             var tip = new ToolTip();
             tip.SetTip(_cboView, "Saved cards = every card number in the RFID file.\n" +
                                      "Loaded students without a card = students in the main list whose card has not been tapped yet.");
+            tip.SetTip(_rangeField, "Show only the cards saved (tapped) in this period: pick a quick choice, " +
+                                    "or the first and the last day on the calendar");
+            tip.SetTip(_chkGroup, "Show one group per generation (gen_no of the loaded student list).\n" +
+                                  "Click a group heading (or press Space on it) to collapse or expand it.");
             tip.SetTip(_btnCopy, "Copy the card numbers of the selected rows (Ctrl+C)");
             tip.SetTip(_btnDelete, "Remove the selected cards from the RFID file (Del) — e.g. a lost card. Tap a new card on the RFID tab.");
             tip.SetTip(_btnExport, "Save the rows shown now as a CSV file for Excel");
@@ -163,6 +226,12 @@ namespace NPIC_CARD_APP
             else if (e.KeyData == (Keys.Control | Keys.F)) { _txtSearch.Focus(); _txtSearch.SelectAll(); e.Handled = true; }
             else if (e.KeyData == (Keys.Control | Keys.C) && _grid.Focused && _btnCopy.Enabled) { CopyUids(); e.Handled = true; }
             else if (e.KeyCode == Keys.Delete && _grid.Focused && _btnDelete.Enabled) { DeleteSelected(); e.Handled = true; }
+            else if (e.KeyCode == Keys.Space && _grid.Focused && _grid.CurrentRow != null && _grid.CurrentRow.Tag is GroupHeader)
+            {
+                int index = _grid.CurrentRow.Index;
+                BeginInvoke(new Action(() => ToggleGroup(index)));
+                e.Handled = e.SuppressKeyPress = true;
+            }
         }
 
         // ===================== Data =====================
@@ -188,11 +257,15 @@ namespace NPIC_CARD_APP
             var saved = new HashSet<string>(_all.Select(r => r.StudentId), StringComparer.OrdinalIgnoreCase);
             var loaded = new HashSet<string>(_students.Where(s => s != null).Select(s => (s.StudentId ?? "").Trim()),
                 StringComparer.OrdinalIgnoreCase);
+            var byId = new Dictionary<string, Student>(StringComparer.OrdinalIgnoreCase);
+            foreach (Student s in _students)
+                if (s != null && !string.IsNullOrWhiteSpace(s.StudentId) && !byId.ContainsKey(s.StudentId.Trim()))
+                    byId.Add(s.StudentId.Trim(), s);
 
             _grid.SuspendLayout();
             _grid.Rows.Clear();
             _grid.Columns.Clear();
-            int shown = MissingView ? FillMissing(q, saved) : FillSaved(q, loaded);
+            int shown = MissingView ? FillMissing(q, saved) : FillSaved(q, loaded, saved, byId);
             _grid.ResumeLayout();
 
             // ---- Summary ----
@@ -203,7 +276,9 @@ namespace NPIC_CARD_APP
             _lblSummary.ForeColor = duplicates > 0 ? Theme.Danger : Theme.TextSoft;
             _lblSummary.Text = Lang.F("{0} card(s) saved  ·  {1}{2}{3}\nDouble-click a row to select the student in the main list.",
                 _all.Count, coverage,
-                shown == (MissingView ? loaded.Count - loadedWithCard : _all.Count) ? "" : Lang.F("  ·  {0} match the search", shown),
+                shown == (MissingView ? loaded.Count - loadedWithCard : _all.Count) ? ""
+                    : !MissingView && DateFiltered ? Lang.F("  ·  {0} shown ({1})", shown, PeriodText())
+                    : Lang.F("  ·  {0} match the search", shown),
                 duplicates > 0 ? Lang.F("  ·  {0} card number(s) saved for more than one student (red) — fix them in Excel", duplicates) : "");
 
             if (MissingView)
@@ -214,44 +289,74 @@ namespace NPIC_CARD_APP
             else
                 _lblEmpty.Text = _all.Count == 0
                     ? "No RFID cards saved yet.\n\nAfter printing, tap each card on the reader on the RFID tab of the main window."
+                    : DateFiltered && q.Length == 0 ? "No cards were saved in this period."
+                    : DateFiltered ? "No cards saved in this period match the search."
                     : "No cards match the search.";
             _lblEmpty.Visible = shown == 0;
             UpdateButtons();
         }
 
-        private int FillSaved(string q, HashSet<string> loaded)
+        private int FillSaved(string q, HashSet<string> loaded, HashSet<string> saved, Dictionary<string, Student> byId)
         {
             AddColumn("Student ID", 100);
             AddColumn("Name (KH)", 170);
             AddColumn("Name (EN)", 170);
-            AddColumn("Card number", 150);
+            AddColumn("Gen.", 55);
+            AddColumn("Card number", 150).DefaultCellStyle.Font = UidFont;
             AddColumn("Printed", 125, typeof(DateTime));
             AddColumn("Saved", 125, typeof(DateTime));
             AddColumn("By", 100);
             AddColumn("Computer", 110);
-            _grid.Columns[3].DefaultCellStyle.Font = UidFont;
+            const int uidColumn = 4;
 
             var duplicateUids = new HashSet<string>(
                 _all.GroupBy(r => r.RfidUid, StringComparer.OrdinalIgnoreCase)
                     .Where(g => g.Key.Length > 0 && g.Count() > 1).Select(g => g.Key),
                 StringComparer.OrdinalIgnoreCase);
 
-            int count = 0;
+            DateTime from, to;
+            bool dated = SavedRange(out from, out to);
+
+            var items = new List<RowItem>();
             foreach (RfidRecord r in _all
+                         .Where(r => !dated || (r.UploadedAt.HasValue && r.UploadedAt.Value >= from && r.UploadedAt.Value < to))
                          .Where(r => q.Length == 0 || Has(r.StudentId, q) || Has(r.NameKh, q) || Has(r.NameEn, q) ||
                                      Has(r.RfidUid, q) || Has(r.UploadedBy, q) || Has(r.Computer, q))
                          .OrderByDescending(r => r.UploadedAt ?? DateTime.MinValue))
             {
-                // Boxed empty DateTime? = null, which the grid shows blank and sorts last.
-                int i = _grid.Rows.Add(r.StudentId, r.NameKh, r.NameEn, r.RfidUid,
-                    r.PrintedAt, r.UploadedAt, r.UploadedBy, r.Computer);
-                DataGridViewRow row = _grid.Rows[i];
-                row.Tag = r;
-                if (duplicateUids.Contains(r.RfidUid)) Tone(row.Cells[3], Theme.Danger);
-                if (loaded.Count > 0 && !loaded.Contains(r.StudentId)) Tone(row.Cells[0], Theme.TextSoft);   // not in the list loaded now
-                count++;
+                // The RFID file has no generation: it comes from the student list loaded now (null = not in it).
+                Student student;
+                string gen = byId.TryGetValue(r.StudentId ?? "", out student) ? (student.Generation ?? "").Trim() : null;
+                RfidRecord record = r;
+                items.Add(new RowItem
+                {
+                    Tag = r, Generation = gen,
+                    // Boxed empty DateTime? = null, which the grid shows blank and sorts last.
+                    Values = new object[] { r.StudentId, r.NameKh, r.NameEn, gen ?? "", r.RfidUid,
+                        r.PrintedAt, r.UploadedAt, r.UploadedBy, r.Computer },
+                    Style = row =>
+                    {
+                        if (duplicateUids.Contains(record.RfidUid)) Tone(row.Cells[uidColumn], Theme.Danger);
+                        if (loaded.Count > 0 && !loaded.Contains(record.StudentId)) Tone(row.Cells[0], Theme.TextSoft);   // not in the list loaded now
+                    }
+                });
             }
-            return count;
+
+            AddRows(items, (key, count) =>
+            {
+                string text = Lang.F("{0} card(s)", count);
+                if (key == GenUnknown || key == GenNone) return text;
+                // Coverage of the whole generation, whatever the search and date: how many still need a card.
+                int total = 0, withCard = 0;
+                foreach (Student s in byId.Values)
+                    if (string.Equals((s.Generation ?? "").Trim(), key, StringComparison.OrdinalIgnoreCase))
+                    {
+                        total++;
+                        if (saved.Contains(s.StudentId.Trim())) withCard++;
+                    }
+                return text + "  ·  " + Lang.F("{0} of {1} loaded students have a card", withCard, total);
+            });
+            return items.Count;
         }
 
         private int FillMissing(string q, HashSet<string> saved)
@@ -263,28 +368,168 @@ namespace NPIC_CARD_APP
             AddColumn("Level", 100);
             AddColumn("Gen.", 60);
 
-            int count = 0;
+            var items = new List<RowItem>();
             foreach (Student s in _students.Where(s => s != null && !string.IsNullOrWhiteSpace(s.StudentId) &&
                                                         !saved.Contains(s.StudentId.Trim()) &&
                                                         (q.Length == 0 || Has(s.StudentId, q) || Has(s.NameKh, q) ||
                                                          Has(s.NameEn, q) || Has(s.Faculty, q))))
             {
-                int i = _grid.Rows.Add(s.StudentId, s.NameKh, s.NameEn, s.Faculty, s.Level, s.Generation);
-                _grid.Rows[i].Tag = s;
-                count++;
+                items.Add(new RowItem
+                {
+                    Tag = s, Generation = (s.Generation ?? "").Trim(),
+                    Values = new object[] { s.StudentId, s.NameKh, s.NameEn, s.Faculty, s.Level, s.Generation }
+                });
             }
-            return count;
+            AddRows(items, (key, count) => Lang.F("{0} student(s) without a card", count));
+            return items.Count;
         }
 
-        private void AddColumn(string title, int width, Type type = null)
+        private DataGridViewColumn AddColumn(string title, int width, Type type = null)
         {
             var col = new DataGridViewTextBoxColumn
             {
-                HeaderText = title, Width = width, SortMode = DataGridViewColumnSortMode.Automatic,
-                ValueType = type ?? typeof(string)
+                HeaderText = title, Width = width, ValueType = type ?? typeof(string),
+                // Sorting by a column would mix the generation groups up.
+                SortMode = _chkGroup.Checked ? DataGridViewColumnSortMode.NotSortable : DataGridViewColumnSortMode.Automatic
             };
             if (type == typeof(DateTime)) col.DefaultCellStyle.Format = DateTimeFormat;
             _grid.Columns.Add(col);
+            return col;
+        }
+
+        // ===================== Group by generation =====================
+
+        private const string GenUnknown = "\u0001unknown";   // saved card of a student who is not in the loaded list
+        private const string GenNone = "\u0002none";         // loaded student with an empty gen_no
+
+        /// <summary>One data row before it is added: grouped by <see cref="Generation"/> when "Group by generation" is on.</summary>
+        private sealed class RowItem
+        {
+            public object Tag;
+            public object[] Values;
+            public string Generation;          // null = unknown (not in the loaded list)
+            public Action<DataGridViewRow> Style;
+        }
+
+        /// <summary>Tag of a generation heading row.</summary>
+        private sealed class GroupHeader
+        {
+            public string Key;
+            public string Title, Detail;
+            public bool Collapsed;
+        }
+
+        private static string GroupKey(string generation)
+        {
+            return generation == null ? GenUnknown : generation.Length == 0 ? GenNone : generation;
+        }
+
+        /// <summary>The number in a generation ("12", "Gen 12", "១២"), for sorting 2 before 10; null when it has none.</summary>
+        private static int? GenNumber(string key)
+        {
+            var digits = new string(key.Select(c => c >= '០' && c <= '៩' ? (char)('0' + (c - '០')) : c)
+                .SkipWhile(c => !char.IsDigit(c)).TakeWhile(char.IsDigit).ToArray());
+            int n;
+            return digits.Length > 0 && digits.Length < 9 && int.TryParse(digits, out n) ? n : (int?)null;
+        }
+
+        /// <summary>
+        /// Adds the rows: as they are, or under one heading per generation (in generation order, unknown last).
+        /// A heading click collapses / expands its group (<see cref="_collapsed"/>).
+        /// </summary>
+        private void AddRows(List<RowItem> items, Func<string, int, string> detail)
+        {
+            _shownItems = new List<RowItem>();
+            if (!_chkGroup.Checked)
+            {
+                foreach (RowItem item in items) AddRow(item);
+                _shownItems.AddRange(items);
+                return;
+            }
+
+            foreach (IGrouping<string, RowItem> group in items
+                         .GroupBy(i => GroupKey(i.Generation), StringComparer.OrdinalIgnoreCase)
+                         .OrderBy(g => g.Key == GenUnknown ? 3 : g.Key == GenNone ? 2 : GenNumber(g.Key).HasValue ? 0 : 1)
+                         .ThenBy(g => GenNumber(g.Key) ?? 0)
+                         .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                var header = new GroupHeader
+                {
+                    Key = group.Key,
+                    Title = group.Key == GenUnknown ? Lang.T("Not in the loaded student list")
+                        : group.Key == GenNone ? Lang.T("No generation")
+                        : Lang.F("Generation {0}", group.Key),
+                    Detail = detail(group.Key, group.Count()),
+                    Collapsed = _collapsed.Contains(group.Key)
+                };
+                int i = _grid.Rows.Add();
+                DataGridViewRow row = _grid.Rows[i];
+                row.Tag = header;
+                row.Height = 34;
+                row.DefaultCellStyle.BackColor = row.DefaultCellStyle.SelectionBackColor = Theme.Tile;
+
+                if (!header.Collapsed)
+                    foreach (RowItem item in group) AddRow(item);
+                _shownItems.AddRange(group);
+            }
+        }
+
+        private static string FormatCell(object value, DataGridViewColumn column)
+        {
+            if (value == null) return "";
+            var formattable = value as IFormattable;
+            string format = column.DefaultCellStyle.Format;
+            return formattable != null && !string.IsNullOrEmpty(format)
+                ? formattable.ToString(format, System.Globalization.CultureInfo.CurrentCulture)
+                : Convert.ToString(value);
+        }
+
+        private void AddRow(RowItem item)
+        {
+            int i = _grid.Rows.Add(item.Values);
+            DataGridViewRow row = _grid.Rows[i];
+            row.Tag = item.Tag;
+            if (item.Style != null) item.Style(row);
+        }
+
+        private void ToggleGroup(int rowIndex)
+        {
+            var header = _grid.Rows[rowIndex].Tag as GroupHeader;
+            if (header == null) return;
+            if (!_collapsed.Remove(header.Key)) _collapsed.Add(header.Key);
+
+            int top = _grid.FirstDisplayedScrollingRowIndex;
+            ShowRecords();
+            if (top >= 0 && top < _grid.Rows.Count) _grid.FirstDisplayedScrollingRowIndex = top;
+            if (rowIndex < _grid.Rows.Count)
+            {
+                _grid.ClearSelection();
+                _grid.CurrentCell = _grid.Rows[rowIndex].Cells[0];
+            }
+        }
+
+        /// <summary>Paints a heading across the whole row: chevron, "Generation 12", then the counts.</summary>
+        private void PaintGroupHeader(object sender, DataGridViewRowPostPaintEventArgs e)
+        {
+            var header = _grid.Rows[e.RowIndex].Tag as GroupHeader;
+            if (header == null) return;
+            Graphics g = e.Graphics;
+            Rectangle r = e.RowBounds;
+            r.Width = Math.Min(r.Width, _grid.DisplayRectangle.Width);
+            using (var b = new SolidBrush(Theme.Tile)) g.FillRectangle(b, r);
+            using (var pen = new Pen(Theme.Border)) g.DrawLine(pen, r.Left, r.Bottom - 1, r.Right, r.Bottom - 1);
+            if (_grid.Rows[e.RowIndex].Selected && _grid.Focused)
+                using (var pen = new Pen(Theme.AccentOutline)) g.DrawRectangle(pen, r.Left, r.Top, r.Width - 1, r.Height - 2);
+
+            Theme.HighQuality(g);
+            Theme.DrawIcon(g, header.Collapsed ? "" : "", 10f, Theme.Accent, new RectangleF(r.Left + 6, r.Top, 20, r.Height));
+            int titleWidth = TextRenderer.MeasureText(header.Title, GroupTitleFont).Width;
+            TextRenderer.DrawText(g, header.Title, GroupTitleFont, new Rectangle(r.Left + 28, r.Top, titleWidth + 4, r.Height),
+                Theme.Accent, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.Left);
+            TextRenderer.DrawText(g, "·  " + header.Detail, _grid.Font,
+                new Rectangle(r.Left + 28 + titleWidth + 8, r.Top, Math.Max(0, r.Width - titleWidth - 40), r.Height),
+                Theme.TextSoft, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.Left |
+                                TextFormatFlags.EndEllipsis);
         }
 
         private static void Tone(DataGridViewCell cell, Color color)
@@ -367,7 +612,7 @@ namespace NPIC_CARD_APP
         /// <summary>Saves exactly the rows and columns shown now (view and search applied).</summary>
         private void ExportCsv()
         {
-            if (_grid.Rows.Count == 0) return;
+            if (_shownItems.Count == 0) return;
             string path;
             using (var dlg = new SaveFileDialog
             {
@@ -389,8 +634,12 @@ namespace NPIC_CARD_APP
 
             List<DataGridViewColumn> columns = _grid.Columns.Cast<DataGridViewColumn>().OrderBy(c => c.DisplayIndex).ToList();
             var header = columns.Select(c => c.HeaderText).ToList();
-            var rows = _grid.Rows.Cast<DataGridViewRow>()
-                .Select(row => (IList<string>)columns.Select(c => Convert.ToString(row.Cells[c.Index].FormattedValue)).ToList());
+            // Grouped: data rows in group order (no headings), collapsed groups included. Otherwise as sorted on screen.
+            List<IList<string>> rows = _chkGroup.Checked
+                ? _shownItems.Select(item => (IList<string>)columns.Select(c => FormatCell(item.Values[c.Index], c)).ToList()).ToList()
+                : _grid.Rows.Cast<DataGridViewRow>()
+                    .Select(row => (IList<string>)columns.Select(c => Convert.ToString(row.Cells[c.Index].FormattedValue)).ToList())
+                    .ToList();
             try
             {
                 PrintHistory.WriteCsv(path, header, rows);
@@ -401,7 +650,7 @@ namespace NPIC_CARD_APP
                     "\n\nIf the file is open in Excel, close it and try again.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            AppDialog.Show(this, "Exported " + _grid.Rows.Count + " row(s) to:\n" + path, Text,
+            AppDialog.Show(this, "Exported " + rows.Count + " row(s) to:\n" + path, Text,
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -445,17 +694,24 @@ namespace NPIC_CARD_APP
 
         private void UpdateButtons()
         {
-            bool cards = !MissingView && _grid.SelectedRows.Count > 0;
+            bool cards = !MissingView && _grid.SelectedRows.Cast<DataGridViewRow>().Any(r => r.Tag is RfidRecord);
             _btnCopy.Enabled = cards;
             _btnDelete.Enabled = cards && !_busy;
-            _btnExport.Enabled = _grid.Rows.Count > 0;
+            _btnExport.Enabled = _shownItems.Count > 0;
+            _dateGroup.Visible = !MissingView;   // the date is when a card was saved; students without a card have none
         }
 
         // ===================== Helpers =====================
 
-        private static Label Caption(string text)
+        /// <summary>The chosen period for the summary: "Today", or "01-Dec-2026 – 07-Dec-2026" for a custom range.</summary>
+        private string PeriodText()
         {
-            return new Label { Text = text, AutoSize = true, ForeColor = Theme.TextSoft, Margin = new Padding(0, 10, 0, 0) };
+            return _rangeField.DisplayText;
+        }
+
+        private static Label Caption(string text, Padding? margin = null)
+        {
+            return new Label { Text = text, AutoSize = true, ForeColor = Theme.TextSoft, Margin = margin ?? new Padding(0, 10, 0, 0) };
         }
 
         private static bool Has(string value, string q)

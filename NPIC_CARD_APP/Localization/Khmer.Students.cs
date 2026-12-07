@@ -139,6 +139,36 @@ namespace NPIC_CARD_APP
             A("After printing, tap each card on the reader on the RFID tab of the main window.",
                 "ក្រោយបោះពុម្ព ប៉ះកាតនីមួយៗលើឧបករណ៍អាន នៅផ្ទាំង RFID នៃផ្ទាំងមេ។");
             A("No cards match the search.", "គ្មានកាតត្រូវនឹងការស្វែងរកទេ។");
+            A("Today", "ថ្ងៃនេះ");
+            A("Yesterday", "ម្សិលមិញ");
+            A("All dates", "គ្រប់កាលបរិច្ឆេទ");
+            A("Last 7 days", "៧ ថ្ងៃចុងក្រោយ");
+            A("Last 30 days", "៣០ ថ្ងៃចុងក្រោយ");
+            A("This month", "ខែនេះ");
+            A("Last month", "ខែមុន");
+            A("Show only the cards saved (tapped) in this period: pick a quick choice, " +
+              "or the first and the last day on the calendar",
+                "បង្ហាញតែកាតដែលបានរក្សាទុក (បានប៉ះ) ក្នុងរយៈពេលនេះ៖ ជ្រើសជម្រើសរហ័ស ឬថ្ងៃដំបូង និងថ្ងៃចុងក្រោយលើប្រតិទិន");
+            A("  ·  {0} shown ({1})", "  ·  បង្ហាញ {0} ({1})");
+
+            A("Group by generation", "ដាក់ជាក្រុមតាមជំនាន់");
+            A("Show one group per generation (gen_no of the loaded student list).\n" +
+              "Click a group heading (or press Space on it) to collapse or expand it.",
+                "បង្ហាញក្រុមមួយសម្រាប់ជំនាន់នីមួយៗ (gen_no នៃបញ្ជីនិស្សិតដែលបានផ្ទុក)។\n" +
+                "ចុចលើចំណងជើងក្រុម (ឬចុច Space) ដើម្បីបង្រួម ឬពង្រីកវា។");
+            A("Generation {0}", "ជំនាន់ទី {0}");
+            A("No generation", "គ្មានជំនាន់");
+            A("Not in the loaded student list", "មិនមានក្នុងបញ្ជីនិស្សិតដែលបានផ្ទុក");
+            A("{0} card(s)", "កាត {0}");
+            A("{0} student(s) without a card", "និស្សិត {0} នាក់គ្មានកាត");
+
+            // ---- Date range calendar ----
+            A("Go to today", "ទៅថ្ងៃនេះ");
+            A("{0} day(s)", "{0} ថ្ងៃ");
+            A("Click the first day, then the last day", "ចុចថ្ងៃដំបូង រួចចុចថ្ងៃចុងក្រោយ");
+            A("Now click the last day  (Esc = start again)", "ឥឡូវចុចថ្ងៃចុងក្រោយ  (Esc = ចាប់ផ្ដើមម្ដងទៀត)");
+            A("No cards were saved in this period.", "គ្មានកាតបានរក្សាទុកក្នុងរយៈពេលនេះទេ។");
+            A("No cards saved in this period match the search.", "គ្មានកាតដែលបានរក្សាទុកក្នុងរយៈពេលនេះ ត្រូវនឹងការស្វែងរកទេ។");
             A("Card number", "លេខកាត");
             A("Saved", "បានរក្សាទុក");
             A("By", "ដោយ");
