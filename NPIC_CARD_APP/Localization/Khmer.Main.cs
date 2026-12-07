@@ -426,6 +426,13 @@ namespace NPIC_CARD_APP
 
             // ---- Print setup: RFID ----
             A("Tap the card on the reader…", "ប៉ះកាតលើឧបករណ៍អាន…");
+            A("Generation (gen_no) saved with the card number in the RFID file.\n" +
+              "Filled from the selected student; type it when the student list has none " +
+              "(it is kept for the next students without one).",
+                "ជំនាន់ (gen_no) ដែលរក្សាទុកជាមួយលេខកាត ក្នុងឯកសារ RFID។\n" +
+                "បំពេញពីនិស្សិតដែលបានជ្រើស៖ វាយបញ្ចូល ពេលបញ្ជីនិស្សិតគ្មានវា " +
+                "(វានៅដដែល សម្រាប់និស្សិតបន្ទាប់ដែលគ្មានវា)។");
+            A("Gen. {0}", "ជំនាន់ {0}");
             A("RFID card number (UID). A USB reader types it here and presses Enter, which uploads it.",
                 "លេខកាត RFID (UID)។ ឧបករណ៍អាន USB វាយលេខនៅទីនេះ ហើយចុច Enter ដែលផ្ទុកវាឡើង។");
             A("Upload", "ផ្ទុកឡើង");

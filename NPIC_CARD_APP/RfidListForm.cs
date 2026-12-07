@@ -17,6 +17,8 @@ namespace NPIC_CARD_APP
     /// "RFID Cards" page: every card number saved in the RFID CSV file (see <see cref="RfidCardWriter"/>).
     ///   "Saved cards" view: one row per student with the card UID, when it was printed and saved, by whom.
     ///   "Loaded students without a card" view: students of the current list that still need their card tapped.
+    /// Both views can be limited to one generation (gen_no); saved cards also to a saved-date period.
+    /// Rows can be grouped by saved date (saved cards) or by generation (both views).
     /// Double-click a row to select that student in the main list.
     ///   F5 = reload, Ctrl+F = search, Ctrl+C = copy card number(s), Del = delete, Esc = clear search / close
     /// </summary>
@@ -28,16 +30,18 @@ namespace NPIC_CARD_APP
 
         private readonly string _path;
         private readonly IList<Student> _students;
+        private readonly Dictionary<string, Student> _byId = new Dictionary<string, Student>(StringComparer.OrdinalIgnoreCase);
         private readonly Func<string, bool> _showStudent;
         private List<RfidRecord> _all = new List<RfidRecord>();
-        private bool _busy;
+        private bool _busy, _fillingGens;
 
         private readonly TextBox _txtSearch;
         private readonly ComboBox _cboView;
+        private readonly ComboBox _cboGen;
         private readonly DateRangeField _rangeField;
         private readonly FlowLayoutPanel _dateGroup;
-        private readonly CheckBox _chkGroup;
-        private readonly HashSet<string> _collapsed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // collapsed generations
+        private readonly ComboBox _cboGroup;
+        private readonly HashSet<string> _collapsed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // collapsed groups
         private List<RowItem> _shownItems = new List<RowItem>();   // rows matching now, collapsed groups included
         private readonly DataGridView _grid;
         private readonly Label _lblSummary, _lblEmpty;
@@ -45,8 +49,13 @@ namespace NPIC_CARD_APP
 
         private bool MissingView { get { return _cboView.SelectedIndex == 1; } }
 
+        /// <summary>The chosen generation (a <see cref="GroupKey"/>), or null for all generations.</summary>
+        private string GenFilter { get { var c = _cboGen.SelectedItem as GenChoice; return c == null ? null : c.Key; } }
+
+        private bool GenFiltered { get { return GenFilter != null; } }
+
         /// <summary>True when the "Saved cards" view is limited to a period (not "All dates").</summary>
-        private bool DateFiltered { get { return !_rangeField.IsAll; } }
+        private bool DateFiltered { get { return !MissingView && !_rangeField.IsAll; } }
 
         /// <summary>Saved-date filter of the "Saved cards" view: [from, to); false for all dates.</summary>
         private bool SavedRange(out DateTime from, out DateTime to)
@@ -56,6 +65,20 @@ namespace NPIC_CARD_APP
             return DateFiltered;
         }
 
+        private enum Grouping { None, SavedDate, Generation }
+
+        /// <summary>The chosen grouping; by saved date only in the "Saved cards" view (students without a card have no date).</summary>
+        private Grouping GroupMode
+        {
+            get
+            {
+                var mode = (Grouping)Math.Max(0, _cboGroup.SelectedIndex);
+                return mode == Grouping.SavedDate && MissingView ? Grouping.None : mode;
+            }
+        }
+
+        private bool Grouped { get { return GroupMode != Grouping.None; } }
+
         /// <param name="students">The loaded student list (may be empty), to find who has no card yet.</param>
         /// <param name="showStudent">Selects a student (by ID) in the main list; returns false when not loaded. May be null.</param>
         public RfidListForm(AppSettings settings, IList<Student> students, Func<string, bool> showStudent)
@@ -63,6 +86,9 @@ namespace NPIC_CARD_APP
             _path = RfidCardWriter.FilePath(settings);
             _students = students ?? new List<Student>();
             _showStudent = showStudent;
+            foreach (Student s in _students)
+                if (s != null && !string.IsNullOrWhiteSpace(s.StudentId) && !_byId.ContainsKey(s.StudentId.Trim()))
+                    _byId.Add(s.StudentId.Trim(), s);
 
             Text = "RFID Cards";
             Subtitle = "Card numbers saved for printed cards  ·  " + _path;
@@ -90,6 +116,12 @@ namespace NPIC_CARD_APP
                 Padding = new Padding(13, 2, 13, 4), WrapContents = true, BackColor = Theme.SurfaceAlt
             };
 
+            // ---- Generation: [All generations ▾] + one entry per gen_no (filled by LoadRecords) ----
+            _cboGen = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190, Margin = new Padding(3, 6, 3, 3) };
+            _cboGen.Items.Add(new GenChoice(null, Lang.T("All generations")));
+            _cboGen.SelectedIndex = 0;
+            _cboGen.SelectedIndexChanged += (s, e) => { if (!_fillingGens) ShowRecords(); };
+
             // ---- Saved date: [📅 All dates ▾] → quick choices + calendar in one drop-down ----
             _rangeField = new DateRangeField { Margin = new Padding(6, 5, 0, 0), MaxDate = DateTime.Today };
             _rangeField.AddPreset("All dates");
@@ -111,18 +143,20 @@ namespace NPIC_CARD_APP
             _dateGroup.Controls.Add(Caption("Saved"));
             _dateGroup.Controls.Add(_rangeField);
 
-            _chkGroup = new CheckBox
-            {
-                Text = "Group by generation", AutoSize = true, ForeColor = Theme.TextMain, BackColor = Color.Transparent,
-                Margin = new Padding(16, 11, 0, 0)
-            };
-            _chkGroup.CheckedChanged += (s, e) => ShowRecords();
+            // ---- Group: none / by saved date / by generation (order = Grouping) ----
+            _cboGroup = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 170, Margin = new Padding(3, 6, 3, 3) };
+            _cboGroup.Items.AddRange(new object[] { "Don't group", "Group by saved date", "Group by generation" });
+            _cboGroup.SelectedIndex = 0;
+            _cboGroup.SelectedIndexChanged += (s, e) => ShowRecords();
 
             filters.Controls.Add(_txtSearch);
             filters.Controls.Add(Caption("View"));
             filters.Controls.Add(_cboView);
+            filters.Controls.Add(Caption("Generation", new Padding(14, 10, 0, 0)));
+            filters.Controls.Add(_cboGen);
             filters.Controls.Add(_dateGroup);
-            filters.Controls.Add(_chkGroup);
+            filters.Controls.Add(Caption("Group", new Padding(14, 10, 0, 0)));
+            filters.Controls.Add(_cboGroup);
 
             // ---- Commands ----
             var toolbar = ModalUi.Toolbar();
@@ -196,9 +230,11 @@ namespace NPIC_CARD_APP
             var tip = new ToolTip();
             tip.SetTip(_cboView, "Saved cards = every card number in the RFID file.\n" +
                                      "Loaded students without a card = students in the main list whose card has not been tapped yet.");
+            tip.SetTip(_cboGen, "Show only the students of this generation (gen_no)");
             tip.SetTip(_rangeField, "Show only the cards saved (tapped) in this period: pick a quick choice, " +
                                     "or the first and the last day on the calendar");
-            tip.SetTip(_chkGroup, "Show one group per generation (gen_no of the loaded student list).\n" +
+            tip.SetTip(_cboGroup, "Group by saved date = one group per day the cards were saved (Saved cards view).\n" +
+                                  "Group by generation = one group per gen_no (of the RFID file, or of the loaded student list when it is empty).\n" +
                                   "Click a group heading (or press Space on it) to collapse or expand it.");
             tip.SetTip(_btnCopy, "Copy the card numbers of the selected rows (Ctrl+C)");
             tip.SetTip(_btnDelete, "Remove the selected cards from the RFID file (Del) — e.g. a lost card. Tap a new card on the RFID tab.");
@@ -248,7 +284,47 @@ namespace NPIC_CARD_APP
                 AppDialog.Show(this, "Could not read the RFID file:\n\n" + ex.Message, Text,
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
+            FillGenChoices();
             ShowRecords();
+        }
+
+        /// <summary>
+        /// One choice per generation of the RFID file and of the loaded students, in generation order.
+        /// The chosen generation stays chosen when it is still there.
+        /// </summary>
+        private void FillGenChoices()
+        {
+            string current = GenFilter;
+            var keys = _all.Select(r => GroupKey(RecordGen(r)))
+                .Concat(_byId.Values.Select(s => GroupKey((s.Generation ?? "").Trim())))
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+
+            _fillingGens = true;
+            _cboGen.BeginUpdate();
+            while (_cboGen.Items.Count > 1) _cboGen.Items.RemoveAt(1);   // "All generations" stays
+            int select = 0;
+            foreach (string key in OrderKeys(keys))
+            {
+                int i = _cboGen.Items.Add(new GenChoice(key, GroupTitle(key)));
+                if (string.Equals(key, current, StringComparison.OrdinalIgnoreCase)) select = i;
+            }
+            _cboGen.SelectedIndex = select;
+            _cboGen.EndUpdate();
+            _fillingGens = false;   // the caller shows the records
+        }
+
+        /// <summary>gen_no of the RFID file (Excel); when empty, of the student list loaded now (null = not in it either).</summary>
+        private string RecordGen(RfidRecord r)
+        {
+            Student student;
+            return !string.IsNullOrWhiteSpace(r.Generation) ? r.Generation.Trim()
+                : _byId.TryGetValue(r.StudentId ?? "", out student) ? (student.Generation ?? "").Trim() : null;
+        }
+
+        private bool GenMatches(string generation)
+        {
+            string filter = GenFilter;
+            return filter == null || string.Equals(GroupKey(generation), filter, StringComparison.OrdinalIgnoreCase);
         }
 
         private void ShowRecords()
@@ -257,15 +333,11 @@ namespace NPIC_CARD_APP
             var saved = new HashSet<string>(_all.Select(r => r.StudentId), StringComparer.OrdinalIgnoreCase);
             var loaded = new HashSet<string>(_students.Where(s => s != null).Select(s => (s.StudentId ?? "").Trim()),
                 StringComparer.OrdinalIgnoreCase);
-            var byId = new Dictionary<string, Student>(StringComparer.OrdinalIgnoreCase);
-            foreach (Student s in _students)
-                if (s != null && !string.IsNullOrWhiteSpace(s.StudentId) && !byId.ContainsKey(s.StudentId.Trim()))
-                    byId.Add(s.StudentId.Trim(), s);
 
             _grid.SuspendLayout();
             _grid.Rows.Clear();
             _grid.Columns.Clear();
-            int shown = MissingView ? FillMissing(q, saved) : FillSaved(q, loaded, saved, byId);
+            int shown = MissingView ? FillMissing(q, saved) : FillSaved(q, loaded, saved);
             _grid.ResumeLayout();
 
             // ---- Summary ----
@@ -277,7 +349,7 @@ namespace NPIC_CARD_APP
             _lblSummary.Text = Lang.F("{0} card(s) saved  ·  {1}{2}{3}\nDouble-click a row to select the student in the main list.",
                 _all.Count, coverage,
                 shown == (MissingView ? loaded.Count - loadedWithCard : _all.Count) ? ""
-                    : !MissingView && DateFiltered ? Lang.F("  ·  {0} shown ({1})", shown, PeriodText())
+                    : DateFiltered || GenFiltered ? Lang.F("  ·  {0} shown ({1})", shown, FilterText())
                     : Lang.F("  ·  {0} match the search", shown),
                 duplicates > 0 ? Lang.F("  ·  {0} card number(s) saved for more than one student (red) — fix them in Excel", duplicates) : "");
 
@@ -285,18 +357,22 @@ namespace NPIC_CARD_APP
                 _lblEmpty.Text = loaded.Count == 0
                     ? "No student list is loaded.\n\nImport the students first to see who still needs a card."
                     : q.Length > 0 ? "No students without a card match the search."
+                    : GenFiltered ? "Every loaded student of this generation has a card saved. ✓"
                     : "Every loaded student has a card saved. ✓";
             else
                 _lblEmpty.Text = _all.Count == 0
                     ? "No RFID cards saved yet.\n\nAfter printing, tap each card on the reader on the RFID tab of the main window."
+                    : DateFiltered && GenFiltered && q.Length == 0 ? "No cards of this generation were saved in this period."
                     : DateFiltered && q.Length == 0 ? "No cards were saved in this period."
+                    : GenFiltered && q.Length == 0 ? "No cards saved for this generation."
                     : DateFiltered ? "No cards saved in this period match the search."
+                    : GenFiltered ? "No cards of this generation match the search."
                     : "No cards match the search.";
             _lblEmpty.Visible = shown == 0;
             UpdateButtons();
         }
 
-        private int FillSaved(string q, HashSet<string> loaded, HashSet<string> saved, Dictionary<string, Student> byId)
+        private int FillSaved(string q, HashSet<string> loaded, HashSet<string> saved)
         {
             AddColumn("Student ID", 100);
             AddColumn("Name (KH)", 170);
@@ -320,17 +396,17 @@ namespace NPIC_CARD_APP
             var items = new List<RowItem>();
             foreach (RfidRecord r in _all
                          .Where(r => !dated || (r.UploadedAt.HasValue && r.UploadedAt.Value >= from && r.UploadedAt.Value < to))
-                         .Where(r => q.Length == 0 || Has(r.StudentId, q) || Has(r.NameKh, q) || Has(r.NameEn, q) ||
-                                     Has(r.RfidUid, q) || Has(r.UploadedBy, q) || Has(r.Computer, q))
                          .OrderByDescending(r => r.UploadedAt ?? DateTime.MinValue))
             {
-                // The RFID file has no generation: it comes from the student list loaded now (null = not in it).
-                Student student;
-                string gen = byId.TryGetValue(r.StudentId ?? "", out student) ? (student.Generation ?? "").Trim() : null;
+                string gen = RecordGen(r);
+                if (!GenMatches(gen)) continue;
+                if (q.Length > 0 && !(Has(r.StudentId, q) || Has(r.NameKh, q) || Has(r.NameEn, q) || Has(gen, q) ||
+                                      Has(r.RfidUid, q) || Has(r.UploadedBy, q) || Has(r.Computer, q)))
+                    continue;
                 RfidRecord record = r;
                 items.Add(new RowItem
                 {
-                    Tag = r, Generation = gen,
+                    Tag = r, Generation = gen, Saved = r.UploadedAt,
                     // Boxed empty DateTime? = null, which the grid shows blank and sorts last.
                     Values = new object[] { r.StudentId, r.NameKh, r.NameEn, gen ?? "", r.RfidUid,
                         r.PrintedAt, r.UploadedAt, r.UploadedBy, r.Computer },
@@ -345,10 +421,10 @@ namespace NPIC_CARD_APP
             AddRows(items, (key, count) =>
             {
                 string text = Lang.F("{0} card(s)", count);
-                if (key == GenUnknown || key == GenNone) return text;
-                // Coverage of the whole generation, whatever the search and date: how many still need a card.
+                if (GroupMode != Grouping.Generation || key == GenUnknown || key == GenNone) return text;
+                // Coverage of the whole generation, whatever the search: how many still need a card.
                 int total = 0, withCard = 0;
-                foreach (Student s in byId.Values)
+                foreach (Student s in _byId.Values)
                     if (string.Equals((s.Generation ?? "").Trim(), key, StringComparison.OrdinalIgnoreCase))
                     {
                         total++;
@@ -371,6 +447,7 @@ namespace NPIC_CARD_APP
             var items = new List<RowItem>();
             foreach (Student s in _students.Where(s => s != null && !string.IsNullOrWhiteSpace(s.StudentId) &&
                                                         !saved.Contains(s.StudentId.Trim()) &&
+                                                        GenMatches((s.Generation ?? "").Trim()) &&
                                                         (q.Length == 0 || Has(s.StudentId, q) || Has(s.NameKh, q) ||
                                                          Has(s.NameEn, q) || Has(s.Faculty, q))))
             {
@@ -389,26 +466,37 @@ namespace NPIC_CARD_APP
             var col = new DataGridViewTextBoxColumn
             {
                 HeaderText = title, Width = width, ValueType = type ?? typeof(string),
-                // Sorting by a column would mix the generation groups up.
-                SortMode = _chkGroup.Checked ? DataGridViewColumnSortMode.NotSortable : DataGridViewColumnSortMode.Automatic
+                // Sorting by a column would mix the groups up.
+                SortMode = Grouped ? DataGridViewColumnSortMode.NotSortable : DataGridViewColumnSortMode.Automatic
             };
             if (type == typeof(DateTime)) col.DefaultCellStyle.Format = DateTimeFormat;
             _grid.Columns.Add(col);
             return col;
         }
 
-        // ===================== Group by generation =====================
+        // ===================== Group by saved date / by generation =====================
 
         private const string GenUnknown = "\u0001unknown";   // saved card of a student who is not in the loaded list
         private const string GenNone = "\u0002none";         // loaded student with an empty gen_no
+        private const string DateNone = "\u0003nodate";      // saved card without a saved date
+        private const string DatePrefix = "\u0004";          // date group keys: never equal to a generation
 
-        /// <summary>One data row before it is added: grouped by <see cref="Generation"/> when "Group by generation" is on.</summary>
+        /// <summary>One data row before it is added: grouped by <see cref="Saved"/> day or <see cref="Generation"/>.</summary>
         private sealed class RowItem
         {
             public object Tag;
             public object[] Values;
             public string Generation;          // null = unknown (not in the loaded list)
+            public DateTime? Saved;            // when the card was saved; null for students without a card
             public Action<DataGridViewRow> Style;
+        }
+
+        /// <summary>An entry of the generation filter: Key = <see cref="GroupKey"/>, or null for all generations.</summary>
+        private sealed class GenChoice
+        {
+            public readonly string Key, Text;
+            public GenChoice(string key, string text) { Key = key; Text = text; }
+            public override string ToString() { return Text; }
         }
 
         /// <summary>Tag of a generation heading row.</summary>
@@ -433,32 +521,64 @@ namespace NPIC_CARD_APP
             return digits.Length > 0 && digits.Length < 9 && int.TryParse(digits, out n) ? n : (int?)null;
         }
 
+        /// <summary>Generation order: numbered ones by number (2 before 10), other names, then no generation, unknown last.</summary>
+        private static IEnumerable<string> OrderKeys(IEnumerable<string> keys)
+        {
+            return keys.OrderBy(k => k == GenUnknown ? 3 : k == GenNone ? 2 : GenNumber(k).HasValue ? 0 : 1)
+                .ThenBy(k => GenNumber(k) ?? 0)
+                .ThenBy(k => k, StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static string GroupTitle(string key)
+        {
+            return key == GenUnknown ? Lang.T("Not in the loaded student list")
+                : key == GenNone ? Lang.T("No generation")
+                : Lang.F("Generation {0}", key);
+        }
+
+        private static string DateKey(DateTime? saved)
+        {
+            return saved.HasValue ? DatePrefix + saved.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : DateNone;
+        }
+
+        /// <summary>"Today  ·  07-Dec-2026", "Yesterday  ·  06-Dec-2026", "05-Dec-2026" or "No saved date".</summary>
+        private static string DateTitle(DateTime? saved)
+        {
+            if (!saved.HasValue) return Lang.T("No saved date");
+            DateTime day = saved.Value.Date;
+            string date = AppDate.Format(day);
+            return day == DateTime.Today ? Lang.T("Today") + "  ·  " + date
+                : day == DateTime.Today.AddDays(-1) ? Lang.T("Yesterday") + "  ·  " + date
+                : date;
+        }
+
         /// <summary>
-        /// Adds the rows: as they are, or under one heading per generation (in generation order, unknown last).
-        /// A heading click collapses / expands its group (<see cref="_collapsed"/>).
+        /// Adds the rows: as they are, or under one heading per saved day (newest first, no date last) or per generation
+        /// (in generation order, unknown last). A heading click collapses / expands its group (<see cref="_collapsed"/>).
         /// </summary>
         private void AddRows(List<RowItem> items, Func<string, int, string> detail)
         {
             _shownItems = new List<RowItem>();
-            if (!_chkGroup.Checked)
+            Grouping mode = GroupMode;
+            if (mode == Grouping.None)
             {
                 foreach (RowItem item in items) AddRow(item);
                 _shownItems.AddRange(items);
                 return;
             }
 
-            foreach (IGrouping<string, RowItem> group in items
-                         .GroupBy(i => GroupKey(i.Generation), StringComparer.OrdinalIgnoreCase)
-                         .OrderBy(g => g.Key == GenUnknown ? 3 : g.Key == GenNone ? 2 : GenNumber(g.Key).HasValue ? 0 : 1)
-                         .ThenBy(g => GenNumber(g.Key) ?? 0)
-                         .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+            bool byDate = mode == Grouping.SavedDate;
+            Func<RowItem, string> keyOf = i => byDate ? DateKey(i.Saved) : GroupKey(i.Generation);
+            var groups = items.GroupBy(keyOf, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, StringComparer.OrdinalIgnoreCase);
+            IEnumerable<string> order = byDate
+                ? groups.Keys.OrderBy(k => k == DateNone ? 1 : 0).ThenByDescending(k => k, StringComparer.Ordinal)
+                : OrderKeys(groups.Keys);
+            foreach (IGrouping<string, RowItem> group in order.Select(k => groups[k]))
             {
                 var header = new GroupHeader
                 {
                     Key = group.Key,
-                    Title = group.Key == GenUnknown ? Lang.T("Not in the loaded student list")
-                        : group.Key == GenNone ? Lang.T("No generation")
-                        : Lang.F("Generation {0}", group.Key),
+                    Title = byDate ? DateTitle(group.First().Saved) : GroupTitle(group.Key),
                     Detail = detail(group.Key, group.Count()),
                     Collapsed = _collapsed.Contains(group.Key)
                 };
@@ -635,7 +755,7 @@ namespace NPIC_CARD_APP
             List<DataGridViewColumn> columns = _grid.Columns.Cast<DataGridViewColumn>().OrderBy(c => c.DisplayIndex).ToList();
             var header = columns.Select(c => c.HeaderText).ToList();
             // Grouped: data rows in group order (no headings), collapsed groups included. Otherwise as sorted on screen.
-            List<IList<string>> rows = _chkGroup.Checked
+            List<IList<string>> rows = Grouped
                 ? _shownItems.Select(item => (IList<string>)columns.Select(c => FormatCell(item.Values[c.Index], c)).ToList()).ToList()
                 : _grid.Rows.Cast<DataGridViewRow>()
                     .Select(row => (IList<string>)columns.Select(c => Convert.ToString(row.Cells[c.Index].FormattedValue)).ToList())
@@ -703,10 +823,13 @@ namespace NPIC_CARD_APP
 
         // ===================== Helpers =====================
 
-        /// <summary>The chosen period for the summary: "Today", or "01-Dec-2026 – 07-Dec-2026" for a custom range.</summary>
-        private string PeriodText()
+        /// <summary>The chosen period and generation for the summary: "Today  ·  Generation 12".</summary>
+        private string FilterText()
         {
-            return _rangeField.DisplayText;
+            var parts = new List<string>();
+            if (DateFiltered) parts.Add(_rangeField.DisplayText);
+            if (GenFiltered) parts.Add(_cboGen.Text);
+            return string.Join("  ·  ", parts);
         }
 
         private static Label Caption(string text, Padding? margin = null)

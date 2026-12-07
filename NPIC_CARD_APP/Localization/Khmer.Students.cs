@@ -149,12 +149,26 @@ namespace NPIC_CARD_APP
             A("Show only the cards saved (tapped) in this period: pick a quick choice, " +
               "or the first and the last day on the calendar",
                 "បង្ហាញតែកាតដែលបានរក្សាទុក (បានប៉ះ) ក្នុងរយៈពេលនេះ៖ ជ្រើសជម្រើសរហ័ស ឬថ្ងៃដំបូង និងថ្ងៃចុងក្រោយលើប្រតិទិន");
+            A("All generations", "គ្រប់ជំនាន់");
+            A("Don't group", "មិនដាក់ជាក្រុម");
+            A("Group by saved date", "ដាក់ជាក្រុមតាមថ្ងៃរក្សាទុក");
+            A("No saved date", "គ្មានថ្ងៃរក្សាទុក");
+            A("No cards of this generation were saved in this period.", "គ្មានកាតនៃជំនាន់នេះ បានរក្សាទុកក្នុងរយៈពេលនេះទេ។");
+            A("No cards were saved in this period.", "គ្មានកាតបានរក្សាទុកក្នុងរយៈពេលនេះទេ។");
+            A("No cards saved in this period match the search.", "គ្មានកាតដែលបានរក្សាទុកក្នុងរយៈពេលនេះ ត្រូវនឹងការស្វែងរកទេ។");
+            A("Show only the students of this generation (gen_no)", "បង្ហាញតែនិស្សិតនៃជំនាន់នេះ (gen_no)");
+            A("No cards saved for this generation.", "គ្មានកាតបានរក្សាទុកសម្រាប់ជំនាន់នេះទេ។");
+            A("No cards of this generation match the search.", "គ្មានកាតនៃជំនាន់នេះ ត្រូវនឹងការស្វែងរកទេ។");
+            A("Every loaded student of this generation has a card saved. ✓",
+                "និស្សិតដែលបានផ្ទុកទាំងអស់នៃជំនាន់នេះ មានកាតបានរក្សាទុក។ ✓");
             A("  ·  {0} shown ({1})", "  ·  បង្ហាញ {0} ({1})");
 
             A("Group by generation", "ដាក់ជាក្រុមតាមជំនាន់");
-            A("Show one group per generation (gen_no of the loaded student list).\n" +
+            A("Group by saved date = one group per day the cards were saved (Saved cards view).\n" +
+              "Group by generation = one group per gen_no (of the RFID file, or of the loaded student list when it is empty).\n" +
               "Click a group heading (or press Space on it) to collapse or expand it.",
-                "បង្ហាញក្រុមមួយសម្រាប់ជំនាន់នីមួយៗ (gen_no នៃបញ្ជីនិស្សិតដែលបានផ្ទុក)។\n" +
+                "ដាក់ជាក្រុមតាមថ្ងៃរក្សាទុក = ក្រុមមួយសម្រាប់ថ្ងៃនីមួយៗដែលកាតត្រូវបានរក្សាទុក (ទិដ្ឋភាពកាតដែលបានរក្សាទុក)។\n" +
+                "ដាក់ជាក្រុមតាមជំនាន់ = ក្រុមមួយសម្រាប់ gen_no នីមួយៗ (នៃឯកសារ RFID ឬនៃបញ្ជីនិស្សិតដែលបានផ្ទុក ពេលវាទទេ)។\n" +
                 "ចុចលើចំណងជើងក្រុម (ឬចុច Space) ដើម្បីបង្រួម ឬពង្រីកវា។");
             A("Generation {0}", "ជំនាន់ទី {0}");
             A("No generation", "គ្មានជំនាន់");
@@ -167,8 +181,6 @@ namespace NPIC_CARD_APP
             A("{0} day(s)", "{0} ថ្ងៃ");
             A("Click the first day, then the last day", "ចុចថ្ងៃដំបូង រួចចុចថ្ងៃចុងក្រោយ");
             A("Now click the last day  (Esc = start again)", "ឥឡូវចុចថ្ងៃចុងក្រោយ  (Esc = ចាប់ផ្ដើមម្ដងទៀត)");
-            A("No cards were saved in this period.", "គ្មានកាតបានរក្សាទុកក្នុងរយៈពេលនេះទេ។");
-            A("No cards saved in this period match the search.", "គ្មានកាតដែលបានរក្សាទុកក្នុងរយៈពេលនេះ ត្រូវនឹងការស្វែងរកទេ។");
             A("Card number", "លេខកាត");
             A("Saved", "បានរក្សាទុក");
             A("By", "ដោយ");

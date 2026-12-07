@@ -43,6 +43,8 @@ namespace NPIC_CARD_APP.Services
         public string RfidUid { get; set; }
         public string NameKh { get; set; }
         public string NameEn { get; set; }
+        /// <summary>gen_no column of the file (also read as Generation / Gen); "" when empty or missing.</summary>
+        public string Generation { get; set; }
         public DateTime? PrintedAt { get; set; }
         /// <summary>When the card number was saved (tapped on the reader).</summary>
         public DateTime? UploadedAt { get; set; }
@@ -52,7 +54,9 @@ namespace NPIC_CARD_APP.Services
 
     /// <summary>
     /// Saves the RFID chip UID of a printed card to a CSV file, one row per student:
-    /// <c>StudentId, RfidUid, NameKh, NameEn, PrintedAt, UploadedAt, UploadedBy, Computer</c>.
+    /// <c>StudentId, RfidUid, NameKh, NameEn, PrintedAt, UploadedAt, UploadedBy, Computer, gen_no</c>.
+    /// gen_no is filled from the student when a card is saved and can be typed / corrected in Excel
+    /// (a column named Generation or Gen is read the same way).
     /// The file is <see cref="AppSettings.RfidCsvPath"/>, or %AppData%\NPIC_CARD_APP\rfid-cards.csv when that is empty.
     /// It is UTF-8 with BOM (Excel shows the Khmer names) and is locked while a card is saved, so several PCs can share
     /// one file in a network folder. Columns added by hand in Excel are kept.
@@ -66,6 +70,9 @@ namespace NPIC_CARD_APP.Services
 
         private static readonly string[] Columns =
             { "StudentId", "RfidUid", "NameKh", "NameEn", "PrintedAt", "UploadedAt", "UploadedBy", "Computer" };
+
+        /// <summary>The generation column: added as gen_no, but a Generation / Gen column made in Excel is used instead.</summary>
+        private static readonly string[] GenColumns = { StudentColumns.Generation, "Generation", "Gen", "Gen.", "GenNo", "Gen_No" };
 
         private static readonly Encoding Utf8Bom = new UTF8Encoding(true);
         private static readonly Regex UidPattern = new Regex(@"^[0-9A-Z:\-]{4,64}$");
@@ -95,16 +102,19 @@ namespace NPIC_CARD_APP.Services
         /// <summary>
         /// Saves <paramref name="uid"/> (already normalized) for the student in the RFID CSV file.
         /// Returns NeedsReplace instead of overwriting another UID unless <paramref name="replace"/> is true.
+        /// <paramref name="generation"/> is the gen_no to save (typed on the RFID tab); null = the student's.
+        /// When it is empty, a gen_no already in the file is kept.
         /// </summary>
         public static Task<RfidSaveResult> SaveAsync(AppSettings settings, Student student, string uid,
-            DateTime? printedAt, bool replace, CancellationToken cancel)
+            DateTime? printedAt, bool replace, CancellationToken cancel, string generation = null)
         {
             if (student == null || string.IsNullOrWhiteSpace(student.StudentId))
                 throw new ArgumentException("The student has no StudentId.");
             if (NormalizeUid(uid) != uid) throw new ArgumentException("Not a valid RFID card number: " + uid);
 
             string path = FilePath(settings);
-            return Task.Run(() => Save(path, student, uid, printedAt, replace, cancel), cancel);
+            string gen = (generation ?? student.Generation ?? "").Trim();
+            return Task.Run(() => Save(path, student, uid, gen, printedAt, replace, cancel), cancel);
         }
 
         /// <summary>
@@ -141,6 +151,7 @@ namespace NPIC_CARD_APP.Services
                     RfidUid = Get(row, "RfidUid"),
                     NameKh = Get(row, "NameKh"),
                     NameEn = Get(row, "NameEn"),
+                    Generation = GenColumns.Select(c => Get(row, c)).FirstOrDefault(v => v.Length > 0) ?? "",
                     PrintedAt = ParseDate(Get(row, "PrintedAt")),
                     UploadedAt = ParseDate(Get(row, "UploadedAt")),
                     UploadedBy = Get(row, "UploadedBy"),
@@ -168,8 +179,8 @@ namespace NPIC_CARD_APP.Services
 
         // ===================== Save =====================
 
-        private static RfidSaveResult Save(string path, Student student, string uid, DateTime? printedAt, bool replace,
-            CancellationToken cancel)
+        private static RfidSaveResult Save(string path, Student student, string uid, string gen, DateTime? printedAt,
+            bool replace, CancellationToken cancel)
         {
             string id = student.StudentId.Trim();
             return Update(path, cancel, (List<string> header, List<Dictionary<string, string>> rows, out bool write) =>
@@ -199,6 +210,10 @@ namespace NPIC_CARD_APP.Services
                 row["RfidUid"] = uid;
                 row["NameKh"] = student.NameKh ?? "";
                 row["NameEn"] = student.NameEn ?? "";
+                // Keep a gen_no typed in Excel when none is given.
+                string genColumn = GenColumn(header);
+                if (gen.Length > 0) row[genColumn] = gen;
+                else if (!row.ContainsKey(genColumn)) row[genColumn] = "";
                 if (printedAt.HasValue) row["PrintedAt"] = printedAt.Value.ToString(DateFormat, CultureInfo.InvariantCulture);
                 else if (!row.ContainsKey("PrintedAt")) row["PrintedAt"] = "";
                 row["UploadedAt"] = DateTime.Now.ToString(DateFormat, CultureInfo.InvariantCulture);
@@ -346,7 +361,15 @@ namespace NPIC_CARD_APP.Services
             if (header == null) header = new List<string>();
             foreach (string column in Columns)
                 if (!header.Contains(column, StringComparer.OrdinalIgnoreCase)) header.Add(column);
+            List<string> columns = header;
+            if (!GenColumns.Any(c => columns.Contains(c, StringComparer.OrdinalIgnoreCase))) header.Add(StudentColumns.Generation);
             return rows;
+        }
+
+        /// <summary>The header's generation column (gen_no, or the Generation / Gen column made in Excel).</summary>
+        private static string GenColumn(List<string> header)
+        {
+            return header.FirstOrDefault(h => GenColumns.Contains(h, StringComparer.OrdinalIgnoreCase)) ?? StudentColumns.Generation;
         }
 
         private static string Serialize(List<string> header, List<Dictionary<string, string>> rows)

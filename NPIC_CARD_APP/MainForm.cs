@@ -125,7 +125,7 @@ namespace NPIC_CARD_APP
 
         // RFID tab of the Print setup card: save the printed card's chip UID to the RFID CSV file
         private PillTabs _setupTabs;
-        private TextBox _txtRfid;
+        private TextBox _txtRfid, _txtRfidGen;
         private Button _btnRfidUpload;
         private Label _lblRfidStudent, _lblRfidPrinted, _lblRfidResult, _lblRfidTarget;
         private bool _rfidBusy;
@@ -1407,18 +1407,36 @@ namespace NPIC_CARD_APP
             };
             _tip.SetTip(_txtRfid, "RFID card number (UID). A USB reader types it here and presses Enter, which uploads it.");
 
+            // gen_no saved with the card: the selected student's, and can be typed when the student list has none.
+            _txtRfidGen = new TextBox
+            {
+                Dock = DockStyle.Fill, Font = new Font("Consolas", 12f), MaxLength = 20,
+                BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 4, 8, 4)
+            };
+            _txtRfidGen.HandleCreated += (s, e) => SetCueBanner(_txtRfidGen, "gen_no");
+            _txtRfidGen.TextChanged += (s, e) => { if (!_rfidGenFilling) _rfidGenTyped = _txtRfidGen.Text.Trim(); };
+            _txtRfidGen.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; _txtRfid.Focus(); }
+            };
+            _tip.SetTip(_txtRfidGen, "Generation (gen_no) saved with the card number in the RFID file.\n" +
+                                     "Filled from the selected student; type it when the student list has none " +
+                                     "(it is kept for the next students without one).");
+
             _btnRfidUpload = MakeButton("Upload", PillKind.Primary, (s, e) => UploadRfid(),
                 "Save this RFID card number for the selected student in the RFID CSV file (Enter)");
             _btnRfidUpload.MinimumSize = new Size(110, 36);
             _btnRfidUpload.Margin = new Padding(0, 2, 0, 2);
             _btnRfidUpload.Anchor = AnchorStyles.Right;
 
-            var inputRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(0) };
+            var inputRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = new Padding(0) };
+            inputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90f));   // gen_no
             inputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             inputRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             inputRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-            inputRow.Controls.Add(_txtRfid, 0, 0);
-            inputRow.Controls.Add(_btnRfidUpload, 1, 0);
+            inputRow.Controls.Add(_txtRfidGen, 0, 0);
+            inputRow.Controls.Add(_txtRfid, 1, 0);
+            inputRow.Controls.Add(_btnRfidUpload, 2, 0);
 
             _lblRfidResult = new Label
             {
@@ -4031,6 +4049,8 @@ namespace NPIC_CARD_APP
 
         // ===================== RFID upload =====================
         private string _rfidStudentId;   // student the RFID textbox currently belongs to
+        private string _rfidGenTyped = "";   // last gen_no typed on the RFID tab: used for students without one
+        private bool _rfidGenFilling;        // the gen_no box is being filled by code, not typed
 
         /// <summary>Refreshes the RFID tab: selected student, printed or not, and the database it saves to.</summary>
         private void UpdateRfidPanel()
@@ -4044,6 +4064,11 @@ namespace NPIC_CARD_APP
                 // A number read for the previous student must never be saved for this one.
                 _rfidStudentId = id;
                 _txtRfid.Clear();
+                // The student's own gen_no; for a student without one, the last gen_no typed here.
+                string gen = s == null ? "" : (s.Generation ?? "").Trim();
+                _rfidGenFilling = true;
+                _txtRfidGen.Text = gen.Length > 0 ? gen : _rfidGenTyped;
+                _rfidGenFilling = false;
                 _lblRfidResult.Text = "";
             }
 
@@ -4082,6 +4107,7 @@ namespace NPIC_CARD_APP
         {
             _rfidBusy = busy;
             _txtRfid.ReadOnly = busy;   // a second card tapped during the upload must not be appended
+            _txtRfidGen.ReadOnly = busy;
             _btnRfidUpload.Text = busy ? "Saving…" : "Upload";
             UseWaitCursor = busy;
             UpdateRfidButton();
@@ -4198,7 +4224,8 @@ namespace NPIC_CARD_APP
             try
             {
                 DateTime? when = printed ? printedAt : (DateTime?)null;
-                RfidSaveResult result = await RfidCardWriter.SaveAsync(_settings, s, uid, when, false, CancellationToken.None);
+                string gen = _txtRfidGen.Text.Trim();
+                RfidSaveResult result = await RfidCardWriter.SaveAsync(_settings, s, uid, when, false, CancellationToken.None, gen);
 
                 if (result.Status == RfidSaveStatus.NeedsReplace)
                 {
@@ -4210,7 +4237,7 @@ namespace NPIC_CARD_APP
                         ShowRfidResult("Not saved — kept card " + result.PreviousUid + " for " + s.StudentId + ".", Warning);
                         return;
                     }
-                    result = await RfidCardWriter.SaveAsync(_settings, s, uid, when, true, CancellationToken.None);
+                    result = await RfidCardWriter.SaveAsync(_settings, s, uid, when, true, CancellationToken.None, gen);
                 }
 
                 if (result.Status == RfidSaveStatus.InUse)
@@ -4232,7 +4259,8 @@ namespace NPIC_CARD_APP
 
                 // The card is done: take the student off the list and go on to the next one.
                 bool removed = RemoveFromList(s);
-                ShowRfidResult("✓ " + s.StudentId + ": " + what + " " + uid + "  (" + DateTime.Now.ToString("HH:mm:ss") + ")" +
+                ShowRfidResult("✓ " + s.StudentId + (gen.Length > 0 ? " (" + Lang.F("Gen. {0}", gen) + ")" : "") + ": " + what + " " + uid +
+                               "  (" + DateTime.Now.ToString("HH:mm:ss") + ")" +
                                (removed ? "  ·  removed from the list" : ""), Success);
             }
             catch (Exception ex)
