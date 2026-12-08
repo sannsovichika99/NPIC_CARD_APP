@@ -1,0 +1,982 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Security;
+using System.Windows.Forms;
+using System.Xml;
+using NPIC_CARD_APP.Models;
+using NPIC_CARD_APP.Rendering;
+using NPIC_CARD_APP.Services;
+
+namespace NPIC_CARD_APP
+{
+    /// <summary>
+    /// Student Dashboard: the students at a glance, shown in the main window in place of the card preview
+    /// (Cards | Dashboard in the greeting row, Report → Student Dashboard, Ctrl+Shift+6).
+    ///   Source:  the list loaded in the main window (after the SQL data filter), or every workbook of the Excel Files
+    ///            folder as one list (an NPIC-ID once, like the Photo Report).
+    ///   Filters: one faculty and / or one generation, for every tile and chart. Clicking a faculty bar or a generation
+    ///            column picks it; clicking it again shows everyone.
+    ///   Tiles:   students, fully paid (<see cref="FeeStatus.IsPaid(Student)"/>), with a photo ({NPIC-ID}.jpg… in the photo
+    ///            folder) and card printed (the front side is in the print history).
+    ///   Charts:  faculty by gender, gender, card progress, student follow-up, Excel files, fee status, degree, generation,
+    ///            age, card validity. Follow-up and Excel files show what Report → Student Groups by File keeps
+    ///            (<see cref="StudentGroupsForm"/>): phone, Contacted / Photo ready / Complete (student-contacts.csv) and
+    ///            the RFID file; the Excel files chart needs the All Excel files source.
+    /// Export to Excel… saves every chart as a table (the table view of the dashboard).
+    /// </summary>
+    internal sealed class StudentDashboardView : UserControl
+    {
+        private enum Source { Loaded = 0, Excel = 1 }
+
+        private const string NoFaculty = "(No faculty)", NoDegree = "(No degree)", NoGeneration = "(No generation)";
+        private const int MaxFacultyRows = 10, MaxFeeRows = 6, MaxDegreeRows = 8, MaxFileRows = 12;
+        private const int ExpiringDays = 60;
+        private const string Caption = "Student Dashboard";
+
+        /// <summary>One student and what the dashboard knows about them, read once per refresh.</summary>
+        private sealed class Row
+        {
+            public Student Student;
+            public string Faculty, Degree, Generation;
+            public int Gender;           // 0 male, 1 female, 2 not given
+            public bool Paid, HasPhoto, Printed;
+            public string File;          // workbook name (All Excel files), null for the loaded list
+            // Student Groups by File: phone, its checks (student-contacts.csv) and the RFID file.
+            public bool HasPhone, Contacted, PhotoReady, HasRfid, Complete;
+        }
+
+        private readonly AppSettings _settings;
+        private List<Student> _loadedList = new List<Student>();
+        private Source _source;
+        private bool _sourceChosen;                  // the user picked the source: a new list no longer changes it
+        private List<Row> _rows = new List<Row>();   // every student of the source
+        private List<Row> _shown = new List<Row>();  // narrowed by the faculty and generation filters
+        private string _excelFolder, _photoFolder, _readNote, _heading = "";
+        private string _contactError, _rfidError;      // student-contacts.csv / the RFID file could not be read
+        private bool _hasFeeColumn, _hasPhoneColumn, _filling;
+        // The checks / the RFID file changed while the dashboard was hidden: read them again when it is shown.
+        private bool _contactsStale, _rfidStale;
+        /// <summary>The workbook each student was read from (All Excel files only).</summary>
+        private Dictionary<Student, string> _fileOf = new Dictionary<Student, string>();
+
+        // ===================== UI =====================
+        private readonly SegmentPicker _segSource;
+        private readonly ComboBox _cboFaculty, _cboGeneration;
+        private readonly StatCard _statStudents, _statPaid, _statPhoto, _statPrinted;
+        private readonly Panel _body;
+        private readonly DashboardChart _chFaculty, _chGender, _chProgress, _chFollowUp, _chFiles, _chFee, _chDegree, _chGeneration, _chAge, _chValidity;
+        private readonly DashboardChart[] _charts;
+        private readonly Label _lblHeading, _lblStatus;
+        private readonly Button _btnExport;
+        private bool _laying;
+
+        public StudentDashboardView(AppSettings settings)
+        {
+            _settings = settings;
+            DoubleBuffered = true;
+            BackColor = Theme.AppBack;
+            Margin = new Padding(0);
+
+            // ---- Toolbar: source, faculty and generation filters | Export to Excel… ----
+            _segSource = new SegmentPicker(new[] { "Loaded list", "All Excel files" }) { Margin = new Padding(0, 6, 16, 0) };
+            _segSource.SelectedIndexChanged += (s, e) =>
+            {
+                if (_filling || _segSource.SelectedIndex < 0 || (Source)_segSource.SelectedIndex == _source) return;
+                _source = (Source)_segSource.SelectedIndex;
+                _sourceChosen = true;
+                Reload();
+            };
+
+            _cboFaculty = Lang.Keep(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210, Margin = new Padding(3, 6, 14, 0) });
+            _cboFaculty.SelectedIndexChanged += (s, e) => { if (!_filling) ShowDashboard(); };
+            _cboGeneration = Lang.Keep(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 140, Margin = new Padding(3, 6, 14, 0) });
+            _cboGeneration.SelectedIndexChanged += (s, e) => { if (!_filling) ShowDashboard(); };
+
+            var filters = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill, WrapContents = false, BackColor = Color.Transparent, Padding = new Padding(Theme.ShadowPad, 4, 0, 0)
+            };
+            filters.Controls.Add(_segSource);
+            filters.Controls.Add(new Label { Text = "Faculty", AutoSize = true, ForeColor = Theme.TextSoft, BackColor = Color.Transparent, Margin = new Padding(0, 10, 0, 0) });
+            filters.Controls.Add(_cboFaculty);
+            filters.Controls.Add(new Label { Text = "Generation", AutoSize = true, ForeColor = Theme.TextSoft, BackColor = Color.Transparent, Margin = new Padding(0, 10, 0, 0) });
+            filters.Controls.Add(_cboGeneration);
+            filters.Controls.Add(ModalUi.ToolButton("Show Everyone", (s, e) => ClearFilters()));
+            filters.Controls.Add(ModalUi.ToolButton("Refresh", (s, e) => Reload()));
+
+            _btnExport = ModalUi.Button("Export to Excel…", PillKind.Primary, (s, e) => ExportExcel());
+            _btnExport.Margin = new Padding(8, 2, Theme.ShadowPad, 0);
+            var actions = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false,
+                BackColor = Color.Transparent, Padding = new Padding(0, 2, 0, 0)
+            };
+            actions.Controls.Add(_btnExport);
+
+            var toolbar = new Panel { Dock = DockStyle.Top, Height = 46, BackColor = Color.Transparent };
+            toolbar.Controls.Add(filters);
+            toolbar.Controls.Add(actions);
+
+            var tip = new ToolTip();
+            tip.SetTip(_segSource, "Loaded list: the students loaded in the main window  ·  All Excel files: every Excel file of the Excel folder as one list");
+            tip.SetTip(_btnExport, "Save the numbers of every chart as an Excel workbook, one sheet per chart (Ctrl+S)");
+
+            // ---- What is shown: source, filters ----
+            _lblHeading = Lang.Keep(new Label
+            {
+                Dock = DockStyle.Top, Height = 22, AutoEllipsis = true, UseMnemonic = false, Font = Theme.Small,
+                ForeColor = Theme.TextSoft, BackColor = Color.Transparent, Padding = new Padding(Theme.ShadowPad + 2, 0, 0, 0),
+                TextAlign = ContentAlignment.MiddleLeft
+            });
+
+            // ---- Stat tiles ----
+            _statStudents = new StatCard("Students", Theme.IcoPeople, Theme.VioletA, Theme.VioletB);
+            _statPaid = new StatCard("Fully paid", Theme.IcoCheck, Color.FromArgb(34, 160, 100), Color.FromArgb(120, 210, 160));
+            _statPhoto = new StatCard("With photo", Theme.IcoPhoto, Theme.PinkA, Theme.PinkB);
+            _statPrinted = new StatCard("Card printed", Theme.IcoPrint, Theme.CoralA, Theme.CoralB);
+            var stats = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top, Height = 112, ColumnCount = 4, RowCount = 1, BackColor = Theme.AppBack,
+                Padding = new Padding(0), Margin = new Padding(0)
+            };
+            for (int i = 0; i < 4; i++) stats.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+            stats.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            stats.Controls.Add(_statStudents, 0, 0);
+            stats.Controls.Add(_statPaid, 1, 0);
+            stats.Controls.Add(_statPhoto, 2, 0);
+            stats.Controls.Add(_statPrinted, 3, 0);
+
+            // ---- Charts ----
+            _chFaculty = new DashboardChart(ChartKind.Bars, "Students by faculty") { Subtitle = "By gender  ·  click a faculty to show only it" };
+            _chFaculty.ItemClicked += item => PickFilter(_cboFaculty, item.Key);
+            _chGender = new DashboardChart(ChartKind.Donut, "Gender") { CenterCaption = "students" };
+            _chProgress = new DashboardChart(ChartKind.Bars, "Card progress") { Subtitle = "How far the students are on the way to a card" };
+            _chFee = new DashboardChart(ChartKind.Bars, "Fee status") { Subtitle = "As written in the fee_status column" };
+            _chDegree = new DashboardChart(ChartKind.Bars, "Students by degree");
+            _chGeneration = new DashboardChart(ChartKind.Columns, "Students by generation") { Subtitle = "Click a generation to show only it" };
+            _chGeneration.ItemClicked += item => PickFilter(_cboGeneration, item.Key);
+            _chAge = new DashboardChart(ChartKind.Columns, "Age") { EmptyText = "No date of birth in this list" };
+            _chValidity = new DashboardChart(ChartKind.Donut, "Card validity") { CenterCaption = "students", EmptyText = "No end date in this list" };
+            _chFollowUp = new DashboardChart(ChartKind.Bars, "Student follow-up") { Subtitle = "The checks of Report → Student Groups by File" };
+            _chFiles = new DashboardChart(ChartKind.Bars, "Students by Excel file")
+            {
+                Subtitle = "How far each file is: complete, contacted, not contacted yet",
+                EmptyText = "Choose All Excel files to see each file"
+            };
+            _charts = new[] { _chFaculty, _chGender, _chProgress, _chFollowUp, _chFiles, _chFee, _chDegree, _chGeneration, _chAge, _chValidity };
+
+            _body = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.AppBack, Padding = new Padding(0, 0, 0, 8) };
+            foreach (DashboardChart c in _charts) _body.Controls.Add(c);
+            _body.Resize += (s, e) => LayoutCharts();
+
+            // ---- Notes: Excel files read, photo folder ----
+            _lblStatus = Lang.Keep(new Label
+            {
+                Dock = DockStyle.Bottom, Height = 22, AutoEllipsis = true, UseMnemonic = false, Font = Theme.Small,
+                ForeColor = Theme.TextMuted, BackColor = Color.Transparent, Padding = new Padding(Theme.ShadowPad + 2, 0, 0, 0),
+                TextAlign = ContentAlignment.MiddleLeft
+            });
+
+            // Docking runs in reverse add order: the fill control first, the edges last.
+            Controls.Add(_body);
+            Controls.Add(stats);
+            Controls.Add(_lblHeading);
+            Controls.Add(toolbar);
+            Controls.Add(_lblStatus);
+
+            // Ticking Contacted / Photo ready / Complete in Student Groups by File, or saving an RFID card, updates the
+            // follow-up counts at once.
+            ContactLog.Saved += OnContactsSaved;
+            RfidCardWriter.Saved += OnRfidSaved;
+        }
+
+        /// <summary>
+        /// Shows <paramref name="loaded"/> (the students the main window works with) and reads the photo folder and print
+        /// history again. The first time, an empty list starts on All Excel files.
+        /// </summary>
+        public void ShowStudents(List<Student> loaded)
+        {
+            _loadedList = loaded ?? new List<Student>();
+            if (!_sourceChosen) _source = _loadedList.Count > 0 ? Source.Loaded : Source.Excel;
+            _filling = true;
+            try { _segSource.SelectedIndex = (int)_source; }
+            finally { _filling = false; }
+            Reload();
+        }
+
+        /// <summary>Main window keys while the dashboard is shown: Ctrl+S exports, F5 reads everything again.</summary>
+        public bool HandleKey(Keys keyData)
+        {
+            switch (keyData)
+            {
+                case Keys.Control | Keys.S: ExportExcel(); return true;
+                case Keys.F5: Reload(); return true;
+            }
+            return false;
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (!Visible) return;
+            if ((_contactsStale || _rfidStale) && IsHandleCreated) RefreshFollowUp();   // ShowDashboard lays the charts out too
+            else LayoutCharts();
+        }
+
+        // ===================== Reading =====================
+        /// <summary>Reads the source, the photo folder and the print history again (Refresh / F5), then shows everything.</summary>
+        public void Reload()
+        {
+            Form form = FindForm();
+            if (form != null) form.Cursor = Cursors.WaitCursor;
+            try { Read(); }
+            finally { if (form != null) form.Cursor = Cursors.Default; }
+            FillFilters();
+            ShowDashboard();
+        }
+
+        private void Read()
+        {
+            _photoFolder = (_settings.PhotoFolder ?? "").Trim();
+            _readNote = null;
+            _fileOf = new Dictionary<Student, string>();
+            List<Student> students = _source == Source.Loaded ? _loadedList : ReadExcelFolder();
+
+            HashSet<string> photos = StudentReportForm.PhotoIds(_photoFolder);
+            HashSet<string> printed = FrontPrintedIds();
+            Dictionary<string, ContactRecord> contacts = LoadContacts();
+            HashSet<string> rfids = RfidIds();
+            _hasFeeColumn = FeeStatus.ListHasColumn(students);
+            _hasPhoneColumn = students.Any(StudentGroupsForm.HasPhoneColumn);
+            _rows = students.Select(s =>
+            {
+                string id = (s.StudentId ?? "").Trim(), file;
+                bool hasPhoto = id.Length > 0 && photos.Contains(id);
+                var row = new Row
+                {
+                    Student = s,
+                    Faculty = Clean(s.Faculty, NoFaculty),
+                    Degree = Clean(s.Level, NoDegree),
+                    Generation = Clean(s.Generation, NoGeneration),
+                    Gender = GenderOf(s),
+                    Paid = FeeStatus.IsPaid(s),
+                    HasPhoto = hasPhoto,
+                    Printed = id.Length > 0 && printed.Contains(id),
+                    File = _fileOf.TryGetValue(s, out file) ? file : null,
+                    HasPhone = StudentGroupsForm.PhoneOf(s).Length > 0,
+                    HasRfid = id.Length > 0 && rfids.Contains(id)
+                };
+                ApplyContact(row, contacts);
+                return row;
+            }).ToList();
+            _contactsStale = _rfidStale = false;
+        }
+
+        /// <summary>
+        /// The checks of Student Groups by File for one student, by the same rules as that page: photo ready when the photo
+        /// is in the folder or the box was ticked by hand.
+        /// </summary>
+        private static void ApplyContact(Row row, Dictionary<string, ContactRecord> contacts)
+        {
+            string id = (row.Student.StudentId ?? "").Trim();
+            ContactRecord c;
+            if (id.Length == 0 || !contacts.TryGetValue(id, out c)) c = null;
+            row.Contacted = c != null && c.Contacted;
+            row.PhotoReady = row.HasPhoto || (c != null && c.PhotoReady);
+            row.Complete = c != null && c.Complete;
+        }
+
+        private void OnContactsSaved(object sender, EventArgs e) { FollowUpChanged(contacts: true); }
+
+        private void OnRfidSaved(object sender, EventArgs e) { FollowUpChanged(contacts: false); }
+
+        /// <summary>
+        /// student-contacts.csv (a box ticked in Student Groups by File) or the RFID file (a card saved) was written: read only
+        /// that file again and redraw, keeping the source, filters and scroll position. Called on any thread; while the
+        /// dashboard is hidden it waits until it is shown.
+        /// </summary>
+        private void FollowUpChanged(bool contacts)
+        {
+            if (IsDisposed || !IsHandleCreated) { MarkStale(contacts); return; }
+            if (InvokeRequired)
+            {
+                try { BeginInvoke(new Action(() => FollowUpChanged(contacts))); }
+                catch (InvalidOperationException) { MarkStale(contacts); }   // the handle went away meanwhile
+                return;
+            }
+            MarkStale(contacts);
+            if (Visible) RefreshFollowUp();
+        }
+
+        private void MarkStale(bool contacts)
+        {
+            if (contacts) _contactsStale = true;
+            else _rfidStale = true;
+        }
+
+        /// <summary>Reads the changed files again (the checks and / or the RFID file) and shows the new counts.</summary>
+        private void RefreshFollowUp()
+        {
+            if (!_contactsStale && !_rfidStale) return;
+            if (_contactsStale)
+            {
+                Dictionary<string, ContactRecord> contacts = LoadContacts();
+                foreach (Row r in _rows) ApplyContact(r, contacts);
+            }
+            if (_rfidStale)
+            {
+                HashSet<string> rfids = RfidIds();
+                foreach (Row r in _rows)
+                {
+                    string id = (r.Student.StudentId ?? "").Trim();
+                    r.HasRfid = id.Length > 0 && rfids.Contains(id);
+                }
+            }
+            _contactsStale = _rfidStale = false;
+            ShowDashboard();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                ContactLog.Saved -= OnContactsSaved;
+                RfidCardWriter.Saved -= OnRfidSaved;
+            }
+            base.Dispose(disposing);
+        }
+
+        /// <summary>The Contacted / Photo ready / Complete checks of Student Groups by File (unreadable: nobody is ticked).</summary>
+        private Dictionary<string, ContactRecord> LoadContacts()
+        {
+            _contactError = null;
+            try { return ContactLog.Load(); }
+            catch (Exception ex) when (IsFileError(ex))
+            {
+                _contactError = ex.Message;
+                return new Dictionary<string, ContactRecord>(StringComparer.OrdinalIgnoreCase);
+            }
+        }
+
+        /// <summary>NPIC-IDs with an RFID card number saved in the RFID file (unreadable: nobody).</summary>
+        private HashSet<string> RfidIds()
+        {
+            var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            _rfidError = null;
+            try
+            {
+                foreach (RfidRecord r in RfidCardWriter.Load(RfidCardWriter.FilePath(_settings)))
+                {
+                    string id = (r.StudentId ?? "").Trim();
+                    if (id.Length > 0 && !string.IsNullOrWhiteSpace(r.RfidUid)) ids.Add(id);
+                }
+            }
+            catch (Exception ex) when (IsReadError(ex)) { _rfidError = ex.Message; }
+            return ids;
+        }
+
+        /// <summary>Every student of every workbook of the Excel Files folder; an NPIC-ID already in an earlier file counts once.</summary>
+        private List<Student> ReadExcelFolder()
+        {
+            _excelFolder = StudentFilesForm.ResolveFolder(_settings, StudentFileKind.Excel);
+            var list = new List<Student>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int files = 0, failed = 0;
+            foreach (string path in StudentReportForm.ExcelFiles(_excelFolder))
+            {
+                List<Student> students;
+                try { students = ExcelStudentLoader.Load(path); }
+                catch (Exception ex) when (IsReadError(ex)) { failed++; continue; }
+                files++;
+                foreach (Student s in students)
+                {
+                    string id = (s.StudentId ?? "").Trim();
+                    if (id.Length > 0 && !seen.Add(id)) continue;
+                    list.Add(s);
+                    _fileOf[s] = Path.GetFileName(path);
+                }
+            }
+            _readNote = Lang.F("{0} Excel file(s) read from {1}", files, string.IsNullOrEmpty(_excelFolder) ? "—" : _excelFolder);
+            if (failed > 0) _readNote += "  ·  " + Lang.F("{0} file(s) could not be read", failed);
+            return list;
+        }
+
+        /// <summary>NPIC-IDs whose card front is in the print history (unreadable history: nobody).</summary>
+        private static HashSet<string> FrontPrintedIds()
+        {
+            var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                foreach (PrintRecord r in PrintHistory.Load())
+                {
+                    string id = (r.StudentId ?? "").Trim();
+                    if (id.Length > 0 && r.IsFront) ids.Add(id);
+                }
+            }
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException) { }
+            return ids;
+        }
+
+        private static string Clean(string value, string blank)
+        {
+            string v = string.Join(" ", (value ?? "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+            return v.Length == 0 ? Lang.T(blank) : v;
+        }
+
+        /// <summary>M / Male / ប្រុស → 0, F / Female / ស្រី → 1, anything else → 2 (not given).</summary>
+        private static int GenderOf(Student s)
+        {
+            string g = KhmerText.Gender(s.Gender).Trim();
+            if (g == "ប្រុស" || g == "ប") return 0;
+            if (g == "ស្រី" || g == "ស") return 1;
+            return 2;
+        }
+
+        // ===================== Filters =====================
+        private void FillFilters()
+        {
+            string faculty = FilterValue(_cboFaculty), generation = FilterValue(_cboGeneration);
+            _filling = true;
+            try
+            {
+                Fill(_cboFaculty, "All faculties", _rows.Select(r => r.Faculty), faculty);
+                Fill(_cboGeneration, "All generations", _rows.Select(r => r.Generation), generation);
+            }
+            finally { _filling = false; }
+        }
+
+        private static void Fill(ComboBox box, string all, IEnumerable<string> values, string keep)
+        {
+            List<string> list = values.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            list.Sort(StudentReportForm.NaturalCompare);
+            box.BeginUpdate();
+            box.Items.Clear();
+            box.Items.Add(Lang.T(all));
+            foreach (string v in list) box.Items.Add(v);
+            int index = keep == null ? 0 : list.FindIndex(v => string.Equals(v, keep, StringComparison.OrdinalIgnoreCase)) + 1;
+            box.SelectedIndex = Math.Max(0, index);
+            box.EndUpdate();
+        }
+
+        /// <summary>The value chosen in a filter box, or null for "All …".</summary>
+        private static string FilterValue(ComboBox box)
+        {
+            return box.SelectedIndex > 0 ? box.SelectedItem as string : null;
+        }
+
+        /// <summary>A click on a bar or column: show only it, or everyone again when it is already the filter.</summary>
+        private void PickFilter(ComboBox box, string key)
+        {
+            if (key == null) return;
+            if (string.Equals(FilterValue(box), key, StringComparison.OrdinalIgnoreCase)) { box.SelectedIndex = 0; return; }
+            for (int i = 1; i < box.Items.Count; i++)
+                if (string.Equals(box.Items[i] as string, key, StringComparison.OrdinalIgnoreCase)) { box.SelectedIndex = i; return; }
+        }
+
+        private void ClearFilters()
+        {
+            _filling = true;
+            try
+            {
+                if (_cboFaculty.Items.Count > 0) _cboFaculty.SelectedIndex = 0;
+                if (_cboGeneration.Items.Count > 0) _cboGeneration.SelectedIndex = 0;
+            }
+            finally { _filling = false; }
+            ShowDashboard();
+        }
+
+        // ===================== View =====================
+        private void ShowDashboard()
+        {
+            string faculty = FilterValue(_cboFaculty), generation = FilterValue(_cboGeneration);
+            _shown = _rows.Where(r => (faculty == null || string.Equals(r.Faculty, faculty, StringComparison.OrdinalIgnoreCase)) &&
+                                      (generation == null || string.Equals(r.Generation, generation, StringComparison.OrdinalIgnoreCase)))
+                          .ToList();
+
+            string scope = faculty == null && generation == null ? null
+                         : string.Join("  ·  ", new[] { faculty, generation == null ? null : Lang.F("Generation {0}", generation) }.Where(x => x != null));
+            _heading = _source == Source.Loaded
+                ? Lang.F("The list loaded in the main window: {0} students", DashboardChart.Count(_rows.Count))
+                : Lang.F("Every Excel file of the Excel folder: {0} students", DashboardChart.Count(_rows.Count));
+            if (scope != null) _heading += "  ·  " + Lang.F("showing {0}", scope);
+            _lblHeading.Text = _heading;
+
+            UpdateStats();
+            _chFaculty.SelectedKey = faculty;
+            _chGeneration.SelectedKey = generation;
+            FacultyChart();
+            GenderChart();
+            ProgressChart();
+            FollowUpChart();
+            FilesChart();
+            FeeChart();
+            DegreeChart();
+            GenerationChart();
+            AgeChart();
+            ValidityChart();
+            LayoutCharts();
+            UpdateStatus();
+            _btnExport.Enabled = _shown.Count > 0;
+        }
+
+        private void UpdateStats()
+        {
+            int n = _shown.Count;
+            int male = _shown.Count(r => r.Gender == 0), female = _shown.Count(r => r.Gender == 1);
+            int paid = _shown.Count(r => r.Paid), photo = _shown.Count(r => r.HasPhoto), printed = _shown.Count(r => r.Printed);
+            _statStudents.Value = DashboardChart.Count(n);
+            _statStudents.Caption = Lang.F("{0} male  ·  {1} female", DashboardChart.Count(male), DashboardChart.Count(female));
+            _statPaid.Value = DashboardChart.Count(paid);
+            _statPaid.Caption = _hasFeeColumn ? Lang.F("{0} of students", DashboardChart.Percent(paid, n)) : Lang.T("No fee_status column");
+            _statPhoto.Value = DashboardChart.Count(photo);
+            _statPhoto.Caption = _photoFolder.Length == 0 ? Lang.T("No photo folder set") : Lang.F("{0} of students", DashboardChart.Percent(photo, n));
+            _statPrinted.Value = DashboardChart.Count(printed);
+            _statPrinted.Caption = Lang.F("{0} of students", DashboardChart.Percent(printed, n));
+        }
+
+        private static ChartSeries[] GenderSeries()
+        {
+            return new[]
+            {
+                new ChartSeries(Lang.T("Male"), DashboardColors.Series1),
+                new ChartSeries(Lang.T("Female"), DashboardColors.Series2),
+                new ChartSeries(Lang.T("Not given"), DashboardColors.Neutral)
+            };
+        }
+
+        private void FacultyChart()
+        {
+            var groups = _shown.GroupBy(r => r.Faculty, StringComparer.OrdinalIgnoreCase)
+                               .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, Comparer<string>.Create(StudentReportForm.NaturalCompare))
+                               .ToList();
+            var items = new List<ChartItem>();
+            foreach (var g in groups.Take(groups.Count > MaxFacultyRows ? MaxFacultyRows - 1 : MaxFacultyRows))
+                items.Add(GenderItem(g.Key, g.Key, g.ToList()));
+            if (groups.Count > MaxFacultyRows)
+            {
+                List<Row> rest = groups.Skip(MaxFacultyRows - 1).SelectMany(g => g).ToList();
+                items.Add(GenderItem(Lang.F("Other ({0} faculties)", groups.Count - MaxFacultyRows + 1), null, rest));
+            }
+            // The "Not given" series only when someone has no gender, so the legend names what is drawn.
+            ChartSeries[] series = GenderSeries();
+            if (_shown.All(r => r.Gender != 2))
+            {
+                series = series.Take(2).ToArray();
+                foreach (ChartItem i in items) i.Values = i.Values.Take(2).ToArray();
+            }
+            _chFaculty.SetData(series, items);
+        }
+
+        private ChartItem GenderItem(string label, string key, List<Row> rows)
+        {
+            int paid = rows.Count(r => r.Paid), photo = rows.Count(r => r.HasPhoto), printed = rows.Count(r => r.Printed);
+            return new ChartItem
+            {
+                Label = label, Key = key,
+                Values = new double[] { rows.Count(r => r.Gender == 0), rows.Count(r => r.Gender == 1), rows.Count(r => r.Gender == 2) },
+                Note = Lang.F("Fully paid {0}  ·  with photo {1}  ·  printed {2}", paid, photo, printed)
+            };
+        }
+
+        private void GenderChart()
+        {
+            ChartSeries[] s = GenderSeries();
+            var items = new List<ChartItem>();
+            for (int k = 0; k < 3; k++)
+            {
+                int n = _shown.Count(r => r.Gender == k);
+                if (k == 2 && n == 0) continue;
+                items.Add(new ChartItem { Label = s[k].Name, Values = new double[] { n }, Color = s[k].Color });
+            }
+            _chGender.SetData(null, items);
+        }
+
+        private void ProgressChart()
+        {
+            int n = _shown.Count;
+            Func<string, int, string, ChartItem> step = (label, count, note) => new ChartItem
+            {
+                Label = Lang.T(label), Values = new double[] { count }, Color = DashboardColors.Series1,
+                Note = Lang.F("{0} of students", DashboardChart.Percent(count, n)) + (note == null ? "" : "  ·  " + Lang.T(note))
+            };
+            _chProgress.SetData(null, new[]
+            {
+                step("All students", n, null),
+                step("Fully paid", _shown.Count(r => r.Paid), null),
+                step("With photo", _shown.Count(r => r.HasPhoto), null),
+                step("Paid with photo", _shown.Count(r => r.Paid && r.HasPhoto), "Ready for a card"),
+                step("Ready, not printed", _shown.Count(r => r.Paid && r.HasPhoto && !r.Printed), "Paid with photo, card not printed yet"),
+                step("Card printed", _shown.Count(r => r.Printed), "The front side is in the print history")
+            });
+        }
+
+        /// <summary>
+        /// Student Groups by File in one chart: who has a phone, who was contacted, whose photo is ready, who has an RFID card
+        /// saved and who is complete.
+        /// </summary>
+        private void FollowUpChart()
+        {
+            int n = _shown.Count;
+            Func<string, int, string, ChartItem> step = (label, count, note) => new ChartItem
+            {
+                Label = Lang.T(label), Values = new double[] { count }, Color = DashboardColors.Series3,
+                Note = Lang.F("{0} of students", DashboardChart.Percent(count, n)) + (note == null ? "" : "  ·  " + Lang.T(note))
+            };
+            _chFollowUp.SetData(null, new[]
+            {
+                step("All students", n, null),
+                step("With phone", _shown.Count(r => r.HasPhone),
+                    _hasPhoneColumn ? "A number in the Phone / Tel / Mobile column" : "No phone column (Phone, Tel, Mobile…) in this list"),
+                step("Contacted", _shown.Count(r => r.Contacted), null),
+                step("Photo ready", _shown.Count(r => r.PhotoReady), "In the photo folder, or ticked by hand"),
+                step("RFID card saved", _shown.Count(r => r.HasRfid), "The card number is in the RFID file"),
+                step("Complete", _shown.Count(r => r.Complete), "Everything done: ticked by hand")
+            });
+        }
+
+        /// <summary>One bar per workbook (All Excel files), split into complete, contacted and not contacted yet.</summary>
+        private void FilesChart()
+        {
+            if (_source != Source.Excel)
+            {
+                _chFiles.SetData(null, null);
+                return;
+            }
+            var series = new[]
+            {
+                new ChartSeries(Lang.T("Complete"), DashboardColors.Good),
+                new ChartSeries(Lang.T("Contacted, not complete"), DashboardColors.Series1),
+                new ChartSeries(Lang.T("Not contacted"), DashboardColors.Neutral)
+            };
+            List<IGrouping<string, Row>> groups = FileGroups();
+            var items = new List<ChartItem>();
+            foreach (var g in groups.Take(groups.Count > MaxFileRows ? MaxFileRows - 1 : MaxFileRows))
+                items.Add(FileItem(g.Key, g.ToList()));
+            if (groups.Count > MaxFileRows)
+                items.Add(FileItem(Lang.F("Other ({0} files)", groups.Count - MaxFileRows + 1),
+                                   groups.Skip(MaxFileRows - 1).SelectMany(g => g).ToList()));
+            _chFiles.SetData(series, items);
+        }
+
+        /// <summary>The shown students by workbook, in file-name order (as in Student Groups by File).</summary>
+        private List<IGrouping<string, Row>> FileGroups()
+        {
+            return _shown.Where(r => r.File != null)
+                         .GroupBy(r => r.File, StringComparer.OrdinalIgnoreCase)
+                         .OrderBy(g => g.Key, Comparer<string>.Create(StudentReportForm.NaturalCompare))
+                         .ToList();
+        }
+
+        private static ChartItem FileItem(string label, List<Row> rows)
+        {
+            int complete = rows.Count(r => r.Complete), contacted = rows.Count(r => r.Contacted && !r.Complete);
+            return new ChartItem
+            {
+                Label = label,
+                Values = new double[] { complete, contacted, rows.Count - complete - contacted },
+                Note = Lang.F("With phone {0}  ·  photo ready {1}  ·  RFID card {2}",
+                              rows.Count(r => r.HasPhone), rows.Count(r => r.PhotoReady), rows.Count(r => r.HasRfid))
+            };
+        }
+
+        private void FeeChart()
+        {
+            if (!_hasFeeColumn)
+            {
+                _chFee.EmptyText = "This list has no fee_status column";
+                _chFee.SetData(null, null);
+                return;
+            }
+            _chFee.EmptyText = "No data";
+            var groups = _shown.GroupBy(r => r.Paid ? Lang.T("Fully paid")
+                                           : FeeStatus.Value(r.Student).Length == 0 ? Lang.T("(Blank)")
+                                           : FeeStatus.Value(r.Student), StringComparer.OrdinalIgnoreCase)
+                               .OrderByDescending(g => g.Count()).ToList();
+            _chFee.SetData(null, TopItems(groups.Select(g => new KeyValuePair<string, int>(g.Key, g.Count())).ToList(), MaxFeeRows, "Other"));
+        }
+
+        private void DegreeChart()
+        {
+            var groups = _shown.GroupBy(r => r.Degree, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ToList();
+            _chDegree.SetData(null, TopItems(groups.Select(g => new KeyValuePair<string, int>(g.Key, g.Count())).ToList(), MaxDegreeRows, "Other"));
+        }
+
+        /// <summary>The biggest groups, one bar each; past <paramref name="max"/> the rest fold into one "Other" bar.</summary>
+        private static List<ChartItem> TopItems(List<KeyValuePair<string, int>> groups, int max, string other)
+        {
+            var items = new List<ChartItem>();
+            int keep = groups.Count > max ? max - 1 : groups.Count;
+            foreach (var g in groups.Take(keep))
+                items.Add(new ChartItem { Label = g.Key, Values = new double[] { g.Value }, Color = DashboardColors.Series1 });
+            if (groups.Count > max)
+                items.Add(new ChartItem
+                {
+                    Label = Lang.T(other), Values = new double[] { groups.Skip(keep).Sum(g => g.Value) }, Color = DashboardColors.Series1,
+                    Note = string.Join(", ", groups.Skip(keep).Select(g => g.Key))
+                });
+            return items;
+        }
+
+        private void GenerationChart()
+        {
+            string none = Lang.T(NoGeneration);
+            var groups = _shown.GroupBy(r => r.Generation, StringComparer.OrdinalIgnoreCase).ToList();
+            groups.Sort((a, b) =>
+            {
+                bool na = a.Key == none, nb = b.Key == none;
+                return na != nb ? (na ? 1 : -1) : StudentReportForm.NaturalCompare(a.Key, b.Key);
+            });
+            _chGeneration.SetData(null, groups.Select(g => new ChartItem
+            {
+                Label = g.Key, Key = g.Key, Values = new double[] { g.Count() }, Color = DashboardColors.Series1
+            }));
+        }
+
+        private void AgeChart()
+        {
+            DateTime today = DateTime.Today;
+            var ages = new List<int>();
+            foreach (Row r in _shown)
+            {
+                DateTime dob;
+                if (!KhmerText.TryParseDate(r.Student.DateOfBirth, out dob) || dob > today) continue;
+                int age = today.Year - dob.Year;
+                if (dob.AddYears(age) > today) age--;
+                if (age >= 5 && age <= 100) ages.Add(age);
+            }
+            int missing = _shown.Count - ages.Count;
+            _chAge.Subtitle = missing > 0 ? Lang.F("Years old today  ·  {0} without a valid date of birth", missing) : "Years old today";
+            if (ages.Count == 0) { _chAge.SetData(null, null); return; }
+
+            // One column per year from 17 to 25, the rest folded at both ends.
+            var buckets = new List<KeyValuePair<string, Func<int, bool>>>
+            {
+                new KeyValuePair<string, Func<int, bool>>("≤17", a => a <= 17)
+            };
+            for (int y = 18; y <= 25; y++) { int year = y; buckets.Add(new KeyValuePair<string, Func<int, bool>>(year.ToString(CultureInfo.InvariantCulture), a => a == year)); }
+            buckets.Add(new KeyValuePair<string, Func<int, bool>>("26–29", a => a >= 26 && a <= 29));
+            buckets.Add(new KeyValuePair<string, Func<int, bool>>("30+", a => a >= 30));
+
+            var items = buckets.Select(b => new ChartItem
+            {
+                Label = b.Key, Values = new double[] { ages.Count(b.Value) }, Color = DashboardColors.Series1
+            }).ToList();
+            // Empty buckets at both ends are left out; the ones between stay (a gap in the ages is information).
+            int first = items.FindIndex(i => i.Total > 0), last = items.FindLastIndex(i => i.Total > 0);
+            _chAge.SetData(null, items.Skip(first).Take(last - first + 1));
+        }
+
+        private void ValidityChart()
+        {
+            DateTime today = DateTime.Today;
+            int valid = 0, soon = 0, expired = 0, none = 0;
+            foreach (Row r in _shown)
+            {
+                DateTime end;
+                if (!KhmerText.TryParseDate(r.Student.ValidUntil, out end)) none++;
+                else if (end < today) expired++;
+                else if (end <= today.AddDays(ExpiringDays)) soon++;
+                else valid++;
+            }
+            _chValidity.Subtitle = Lang.F("By the end date on the card, today {0}", AppDate.Format(today));
+            if (valid + soon + expired == 0) { _chValidity.SetData(null, null); return; }
+            var items = new List<ChartItem>
+            {
+                new ChartItem { Label = Lang.T("Valid"), Values = new double[] { valid }, Color = DashboardColors.Good },
+                new ChartItem { Label = Lang.F("Ends within {0} days", ExpiringDays), Values = new double[] { soon }, Color = DashboardColors.Warn },
+                new ChartItem { Label = Lang.T("Expired"), Values = new double[] { expired }, Color = DashboardColors.Critical }
+            };
+            if (none > 0) items.Add(new ChartItem { Label = Lang.T("No end date"), Values = new double[] { none }, Color = DashboardColors.Neutral });
+            _chValidity.SetData(null, items);
+        }
+
+        private void UpdateStatus()
+        {
+            var parts = new List<string>();
+            if (_source == Source.Excel && _readNote != null) parts.Add(_readNote);
+            if (_source == Source.Loaded && _loadedList.Count == 0) parts.Add(Lang.T("No student list is loaded: choose All Excel files, or load a list first (Ctrl+L)"));
+            parts.Add(_photoFolder.Length == 0 ? Lang.T("No photo folder set: nobody counts as having a photo")
+                                               : Lang.F("Photo folder: {0}", _photoFolder));
+            if (_contactError != null) parts.Add(Lang.F("Cannot read the contact list: {0}", FirstLine(_contactError)));
+            if (_rfidError != null) parts.Add(Lang.F("Cannot read the RFID file: {0}", FirstLine(_rfidError)));
+            _lblStatus.Text = string.Join("  ·  ", parts);
+        }
+
+        /// <summary>Two charts side by side (one under the other when the window is narrow); each row as tall as its taller chart.</summary>
+        private void LayoutCharts()
+        {
+            if (_laying || _body.ClientSize.Width <= 0) return;
+            _laying = true;
+            try
+            {
+                _body.SuspendLayout();
+                int width = _body.ClientSize.Width - _body.Padding.Horizontal;
+                int cols = width >= 820 ? 2 : 1;
+                int colW = width / cols;
+                Point scroll = _body.AutoScrollPosition;
+                int y = _body.Padding.Top;
+                for (int i = 0; i < _charts.Length; i += cols)
+                {
+                    int h = 0;
+                    for (int k = 0; k < cols && i + k < _charts.Length; k++) h = Math.Max(h, _charts[i + k].PreferredHeight);
+                    for (int k = 0; k < cols && i + k < _charts.Length; k++)
+                        _charts[i + k].Bounds = new Rectangle(_body.Padding.Left + k * colW + scroll.X, y + scroll.Y, colW, h);
+                    y += h;
+                }
+                _body.AutoScrollMinSize = new Size(0, y + _body.Padding.Bottom);
+                _body.ResumeLayout(true);
+            }
+            finally { _laying = false; }
+            foreach (DashboardChart c in _charts) c.Invalidate();
+        }
+
+        // ===================== Export =====================
+        private void ExportExcel()
+        {
+            if (!_btnExport.Enabled) return;
+            string path;
+            using (var dlg = new SaveFileDialog
+            {
+                Filter = Lang.T("Excel workbook (*.xlsx)") + "|*.xlsx",
+                Title = Lang.T("Export the student dashboard"),
+                FileName = "student-dashboard-" + DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".xlsx",
+                OverwritePrompt = true
+            })
+            {
+                if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
+                path = dlg.FileName;
+            }
+
+            try
+            {
+                Cursor = Cursors.WaitCursor;
+                ReportExcelWriter.Write(path, BuildSheets());
+            }
+            catch (Exception ex) when (IsFileError(ex))
+            {
+                AppDialog.Show(FindForm(), Lang.F("Could not save the file:\n\n{0}\n\nIf the file is open in Excel, close it and try again.", ex.Message),
+                    Lang.T(Caption), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            finally { Cursor = Cursors.Default; }
+
+            if (AppDialog.Show(FindForm(), Lang.F("The report is saved to:\n{0}", path) + "\n\n" + Lang.T("Open it now?"), Lang.T(Caption),
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
+            try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || IsFileError(ex))
+            {
+                AppDialog.Show(FindForm(), Lang.T("Is Excel, or another program for .xlsx files, installed?"), Lang.T(Caption),
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
+
+        private List<ReportSheet> BuildSheets()
+        {
+            var title = new List<string>
+            {
+                Lang.T("Student dashboard"),
+                _heading ?? "",
+                Lang.F("Created {0}", AppDate.FormatWithTime(DateTime.Now))
+            };
+            int n = _shown.Count;
+            var summary = new ReportSheet { Name = Lang.T("Summary"), TitleLines = title };
+            summary.Header.AddRange(new[] { Lang.T("Measure"), Lang.T("Students"), Lang.T("Share") });
+            summary.Widths.AddRange(new double[] { 34, 14, 12 });
+            foreach (ChartItem item in _chProgress.Items)
+                summary.Add(new object[] { item.Label, (int)item.Total, n == 0 ? 0.0 : item.Total / n });
+            summary.Add(new object[] { Lang.T("Male"), _shown.Count(r => r.Gender == 0), n == 0 ? 0.0 : (double)_shown.Count(r => r.Gender == 0) / n });
+            summary.Add(new object[] { Lang.T("Female"), _shown.Count(r => r.Gender == 1), n == 0 ? 0.0 : (double)_shown.Count(r => r.Gender == 1) / n });
+            foreach (ChartItem item in _chFollowUp.Items.Skip(1))   // "All students" is already the first line
+                summary.Add(new object[] { item.Label, (int)item.Total, n == 0 ? 0.0 : item.Total / n });
+
+            var sheets = new List<ReportSheet> { summary, FacultySheet(title) };
+            if (_source == Source.Excel) sheets.Add(FileSheet(title));
+            sheets.Add(ChartSheet(_chFee, "Fee status", title));
+            sheets.Add(ChartSheet(_chDegree, "Degree", title));
+            sheets.Add(ChartSheet(_chGeneration, "Generation", title));
+            sheets.Add(ChartSheet(_chAge, "Age", title));
+            sheets.Add(ChartSheet(_chValidity, "Card validity", title));
+            return sheets;
+        }
+
+        /// <summary>One line per faculty (every faculty, not only the top ones of the chart) with gender and card progress.</summary>
+        private ReportSheet FacultySheet(List<string> title)
+        {
+            var sheet = new ReportSheet { Name = Lang.T("Faculty"), TitleLines = title, AutoFilter = true };
+            sheet.Header.AddRange(new[]
+            {
+                Lang.T("Faculty"), Lang.T("Students"), Lang.T("Male"), Lang.T("Female"), Lang.T("Not given"),
+                Lang.T("Fully paid"), Lang.T("With photo"), Lang.T("Card printed"), Lang.T("Photo coverage")
+            });
+            sheet.Widths.AddRange(new double[] { 36, 11, 10, 10, 11, 12, 12, 13, 15 });
+            foreach (var g in _shown.GroupBy(r => r.Faculty, StringComparer.OrdinalIgnoreCase)
+                                    .OrderBy(g => g.Key, Comparer<string>.Create(StudentReportForm.NaturalCompare)))
+            {
+                List<Row> rows = g.ToList();
+                int photo = rows.Count(r => r.HasPhoto);
+                sheet.Add(new object[]
+                {
+                    g.Key, rows.Count, rows.Count(r => r.Gender == 0), rows.Count(r => r.Gender == 1), rows.Count(r => r.Gender == 2),
+                    rows.Count(r => r.Paid), photo, rows.Count(r => r.Printed), rows.Count == 0 ? 0.0 : (double)photo / rows.Count
+                });
+            }
+            return sheet;
+        }
+
+        /// <summary>One line per workbook (every file, not only the top ones of the chart) with the Student Groups by File counts.</summary>
+        private ReportSheet FileSheet(List<string> title)
+        {
+            var sheet = new ReportSheet { Name = Lang.T("Excel file"), TitleLines = title, AutoFilter = true };
+            sheet.Header.AddRange(new[]
+            {
+                Lang.T("Excel file"), Lang.T("Students"), Lang.T("With phone"), Lang.T("Contacted"), Lang.T("Photo ready"),
+                Lang.T("RFID card"), Lang.T("Complete"), Lang.T("Share")
+            });
+            sheet.Widths.AddRange(new double[] { 36, 11, 12, 12, 12, 11, 11, 11 });
+            foreach (var g in FileGroups())
+            {
+                List<Row> rows = g.ToList();
+                int complete = rows.Count(r => r.Complete);
+                sheet.Add(new object[]
+                {
+                    g.Key, rows.Count, rows.Count(r => r.HasPhone), rows.Count(r => r.Contacted), rows.Count(r => r.PhotoReady),
+                    rows.Count(r => r.HasRfid), complete, rows.Count == 0 ? 0.0 : (double)complete / rows.Count
+                });
+            }
+            return sheet;
+        }
+
+        private static ReportSheet ChartSheet(DashboardChart chart, string name, List<string> title)
+        {
+            var sheet = new ReportSheet { Name = Lang.T(name), TitleLines = title };
+            sheet.Header.AddRange(new[] { Lang.T(name), Lang.T("Students"), Lang.T("Share") });
+            sheet.Widths.AddRange(new double[] { 34, 12, 12 });
+            double total = chart.Items.Sum(i => i.Total);
+            foreach (ChartItem item in chart.Items)
+                sheet.Add(new object[] { item.Label, (int)item.Total, total <= 0 ? 0.0 : item.Total / total });
+            if (chart.Items.Count == 0) sheet.Add(new object[] { chart.EmptyText, 0, 0.0 });
+            return sheet;
+        }
+
+        // ===================== Helpers =====================
+        private static bool IsFileError(Exception ex)
+        {
+            return ex is IOException || ex is UnauthorizedAccessException || ex is SecurityException ||
+                   ex is ArgumentException || ex is NotSupportedException;
+        }
+
+        private static bool IsReadError(Exception ex) { return IsFileError(ex) || ex is InvalidDataException || ex is XmlException; }
+
+        private static string FirstLine(string text)
+        {
+            text = (text ?? "").Trim();
+            int cut = text.IndexOfAny(new[] { '\r', '\n' });
+            return cut < 0 ? text : text.Substring(0, cut).Trim();
+        }
+    }
+}

@@ -110,7 +110,16 @@ namespace NPIC_CARD_APP.Services
             File.WriteAllText(temp, sb.ToString(), Utf8Bom);
             if (File.Exists(path)) File.Replace(temp, path, null);
             else File.Move(temp, path);
+
+            EventHandler saved = Saved;
+            if (saved != null) saved(null, EventArgs.Empty);
         }
+
+        /// <summary>
+        /// Raised after <see cref="Save"/> wrote the file (a check or note changed in Student Groups by File), on the thread
+        /// that saved. The Student Dashboard listens to update its follow-up counts.
+        /// </summary>
+        public static event EventHandler Saved;
 
         private static DateTime? ParseDate(string value)
         {

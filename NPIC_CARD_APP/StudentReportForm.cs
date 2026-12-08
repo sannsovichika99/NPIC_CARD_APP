@@ -331,7 +331,7 @@ namespace NPIC_CARD_APP
         private Dictionary<string, int> _facultyStudents = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>The workbooks of the Excel Files folder (.xlsx / .xlsm / .xls, not Excel's ~$ lock files), by name.</summary>
-        private static List<string> ExcelFiles(string folder)
+        internal static List<string> ExcelFiles(string folder)
         {
             var list = new List<string>();
             if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder)) return list;

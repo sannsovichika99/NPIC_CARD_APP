@@ -236,6 +236,27 @@ namespace NPIC_CARD_APP.Services
         /// </summary>
         private static T Update<T>(string path, CancellationToken cancel, RowsChange<T> change)
         {
+            bool written = false;
+            T result = UpdateLocked(path, cancel, (List<string> header, List<Dictionary<string, string>> rows, out bool write) =>
+            {
+                T r = change(header, rows, out write);
+                written = write;
+                return r;
+            });
+            // After the file is closed and unlocked, so a listener can read it at once.
+            EventHandler saved = Saved;
+            if (written && saved != null) saved(null, EventArgs.Empty);
+            return result;
+        }
+
+        /// <summary>
+        /// Raised after a card was saved to, or removed from, the RFID file, on the thread that wrote it (a worker thread:
+        /// <see cref="SaveAsync"/> and <see cref="DeleteAsync"/> run in a task). The Student Dashboard listens.
+        /// </summary>
+        public static event EventHandler Saved;
+
+        private static T UpdateLocked<T>(string path, CancellationToken cancel, RowsChange<T> change)
+        {
             try
             {
                 string folder = Path.GetDirectoryName(path);

@@ -13,8 +13,8 @@ namespace NPIC_CARD_APP
     internal sealed partial class StudentGroupsForm
     {
         /// <summary>
-        /// The students of one file (or All files) in a popup of their own, opened from Student Groups by File, without the dimmed
-        /// overlay. The Copy buttons put the Phone, the Name (English), the NPIC-ID, all three, or the Full info (every column,
+        /// The students of one file (or All files) in a window of their own, opened from Student Groups by File with Show (not
+        /// modal, owned by the page: the main window stays usable, e.g. to save RFID cards). The Copy buttons put the Phone, the Name (English), the NPIC-ID, all three, or the Full info (every column,
         /// RFID card, photo, checks and note, see <see cref="FullInfo"/>) on the clipboard: the
         /// selected rows when more than one is selected, otherwise every student shown (narrowed by the search and filters).
         /// Contacted, Photo ready and Complete are ticked here, and a note written; they are saved by the page that opened it.
@@ -179,6 +179,32 @@ namespace NPIC_CARD_APP
                 FitHeaders(_grid);
                 _grid.Focus();
                 SelectEntry(_select);
+            }
+
+            /// <summary>The file (or All files) this window lists.</summary>
+            internal Group Group { get { return _group; } }
+
+            /// <summary>The text in the search box.</summary>
+            internal string SearchText { get { return _txtSearch.Text; } }
+
+            /// <summary>
+            /// The page opened this file again (Find, double-click): bring the window to the front, search for
+            /// <paramref name="search"/> (null = keep the search) and select <paramref name="select"/>; the Show / Contact /
+            /// Status filters go back to everyone when they hide that student.
+            /// </summary>
+            internal void ShowEntry(string search, Entry select)
+            {
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                if (search != null && _txtSearch.Text != search) _txtSearch.Text = search;   // shows the list again
+                if (select != null && !_grid.Rows.Cast<DataGridViewRow>().Any(r => r.Tag == select))
+                {
+                    _cboShow.SelectedIndex = 0;
+                    _cboContact.SelectedIndex = 0;
+                    _cboDone.SelectedIndex = 0;
+                }
+                Activate();
+                _grid.Focus();
+                SelectEntry(select);
             }
 
             /// <summary>Selects and scrolls to the row of <paramref name="entry"/> (the student found from the page's Find box).</summary>
@@ -571,6 +597,16 @@ namespace NPIC_CARD_APP
                 low = s.Lanyards < 0 || s.Holders < 0 || s.BackPrinted < 0;
                 return "  " + Lang.F("Stock left: {0} lanyard(s), {1} holder(s), {2} back-printed card(s).",
                     s.Lanyards.ToString("N0"), s.Holders.ToString("N0"), s.BackPrinted.ToString("N0"));
+            }
+
+            /// <summary>
+            /// The page read the RFID file again (a card was saved): every row's Complete box locks or unlocks by the new card
+            /// numbers, and the row being looked at stays selected.
+            /// </summary>
+            internal void RfidsChanged()
+            {
+                RefreshRows(_grid.Rows.Cast<DataGridViewRow>().Select(r => r.Tag as Entry).Where(e => e != null).ToList());
+                SetStatus(Lang.T("The RFID file changed: the RFID cards are read again."), TextMuted);
             }
 
             /// <summary>Shows the saved checks of these students. A row that no longer matches a filter stays until the list is shown again.</summary>

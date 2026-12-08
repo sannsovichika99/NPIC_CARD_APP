@@ -15,9 +15,11 @@ namespace NPIC_CARD_APP
 {
     /// <summary>
     /// Report menu → Student Groups by File: one line per workbook of the Excel Files folder (and "All files", where an NPIC-ID
-    /// already in an earlier file counts once, like Load All Students), with its counts. Double-click a file, press Enter or
-    /// click View Students… to open its student list in a popup of its own (<see cref="StudentListForm"/>, the second file
-    /// of this class): copy Phone / Name (English) / NPIC-ID, tick Contacted, Photo ready and Complete, write a note.
+    /// already in an earlier file counts once, like Load All Students), with its counts. A separate window, not modal: the main
+    /// window stays usable while it is open (one at a time, see MainForm.ShowStudentGroups). Double-click a file, press Enter or
+    /// click View Students… to open its student list in a window of its own (<see cref="StudentListForm"/>, the second file
+    /// of this class, also not modal): copy Phone / Name (English) / NPIC-ID, tick Contacted, Photo ready and Complete, write a note.
+    /// A card saved in the RFID file (RFID tab) updates the page and the open list at once.
     /// The phone is the first column whose header names a phone: Phone, Phone Number, Tel, Mobile, Contact, ទូរស័ព្ទ…
     /// The checks and notes are saved in student-contacts.csv (<see cref="ContactLog"/>).
     /// The Find box takes an NPIC-ID, or the RFID card number a reader types when a card is tapped (rfid-cards.csv,
@@ -94,6 +96,9 @@ namespace NPIC_CARD_APP
             Subtitle = "Every Excel file with its students: double-click one to open its list";
             Glyph = Theme.IcoGroup;
             DimOwner = false;   // no dimmed overlay over the main window while this page is open
+            // A window of its own (opened with Show, see MainForm.ShowStudentGroups): on the taskbar, so the main window can
+            // come in front of it and back (Alt+Tab), e.g. to save RFID cards while the page stays open.
+            ShowInTaskbar = true;
             StartPosition = FormStartPosition.CenterParent;
             Rectangle work = Screen.FromPoint(Cursor.Position).WorkingArea;
             Size = new Size(Math.Min(960, work.Width), Math.Min(640, work.Height));
@@ -179,6 +184,42 @@ namespace NPIC_CARD_APP
             Controls.Add(footer);
 
             Reload();
+
+            // A card saved (or removed) in the RFID file updates the RFID numbers and the Complete locks at once.
+            RfidCardWriter.Saved += OnRfidSaved;
+            FormClosed += (s, e) => RfidCardWriter.Saved -= OnRfidSaved;
+        }
+
+        /// <summary>The student list window open over this page (see <see cref="OpenList"/>): told when the RFID numbers change.</summary>
+        private StudentListForm _openList;
+
+        /// <summary>The RFID file was written (any thread): read the card numbers again on the UI thread.</summary>
+        private void OnRfidSaved(object sender, EventArgs e)
+        {
+            if (IsDisposed || !IsHandleCreated) return;   // read in full when the page opens anyway
+            if (InvokeRequired)
+            {
+                try { BeginInvoke(new Action(() => OnRfidSaved(sender, e))); }
+                catch (InvalidOperationException) { /* the page closed meanwhile */ }
+                return;
+            }
+            RefreshRfids();
+        }
+
+        /// <summary>
+        /// Reads only the RFID file again and puts each student's card number in place (the same entries are in their file
+        /// and in All files), then updates the status and the open student list: its Complete boxes lock and unlock.
+        /// </summary>
+        private void RefreshRfids()
+        {
+            Dictionary<string, string> rfids = LoadRfids();
+            foreach (Entry e in _groups.Where(g => !g.IsTotal).SelectMany(g => g.Students))
+            {
+                string uid;
+                e.Rfid = e.Id.Length > 0 && rfids.TryGetValue(e.Id, out uid) ? uid : "";
+            }
+            UpdateStatus();
+            if (OpenList != null) OpenList.RfidsChanged();
         }
 
         protected override void OnShown(EventArgs e)
@@ -214,10 +255,20 @@ namespace NPIC_CARD_APP
         {
             Group current = SelectedGroup;
             string keep = current == null ? null : current.IsTotal ? "" : current.Name;
+            // An open student list shows the students read before: it is opened again on the new ones, with its search.
+            StudentListForm list = OpenList;
+            string listKeep = list == null ? null : list.Group.IsTotal ? "" : list.Group.Name;
+            string listSearch = list == null ? null : list.SearchText;
             Cursor = Cursors.WaitCursor;
             try { Read(); }
             finally { Cursor = Cursors.Default; }
             FillGroups(keep);
+
+            if (list == null) return;
+            Group again = _groups.FirstOrDefault(g => listKeep.Length == 0 ? g.IsTotal
+                                                      : !g.IsTotal && string.Equals(g.Name, listKeep, StringComparison.OrdinalIgnoreCase));
+            if (again != null && again.Error == null && _groups.Count > 1) OpenStudentList(again, listSearch, null);
+            else list.Close();   // the file is gone or cannot be read any more
         }
 
         private void Read()
@@ -335,6 +386,24 @@ namespace NPIC_CARD_APP
             foreach (string header in first.Columns.Keys)
                 if (IsPhoneHeader(header)) return header;
             return null;
+        }
+
+        /// <summary>
+        /// The student's phone as this page shows it: the first column whose header names a phone, formatted
+        /// (<see cref="FormatPhones"/>); "" when the list has no phone column or the cell is blank. Used by the Student Dashboard.
+        /// </summary>
+        internal static string PhoneOf(Student s)
+        {
+            if (s == null) return "";
+            foreach (KeyValuePair<string, string> c in s.Columns)
+                if (IsPhoneHeader(c.Key)) return FormatPhones(c.Value);
+            return "";
+        }
+
+        /// <summary>True when the student's list has a phone column (Phone, Tel, Mobile…), blank or not.</summary>
+        internal static bool HasPhoneColumn(Student s)
+        {
+            return s != null && s.Columns.Keys.Any(IsPhoneHeader);
         }
 
         /// <summary>True for a header that names a phone column: Phone, Phone Number, Tel, Mobile, Contact, ទូរស័ព្ទ…</summary>
@@ -455,15 +524,24 @@ namespace NPIC_CARD_APP
             }
         }
 
-        // ===================== Student list popup =====================
-        /// <summary>View Students… / double-click / Enter: the students of the selected file in their own popup (no overlay).</summary>
+        // ===================== Student list window =====================
+        /// <summary>View Students… / double-click / Enter: the students of the selected file in their own window.</summary>
         private void ShowStudentList()
         {
             OpenStudentList(SelectedGroup, null, null);
-            _groupGrid.Focus();
         }
 
-        /// <summary>The students of <paramref name="g"/> in their popup, searched for <paramref name="search"/> with <paramref name="select"/> selected.</summary>
+        /// <summary>The student list window open over this page, or null.</summary>
+        private StudentListForm OpenList
+        {
+            get { return _openList != null && !_openList.IsDisposed ? _openList : null; }
+        }
+
+        /// <summary>
+        /// The students of <paramref name="g"/> in their window, searched for <paramref name="search"/> with
+        /// <paramref name="select"/> selected. Not modal: the main window (the RFID tab…) and this page stay usable. One list
+        /// at a time: the same file brings its window to the front, another file takes its place (and its size and spot).
+        /// </summary>
         private void OpenStudentList(Group g, string search, Entry select)
         {
             if (g == null || _groups.Count <= 1) return;
@@ -472,10 +550,48 @@ namespace NPIC_CARD_APP
                 AppDialog.Show(this, g.Name + "\n\n" + g.Error, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            using (var form = new StudentListForm(this, g, search, select))
-                form.ShowDialog(this);
-            UpdateGroupCounts();
-            UpdateStatus();
+
+            StudentListForm open = OpenList;
+            if (open != null && open.Group == g)
+            {
+                open.ShowEntry(search, select);
+                return;
+            }
+            Rectangle? spot = open != null && open.WindowState == FormWindowState.Normal ? open.Bounds : (Rectangle?)null;
+            if (open != null) open.Close();
+
+            var form = new StudentListForm(this, g, search, select);
+            if (spot.HasValue)
+            {
+                form.StartPosition = FormStartPosition.Manual;
+                form.Bounds = spot.Value;
+            }
+            else PlaceOver(form, this);
+            form.FormClosed += (s, e) =>
+            {
+                if (_openList == form) _openList = null;
+                if (IsDisposed) return;
+                UpdateGroupCounts();
+                UpdateStatus();
+            };
+            _openList = form;
+            form.Show(this);   // owned: stays above this page, closes with it
+        }
+
+        /// <summary>
+        /// Centres <paramref name="form"/> over <paramref name="over"/> (a window shown with Show, where CenterParent does not
+        /// apply), kept inside the screen's working area.
+        /// </summary>
+        internal static void PlaceOver(Form form, Form over)
+        {
+            Rectangle area = over != null && over.Visible && over.WindowState != FormWindowState.Minimized
+                ? over.Bounds : Screen.FromPoint(Cursor.Position).WorkingArea;
+            Rectangle work = Screen.FromRectangle(area).WorkingArea;
+            int x = area.X + (area.Width - form.Width) / 2, y = area.Y + (area.Height - form.Height) / 2;
+            x = Math.Max(work.Left, Math.Min(x, work.Right - form.Width));
+            y = Math.Max(work.Top, Math.Min(y, work.Bottom - form.Height));
+            form.StartPosition = FormStartPosition.Manual;
+            form.Location = new Point(x, y);
         }
 
         // ===================== Find by NPIC-ID / RFID card =====================
@@ -509,9 +625,10 @@ namespace NPIC_CARD_APP
 
             // One student: search the list for the NPIC-ID (also right when the card number was typed); several: the text typed.
             bool one = found.Select(e => e.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1 && first.Id.Length > 0;
-            OpenStudentList(g, one ? first.Id : q, first);
-            _txtFind.Focus();
+            // The list window comes to the front with the student selected; the Find box keeps the text, selected, so the
+            // next card tapped here replaces it.
             _txtFind.SelectAll();
+            OpenStudentList(g, one ? first.Id : q, first);
         }
 
         /// <summary>Exact NPIC-ID / RFID matches first; when there are none, the ones that contain the text.</summary>

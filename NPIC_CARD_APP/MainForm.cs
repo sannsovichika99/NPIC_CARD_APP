@@ -105,6 +105,14 @@ namespace NPIC_CARD_APP
         private Label _lblPhone;                              // "● Phone connected: …" at the right of the status bar
         private Label _sumStudents, _sumSelected, _sumPrinted;   // summary line under the greeting
         private TableLayoutPanel _dashboard;
+
+        // Cards | Dashboard in the greeting row: the card preview with the student and print setup, or the Student
+        // Dashboard in the same place (made the first time it is shown).
+        private PillTabs _viewTabs;
+        private Panel _bodyHost;
+        private Control _cardsBody;
+        private StudentDashboardView _dashView;
+        private bool DashboardShown { get { return _dashView != null && _dashView.Visible; } }
         private bool _refreshOnActivate;   // photo folder opened in Explorer: re-read photos when the user comes back
 
         /// <summary>
@@ -355,6 +363,9 @@ namespace NPIC_CARD_APP
 
             // Report: fully paid students with / without a photo, read from the workbooks of the Excel Files folder.
             ToolStripMenuItem report = TopMenu("Report");
+            AddCommand(report, "Student Dashboard", Theme.IcoChart, ShowStudentDashboard, "Ctrl+Shift+6",
+                "Show charts of the students in the main window instead of the cards: by faculty, gender, degree, generation and age, fee status, photos, printed cards and card validity (Ctrl+Shift+6)");
+            report.DropDownItems.Add(new ToolStripSeparator());
             AddCommand(report, "Photo Report — All Files…", Theme.IcoReport, () => ShowStudentReport(StudentReportMode.AllFiles),
                 "Ctrl+Shift+1", "Fully paid students with and without a photo, over every Excel file together (Ctrl+Shift+1)");
             AddCommand(report, "Photo Report — By File…", StudentFileKind.Excel.Glyph, () => ShowStudentReport(StudentReportMode.ByFile),
@@ -541,7 +552,10 @@ namespace NPIC_CARD_APP
             grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));    // preview | student + printer
             grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 26f));    // status line
             grid.Controls.Add(BuildHeader(), 0, 0);
-            grid.Controls.Add(BuildBody(), 0, 1);
+            _bodyHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Margin = new Padding(0) };
+            _cardsBody = BuildBody();
+            _bodyHost.Controls.Add(_cardsBody);
+            grid.Controls.Add(_bodyHost, 0, 1);
             grid.Controls.Add(BuildStatusBar(), 0, 2);
             return grid;
         }
@@ -570,6 +584,16 @@ namespace NPIC_CARD_APP
             titles.Controls.Add(BuildSummary());
 
             header.Controls.Add(titles, 0, 0);
+
+            // Cards | Dashboard: what the space under the greeting shows.
+            header.ColumnCount = 2;
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _viewTabs = new PillTabs("Cards", "Dashboard") { Margin = new Padding(0) };
+            _tip.SetTip(_viewTabs, "Cards: the card preview, the student and the print setup  ·  Dashboard: charts of the students (Ctrl+Shift+6)");
+            _viewTabs.SelectedIndexChanged += (s, e) => ShowView(_viewTabs.SelectedIndex == 1);
+            var track = new RoundTrack { Anchor = AnchorStyles.Right, Margin = new Padding(0) };
+            track.Controls.Add(_viewTabs);
+            header.Controls.Add(track, 1, 0);
             return header;
         }
 
@@ -2033,6 +2057,7 @@ namespace NPIC_CARD_APP
         {
             _loaded = loaded ?? new List<Student>();
             _students = _dataFilter.Apply(_loaded);
+            RefreshDashboard();
             if (_dataFilter.Error != null)   // the loader's own status message follows: keep the error in the bell (and the bar)
                 _notices.Add(NoticeKind.Warning, Lang.T("SQL data filter error"),
                     Lang.T(string.Format("SQL data filter error: {0}", _dataFilter.Error.Replace("\n", "  "))), EditDataFilter);
@@ -2198,6 +2223,7 @@ namespace NPIC_CARD_APP
         {
             if (refresh) _dataFilter.Refresh();
             _students = _dataFilter.Apply(_loaded);
+            RefreshDashboard();
             ApplyFilter();
             UpdateStudentInfo();
             UpdatePreview();
@@ -3127,6 +3153,11 @@ namespace NPIC_CARD_APP
         // ===================== Full-screen preview =====================
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (DashboardShown)
+            {
+                if (_dashView.HandleKey(keyData)) return true;
+                if (keyData == Keys.Escape) { _viewTabs.SelectedIndex = 0; return true; }
+            }
             switch (keyData)
             {
                 case Keys.F1: ShowHelp(_students.Count == 0 ? HelpForm.Page.QuickStart : HelpForm.Page.Overview); return true;
@@ -3166,6 +3197,7 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Shift | Keys.D3: ShowStudentReport(StudentReportMode.ByFaculty); return true;
                 case Keys.Control | Keys.Shift | Keys.D4: ShowStudentGroups(); return true;
                 case Keys.Control | Keys.Shift | Keys.D5: ShowCardStock(); return true;
+                case Keys.Control | Keys.Shift | Keys.D6: ShowStudentDashboard(); return true;
                 case Keys.Control | Keys.Shift | Keys.M: ShowMobileLink(); return true;
                 case Keys.Control | Keys.Shift | Keys.I: ShowHelp(HelpForm.Page.SystemInfo); return true;
                 case Keys.Control | Keys.U: ShowUpdates(); return true;
@@ -3956,11 +3988,76 @@ namespace NPIC_CARD_APP
                 form.ShowDialog(this);
         }
 
-        /// <summary>Report menu: the students of each workbook of the Excel Files folder, to copy their phone, English name or NPIC-ID.</summary>
+        /// <summary>
+        /// Report → Student Dashboard: charts of the students the app works with (the loaded list after the SQL data filter),
+        /// or of every workbook of the Excel Files folder.
+        /// </summary>
+        private void ShowStudentDashboard()
+        {
+            _viewTabs.SelectedIndex = DashboardShown ? 0 : 1;   // the command switches back to the cards when it is shown
+        }
+
+        /// <summary>
+        /// Shows the Student Dashboard (true) or the card preview with the student and print setup (false) under the
+        /// greeting. The dashboard reads the list, photos and print history again each time it is shown.
+        /// </summary>
+        private void ShowView(bool dashboard)
+        {
+            if (dashboard && _dashView == null)
+            {
+                _dashView = new StudentDashboardView(_settings) { Dock = DockStyle.Fill, Visible = false };
+                _bodyHost.Controls.Add(_dashView);
+            }
+            _bodyHost.SuspendLayout();
+            if (dashboard)
+            {
+                _dashView.Visible = true;
+                _cardsBody.Visible = false;
+                _dashView.ShowStudents(_students);
+            }
+            else
+            {
+                _cardsBody.Visible = true;
+                if (_dashView != null) _dashView.Visible = false;
+            }
+            _bodyHost.ResumeLayout(true);
+            if (_viewTabs.SelectedIndex != (dashboard ? 1 : 0)) _viewTabs.SelectedIndex = dashboard ? 1 : 0;
+        }
+
+        /// <summary>The list the app works with changed (loaded, or the SQL data filter): an open dashboard follows it.</summary>
+        private void RefreshDashboard()
+        {
+            if (DashboardShown) _dashView.ShowStudents(_students);
+        }
+
+        /// <summary>Student Groups by File while it is open (a separate window), or null.</summary>
+        private StudentGroupsForm _studentGroups;
+
+        /// <summary>
+        /// Report menu: the students of each workbook of the Excel Files folder, to copy their phone, English name or NPIC-ID.
+        /// A separate window, not modal, so cards can be saved on the RFID tab while it is open; one at a time (opening it
+        /// again brings it to the front). It closes with the main window.
+        /// </summary>
         private void ShowStudentGroups()
         {
-            using (var form = new StudentGroupsForm(_settings))
-                form.ShowDialog(this);
+            if (_studentGroups != null && !_studentGroups.IsDisposed)
+            {
+                if (_studentGroups.WindowState == FormWindowState.Minimized) _studentGroups.WindowState = FormWindowState.Normal;
+                _studentGroups.Activate();
+                return;
+            }
+
+            var form = new StudentGroupsForm(_settings);
+            StudentGroupsForm.PlaceOver(form, this);
+            FormClosedEventHandler closeWithMain = (s, e) => { if (!form.IsDisposed) form.Close(); };
+            FormClosed += closeWithMain;
+            form.FormClosed += (s, e) =>
+            {
+                FormClosed -= closeWithMain;
+                if (_studentGroups == form) _studentGroups = null;
+            };
+            _studentGroups = form;
+            form.Show();   // not owned: the main window can come in front of it
         }
 
         /// <summary>Report → Card Stock: lanyards, holders and cards in stock, and the cards the students received.</summary>

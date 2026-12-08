@@ -368,6 +368,87 @@ namespace NPIC_CARD_APP
             A("Lanyards, holders or cards damaged or lost", "ខ្សែរកាត សំបកកាត ឬកាត ដែលខូច ឬបាត់");
             A("How many damaged or lost", "ចំនួនខូច ឬបាត់");
             A("Take Out", "ដកចេញ");
+
+            // ---- Student Dashboard (StudentDashboardForm, DashboardChart) ----
+            A("Student Dashboard", "ផ្ទាំងវិភាគនិស្សិត");
+            A("Show charts of the students in the main window instead of the cards: by faculty, gender, degree, generation and age, fee status, photos, printed cards and card validity (Ctrl+Shift+6)",
+                "បង្ហាញក្រាហ្វិកនិស្សិតក្នុងផ្ទាំងមេ ជំនួសកាត៖ តាមមហាវិទ្យាល័យ ភេទ កម្រិត ជំនាន់ និងអាយុ ស្ថានភាពបង់ថ្លៃ រូបថត កាតដែលបានបោះពុម្ព និងសុពលភាពកាត (Ctrl+Shift+6)");
+            A("Cards: the card preview, the student and the print setup  ·  Dashboard: charts of the students (Ctrl+Shift+6)",
+                "កាត៖ មើលកាតជាមុន និស្សិត និងការកំណត់បោះពុម្ព  ·  ផ្ទាំងវិភាគ៖ ក្រាហ្វិកនិស្សិត (Ctrl+Shift+6)");
+            A("Loaded list", "បញ្ជីដែលបានផ្ទុក");
+            A("All Excel files", "ឯកសារ Excel ទាំងអស់");
+            A("Loaded list: the students loaded in the main window  ·  All Excel files: every Excel file of the Excel folder as one list",
+                "បញ្ជីដែលបានផ្ទុក៖ និស្សិតដែលបានផ្ទុកក្នុងផ្ទាំងមេ  ·  ឯកសារ Excel ទាំងអស់៖ ឯកសារ Excel ទាំងអស់នៃថត Excel ជាបញ្ជីតែមួយ");
+            A("Show Everyone", "បង្ហាញទាំងអស់");
+            A("All faculties", "មហាវិទ្យាល័យទាំងអស់");
+            A("All generations", "ជំនាន់ទាំងអស់");
+            A("The list loaded in the main window: {0} students", "បញ្ជីដែលបានផ្ទុកក្នុងផ្ទាំងមេ៖ និស្សិត {0} នាក់");
+            A("Every Excel file of the Excel folder: {0} students", "ឯកសារ Excel ទាំងអស់នៃថត Excel៖ និស្សិត {0} នាក់");
+            A("showing {0}", "បង្ហាញ {0}");
+            A("{0} Excel file(s) read from {1}", "បានអានឯកសារ Excel {0} ពី {1}");
+            A("{0} file(s) could not be read", "ឯកសារ {0} មិនអាចអានបាន");
+            A("No student list is loaded: choose All Excel files, or load a list first (Ctrl+L)",
+                "មិនទាន់មានបញ្ជីនិស្សិតដែលបានផ្ទុកទេ៖ សូមជ្រើស ឯកសារ Excel ទាំងអស់ ឬផ្ទុកបញ្ជីជាមុនសិន (Ctrl+L)");
+            A("No photo folder set: nobody counts as having a photo", "មិនទាន់កំណត់ថតរូបថត៖ គ្មាននរណារាប់ថាមានរូបថតទេ");
+            A("No photo folder set", "មិនទាន់កំណត់ថតរូបថត");
+            A("No fee_status column", "គ្មានជួរឈរ fee_status");
+            A("{0} male  ·  {1} female", "ប្រុស {0}  ·  ស្រី {1}");
+            A("{0} of students", "{0} នៃនិស្សិត");
+            A("{0} of all", "{0} នៃទាំងអស់");
+            A("Click to show only these students", "ចុចដើម្បីបង្ហាញតែនិស្សិតទាំងនេះ");
+            A("Students by faculty", "និស្សិតតាមមហាវិទ្យាល័យ");
+            A("By gender  ·  click a faculty to show only it", "តាមភេទ  ·  ចុចលើមហាវិទ្យាល័យដើម្បីបង្ហាញតែវា");
+            A("students", "និស្សិត");
+            A("Not given", "មិនបានបញ្ជាក់");
+            A("Other ({0} faculties)", "ផ្សេងៗ ({0} មហាវិទ្យាល័យ)");
+            A("Fully paid {0}  ·  with photo {1}  ·  printed {2}", "បានបង់ពេញ {0}  ·  មានរូបថត {1}  ·  បានបោះពុម្ព {2}");
+            A("Card progress", "ដំណើរការកាត");
+            A("How far the students are on the way to a card", "ដំណាក់កាលរបស់និស្សិតឆ្ពោះទៅទទួលកាត");
+            A("All students", "និស្សិតទាំងអស់");
+            A("Paid with photo", "បានបង់ និងមានរូបថត");
+            A("Ready for a card", "រួចរាល់សម្រាប់កាត");
+            A("Ready, not printed", "រួចរាល់ តែមិនទាន់បោះពុម្ព");
+            A("Paid with photo, card not printed yet", "បានបង់ និងមានរូបថត តែកាតមិនទាន់បោះពុម្ព");
+            A("The front side is in the print history", "ផ្នែកមុខមាននៅក្នុងប្រវត្តិបោះពុម្ព");
+            A("As written in the fee_status column", "តាមអ្វីដែលសរសេរក្នុងជួរឈរ fee_status");
+            A("This list has no fee_status column", "បញ្ជីនេះគ្មានជួរឈរ fee_status ទេ");
+            A("(Blank)", "(ទទេ)");
+            A("Other", "ផ្សេងៗ");
+            A("Students by degree", "និស្សិតតាមកម្រិត");
+            A("(No degree)", "(គ្មានកម្រិត)");
+            A("Students by generation", "និស្សិតតាមជំនាន់");
+            A("Click a generation to show only it", "ចុចលើជំនាន់ដើម្បីបង្ហាញតែវា");
+            A("(No generation)", "(គ្មានជំនាន់)");
+            A("Age", "អាយុ");
+            A("Years old today", "អាយុគិតត្រឹមថ្ងៃនេះ");
+            A("Years old today  ·  {0} without a valid date of birth", "អាយុគិតត្រឹមថ្ងៃនេះ  ·  {0} នាក់គ្មានថ្ងៃខែឆ្នាំកំណើតត្រឹមត្រូវ");
+            A("No date of birth in this list", "បញ្ជីនេះគ្មានថ្ងៃខែឆ្នាំកំណើតទេ");
+            A("Card validity", "សុពលភាពកាត");
+            A("By the end date on the card, today {0}", "តាមថ្ងៃផុតកំណត់លើកាត ថ្ងៃនេះ {0}");
+            A("Valid", "នៅមានសុពលភាព");
+            A("Ends within {0} days", "ផុតកំណត់ក្នុងរយៈពេល {0} ថ្ងៃ");
+            A("No end date", "គ្មានថ្ងៃផុតកំណត់");
+            A("No end date in this list", "បញ្ជីនេះគ្មានថ្ងៃផុតកំណត់ទេ");
+            A("Save the numbers of every chart as an Excel workbook, one sheet per chart (Ctrl+S)",
+                "រក្សាទុកលេខនៃក្រាហ្វិកនីមួយៗជាឯកសារ Excel មួយសន្លឹកក្នុងមួយក្រាហ្វិក (Ctrl+S)");
+            A("Export the student dashboard", "នាំចេញផ្ទាំងវិភាគនិស្សិត");
+            A("Student dashboard", "ផ្ទាំងវិភាគនិស្សិត");
+            A("Measure", "រង្វាស់");
+            A("Share", "ភាគរយ");
+            A("The RFID file changed: the RFID cards are read again.", "ឯកសារ RFID បានផ្លាស់ប្តូរ៖ បានអានកាត RFID ម្តងទៀត។");
+            A("Student follow-up", "ការតាមដាននិស្សិត");
+            A("The checks of Report → Student Groups by File", "ការធីកក្នុង របាយការណ៍ → ក្រុមនិស្សិតតាមឯកសារ");
+            A("A number in the Phone / Tel / Mobile column", "មានលេខក្នុងជួរឈរ Phone / Tel / Mobile");
+            A("No phone column (Phone, Tel, Mobile…) in this list", "បញ្ជីនេះគ្មានជួរឈរលេខទូរស័ព្ទ (Phone, Tel, Mobile…)");
+            A("In the photo folder, or ticked by hand", "មានក្នុងថតរូបថត ឬបានធីកដោយដៃ");
+            A("The card number is in the RFID file", "លេខកាតមានក្នុងឯកសារ RFID");
+            A("Everything done: ticked by hand", "រួចរាល់ទាំងអស់៖ បានធីកដោយដៃ");
+            A("Students by Excel file", "និស្សិតតាមឯកសារ Excel");
+            A("How far each file is: complete, contacted, not contacted yet", "ដំណាក់កាលនៃឯកសារនីមួយៗ៖ បានបញ្ចប់ បានទាក់ទង មិនទាន់ទាក់ទង");
+            A("Choose All Excel files to see each file", "ជ្រើស ឯកសារ Excel ទាំងអស់ ដើម្បីមើលឯកសារនីមួយៗ");
+            A("Contacted, not complete", "បានទាក់ទង តែមិនទាន់បញ្ចប់");
+            A("Other ({0} files)", "ផ្សេងៗ ({0} ឯកសារ)");
+            A("With phone {0}  ·  photo ready {1}  ·  RFID card {2}", "មានលេខទូរស័ព្ទ {0}  ·  រូបថតរួចរាល់ {1}  ·  កាត RFID {2}");
         }
     }
 }
