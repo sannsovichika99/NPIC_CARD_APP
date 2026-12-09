@@ -207,6 +207,9 @@ namespace NPIC_CARD_APP
             A("Students loaded", "បានផ្ទុកនិស្សិត");
             A("Photos downloaded", "បានទាញយករូបថត");
             A("RFID card saved", "បានរក្សាទុកកាត RFID");
+            A("Copied to the clipboard. Paste it in the sheet (Ctrl+V).", "បានចម្លងទៅក្ដារតម្បៀតខ្ទាស់។ បិទភ្ជាប់វាក្នុងសន្លឹក (Ctrl+V)។");
+            A("Copy the row and paste it in the sheet.", "ចម្លងជួរនេះ ហើយបិទភ្ជាប់វាក្នុងសន្លឹក។");
+            A("Could not copy: the clipboard is in use. Try again.", "មិនអាចចម្លងបានទេ៖ ក្ដារតម្បៀតខ្ទាស់កំពុងប្រើ។ សូមព្យាយាមម្ដងទៀត។");
             A("Settings imported", "បាននាំចូលការកំណត់");
             A("Card design saved", "បានរក្សាទុកការរចនាកាត");
 

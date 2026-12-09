@@ -4353,12 +4353,16 @@ namespace NPIC_CARD_APP
                             : "saved";
                 SetStatus("RFID card " + uid + " saved for " + Describe(s) + ".");
                 _txtRfid.Clear();
+                string copyRow = RfidCopyRow(s, uid, gen, when);   // before the student leaves the list
 
                 // The card is done: take the student off the list and go on to the next one.
                 bool removed = RemoveFromList(s);
                 ShowRfidResult("✓ " + s.StudentId + (gen.Length > 0 ? " (" + Lang.F("Gen. {0}", gen) + ")" : "") + ": " + what + " " + uid +
                                "  (" + DateTime.Now.ToString("HH:mm:ss") + ")" +
                                (removed ? "  ·  removed from the list" : ""), Success);
+
+                // The student's row for the card register sheet: on the clipboard and shown to copy again.
+                ShowRfidCopyRow(s, copyRow);
             }
             catch (Exception ex)
             {
