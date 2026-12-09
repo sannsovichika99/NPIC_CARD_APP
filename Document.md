@@ -1,3 +1,57 @@
+### v1.0.1.6
+
+Release date: not released yet
+
+This version adds Enroll Student, to type in a new student with their photo, a Student Dashboard with charts of the students, and Card Stock, to count the lanyards, holders and cards. It also adds vertical cards to the Card Designer, the generation (gen_no) to the RFID file, and finding a student in Student Groups by File by tapping their RFID card.
+
+## Feature
+* Enroll Student… (Data menu, Ctrl+Shift+S): type in a new student with their photo. They are added to the Other Students list (Other Students.xlsx in the Excel folder)
+* Enroll Student: Next ID fills in the NPIC-ID after the last one of the workbook. A Khmer or an English name is needed. Dates can be typed as 15-Mar-2007 or 15/03/2007
+* Enroll Student: click the photo box or drop a .jpg / .png file on it. The photo is copied into the Photo Folder as {NPIC-ID}, and Card Studio asks before it replaces a photo that is already there
+* Enroll Student: faculty, degree, generation, card dates and fee status stay filled in for the next student. Enroll (Enter) saves the student and starts the next one
+* Enroll Student: Edit Student… (Ctrl+E) changes the details or photo of a student of Other Students, and Delete… removes one. The photo of a deleted student is kept
+* When Other Students.xlsx is the list loaded in the main window, it is read again after enrolling, so the new students can be printed straight away
+* Each workspace gets an empty Other Students.xlsx in its Excel folder the first time Card Studio starts there
+* Student Dashboard (Report menu, Ctrl+Shift+6, or the new Cards | Dashboard switch beside the greeting): charts of the students in the main window instead of the cards. Esc goes back to the cards
+* Dashboard charts: students by faculty and gender, card progress (paid with photo, ready, printed), fee status, degree, generation, age, card validity, student follow-up and students by Excel file
+* Dashboard: show the loaded list (after the SQL Data Filter) or All Excel files, and choose a faculty and a generation. Click a bar to show only those students
+* Dashboard: Export (Ctrl+S) saves the numbers of every chart as an Excel workbook, one sheet per chart. The charts follow new RFID cards and the ticks of Student Groups by File as they change
+* Card Stock… (Report menu, Ctrl+Shift+5): the card lanyards, card holders, blank cards, back-printed cards and finished cards in stock, every change, and the cards the students received
+* Card Stock: Add Stock… (Ctrl+N), Print Backs… (Ctrl+B, blank cards become back-printed cards), Stock Count… (Ctrl+K, set an item to the number counted by hand), Lost Stock… (Ctrl+L, damaged or lost) and Delete Change (Del)
+* Card Received: ticking Complete in Student Groups by File asks what the student received. A back-printed card and the chosen lanyard and holder are taken out of the stock. Clearing Complete puts them back
+* The stock is kept in card-stock.csv in the workspace data folder, and is in its backups
+* Card Designer: a design can be Horizontal (84.6 × 54 mm) or Vertical (54 × 84.6 mm). The front and back turn together, and the elements are moved onto the turned card (Ctrl+Z undoes it)
+* A vertical design is shown standing in Card Template, Preview & PDF and the PDF Designer, and prints upright whichever way the card lies in the tray
+* RFID tab: a gen_no box beside the card number. It is filled from the selected student; type it when the student list has none, and it is kept for the next students without one. gen_no is saved with the card in the RFID file
+* RFID tab: after a card is saved, the student's row for the card register sheet is put on the clipboard and shown to copy again. Paste it in Excel or Google Sheets (Ctrl+V), one value per cell
+* RFID Cards: show one generation, or only the cards saved in a period (Today, Yesterday, Last 7 days, Last 30 days, This month, Last month, or two days picked on a calendar)
+* RFID Cards: group the rows by saved date or by generation. Click a group heading, or press Space on it, to collapse or expand it. Each generation shows how many of its students have no card yet
+* Student Groups by File: Find (Ctrl+F) takes an NPIC-ID, or the number of an RFID card tapped on the reader, and opens the student's list with the student selected
+* Student Groups by File is now a window of its own, so the main window can come in front of it, for example to save RFID cards while it stays open
+* Student Groups: the search also finds RFID card numbers, with or without ":" or "-"
+* Student Groups: Copy Student Info copies the details for Telegram, with the Khmer labels in bold, the NPIC-ID in monospace and the phone as a +855 link. Copy Full Info (Ctrl+Shift+C) copies every Excel column, the RFID card, photo, ticks and note
+* Student Groups: phone numbers are shown as 012 345 678 or 096 123 4567, and a 0 dropped by Excel is put back
+* PDF Designer: {FilterMale} and {FilterFemale} count the male and female students after Data ▾ › Filter and the SQL filter
+* PDF Designer: a new ribbon toolbar, with large buttons for Design, Text, Table, Picture, Card and the other tools
+* Settings & Help: Dim Behind Popups (on by default). Turn it off to keep the windows behind a popup fully visible. It applies right away
+* Khmer translations for all of the above
+
+## Change
+* Student Groups: a student can be marked Complete only once Contacted and Photo ready are ticked and the RFID card is saved. The greyed-out box says what is still missing
+* The RFID file has a new gen_no column. A Generation or Gen column made in Excel is used instead, and a gen_no typed in Excel is kept when none is given
+* Popup windows keep a thin border at the top, like on the other three sides
+
+## Known issue
+* Enroll Student cannot change an old .xls workbook, nor one that is open in Excel. Save it as .xlsx, or close it in Excel, first
+* When a student is deleted from a sheet with formulas or merged cells, their row is left empty instead of removed
+* Other Students.xlsx is made once per workspace: if it is deleted or renamed, it does not come back
+* The register row copied on the RFID tab always has "Done" three times, the fee "20,000 R" and "Student Paid". Correct them in the sheet when they differ
+* The built-in designs (Classic, Modern, Minimal and Ribbon) are always horizontal. Only Card Designer designs can be vertical
+* Students marked Complete before this version are counted as having received a card, a lanyard and a holder
+* The user guide (F1) does not explain Enroll Student, the Student Dashboard, Card Stock, vertical cards or the RFID Cards filters yet
+
+---
+
 ### v1.0.1.5
 
 Release date: not released yet
