@@ -353,9 +353,9 @@ namespace NPIC_CARD_APP.Rendering
             using (var brush = new SolidBrush(WatermarkText))
             {
                 int row = 0;
-                for (float y = -4f; y < CardHeightMm + 6f; y += 10f, row++)
+                for (float y = -4f; y < CanvasHeightMm + 6f; y += 10f, row++)
                 {
-                    for (float x = -6f + (row % 2) * 7.5f; x < CardWidthMm + 6f; x += 15f)
+                    for (float x = -6f + (row % 2) * 7.5f; x < CanvasWidthMm + 6f; x += 15f)
                     {
                         GraphicsState state = g.Save();
                         g.TranslateTransform(MmToPx(x), MmToPx(y));
@@ -645,8 +645,8 @@ namespace NPIC_CARD_APP.Rendering
 
         private static Bitmap CreateCanvas()
         {
-            int w = (int)Math.Round(MmToPx(CardWidthMm));
-            int h = (int)Math.Round(MmToPx(CardHeightMm));
+            int w = (int)Math.Round(MmToPx(CanvasWidthMm));
+            int h = (int)Math.Round(MmToPx(CanvasHeightMm));
             var bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb); // 24bpp: GDI text needs no alpha
             bmp.SetResolution(CurrentDpi, CurrentDpi);
             using (Graphics g = Graphics.FromImage(bmp))
@@ -681,6 +681,18 @@ namespace NPIC_CARD_APP.Rendering
         [ThreadStatic] private static float _dpiOverride;
 
         private static float CurrentDpi { get { return _dpiOverride > 0f ? _dpiOverride : Dpi; } }
+
+        /// <summary>
+        /// True while a vertical (standing, 54 x 84.6 mm) custom design is drawn: the bitmap is then taller than wide.
+        /// The built-in templates are always horizontal. Per thread, like <see cref="_dpiOverride"/>.
+        /// </summary>
+        [ThreadStatic] private static bool _vertical;
+
+        /// <summary>Width of the card being drawn, in mm.</summary>
+        private static float CanvasWidthMm { get { return _vertical ? CardHeightMm : CardWidthMm; } }
+
+        /// <summary>Height of the card being drawn, in mm.</summary>
+        private static float CanvasHeightMm { get { return _vertical ? CardWidthMm : CardHeightMm; } }
 
         private static float MmToPx(float mm) { return mm * CurrentDpi / 25.4f; }
 

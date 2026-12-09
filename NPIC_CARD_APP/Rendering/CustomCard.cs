@@ -14,8 +14,8 @@ namespace NPIC_CARD_APP.Rendering
 {
     // =========================================================================
     // Custom card design (Card Designer…). Saved to %AppData%\NPIC_CARD_APP\custom-card.xml, printed with the
-    // "Custom" card template. Positions and sizes are in millimetres on the 84.6 x 54 mm card; elements are drawn
-    // in list order (the last one is on top).
+    // "Custom" card template. Positions and sizes are in millimetres on the 84.6 x 54 mm card (54 x 84.6 mm when the
+    // design is Vertical); elements are drawn in list order (the last one is on top).
     // =========================================================================
 
     public enum CardFontFamily
@@ -29,6 +29,15 @@ namespace NPIC_CARD_APP.Rendering
     }
 
     public enum CardTextAlign { Left, Center, Right }
+
+    /// <summary>Which way a custom design stands. The front and the back always turn together.</summary>
+    public enum CardDesignOrientation
+    {
+        /// <summary>Lying card: 84.6 mm wide x 54 mm high (the usual ID card).</summary>
+        Horizontal,
+        /// <summary>Standing card: 54 mm wide x 84.6 mm high (badge / lanyard card).</summary>
+        Vertical
+    }
 
     /// <summary>Data printed by a <see cref="FieldElement"/>. Student fields print empty on the back (same for every student).</summary>
     public enum CardField
@@ -439,6 +448,31 @@ namespace NPIC_CARD_APP.Rendering
         [Browsable(false), XmlElement("BackgroundColor")]
         public string BackgroundColorHex { get { return CardElement.ToHex(BackgroundColor); } set { BackgroundColor = CardElement.FromHex(value); } }
 
+        /// <summary>
+        /// The card's orientation, shown with the side's properties. It belongs to the whole design (saved there, not per side):
+        /// changing it here turns the front and the back together.
+        /// </summary>
+        [Category("Card side"), DisplayName("Orientation"),
+         Description("Horizontal = lying card, 84.6 mm wide x 54 mm high. Vertical = standing card, 54 mm wide x 84.6 mm high. " +
+                     "The front and the back always turn together."), XmlIgnore]
+        public CardDesignOrientation Orientation
+        {
+            get { return Owner != null ? Owner.Orientation : CardDesignOrientation.Horizontal; }
+            set { if (Owner != null) Owner.Orientation = value; }
+        }
+
+        /// <summary>The design this side belongs to (set by <see cref="CustomCardDesign"/>); never saved.</summary>
+        [Browsable(false), XmlIgnore]
+        public CustomCardDesign Owner { get; internal set; }
+
+        /// <summary>Width of the card in mm (84.6, or 54 when the design is vertical).</summary>
+        [Browsable(false), XmlIgnore]
+        public float WidthMm { get { return Owner != null ? Owner.WidthMm : CardRenderer.CardWidthMm; } }
+
+        /// <summary>Height of the card in mm (54, or 84.6 when the design is vertical).</summary>
+        [Browsable(false), XmlIgnore]
+        public float HeightMm { get { return Owner != null ? Owner.HeightMm : CardRenderer.CardHeightMm; } }
+
         [Browsable(false)]
         public List<CardElement> Elements { get; set; }
     }
@@ -467,8 +501,34 @@ namespace NPIC_CARD_APP.Rendering
         /// <summary>Last save (local time); newest designs are listed first.</summary>
         public DateTime Modified { get; set; }
 
-        public CardSideDesign Front { get; set; }
-        public CardSideDesign Back { get; set; }
+        /// <summary>Lying (84.6 x 54 mm) or standing (54 x 84.6 mm) card. Older files have no value: Horizontal.</summary>
+        [DefaultValue(CardDesignOrientation.Horizontal)]
+        public CardDesignOrientation Orientation { get; set; }
+
+        [XmlIgnore]
+        public bool IsVertical { get { return Orientation == CardDesignOrientation.Vertical; } }
+
+        /// <summary>Card width in mm for this design's orientation.</summary>
+        [XmlIgnore]
+        public float WidthMm { get { return IsVertical ? CardRenderer.CardHeightMm : CardRenderer.CardWidthMm; } }
+
+        /// <summary>Card height in mm for this design's orientation.</summary>
+        [XmlIgnore]
+        public float HeightMm { get { return IsVertical ? CardRenderer.CardWidthMm : CardRenderer.CardHeightMm; } }
+
+        private CardSideDesign _front, _back;
+
+        public CardSideDesign Front
+        {
+            get { return _front; }
+            set { _front = value; if (value != null) value.Owner = this; }
+        }
+
+        public CardSideDesign Back
+        {
+            get { return _back; }
+            set { _back = value; if (value != null) value.Owner = this; }
+        }
     }
 
     /// <summary>NPIC colours used by the starter design and as defaults.</summary>
@@ -711,8 +771,8 @@ namespace NPIC_CARD_APP.Rendering
 
         private static CustomCardDesign Normalize(CustomCardDesign d)
         {
-            if (d.Front == null) d.Front = new CardSideDesign();
-            if (d.Back == null) d.Back = new CardSideDesign();
+            d.Front = d.Front ?? new CardSideDesign();   // the setters also tie each side to its design (Owner)
+            d.Back = d.Back ?? new CardSideDesign();
             if (d.Front.Elements == null) d.Front.Elements = new List<CardElement>();
             if (d.Back.Elements == null) d.Back.Elements = new List<CardElement>();
             d.Front.Elements.RemoveAll(e => e == null);

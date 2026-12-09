@@ -354,7 +354,11 @@ namespace NPIC_CARD_APP
         private static List<KeyValuePair<Bitmap, RectangleF>> LayoutCards(List<Bitmap> cards, Rectangle area)
         {
             int n = cards.Count;
-            float ratio = CardRenderer.CardWidthMm / CardRenderer.CardHeightMm;
+            // Width : height of the card images (a vertical custom design gives standing cards)
+            Bitmap first = cards.Find(c => c != null);
+            float ratio = first != null && first.Height > first.Width
+                ? CardRenderer.CardHeightMm / CardRenderer.CardWidthMm
+                : CardRenderer.CardWidthMm / CardRenderer.CardHeightMm;
 
             float wSideBySide = Math.Min((area.Width - Gap * (n - 1)) / (float)n, area.Height * ratio);
             float wStacked = Math.Min(area.Width, (area.Height - Gap * (n - 1)) / (float)n * ratio);
@@ -381,7 +385,7 @@ namespace NPIC_CARD_APP
         /// <summary>Card with real CR80 rounded corners (3.18 mm), a soft shadow and optionally the mm grid.</summary>
         private static void DrawCard(Graphics g, Bitmap card, RectangleF rect, bool showGrid)
         {
-            float radius = rect.Width * 3.18f / CardRenderer.CardWidthMm;
+            float radius = Math.Max(rect.Width, rect.Height) * 3.18f / CardRenderer.CardWidthMm;   // long side = 84.6 mm
 
             for (int i = 3; i >= 1; i--)
             {

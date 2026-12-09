@@ -281,6 +281,14 @@ namespace NPIC_CARD_APP
             A("Built-in picture, or CustomFile to use the picture chosen in File. Signature = the director signature from Card Text.",
                 "រូបភាពមានស្រាប់ ឬ ឯកសារផ្ទាល់ខ្លួន ដើម្បីប្រើរូបភាពដែលបានជ្រើសក្នុង ឯកសារ។ ហត្ថលេខា = ហត្ថលេខានាយកពីអត្ថបទលើកាត។");
             A("Colour of the whole side, under every element.", "ពណ៌នៃផ្នែកទាំងមូល នៅក្រោមធាតុទាំងអស់។");
+            A("Horizontal = lying card, 84.6 mm wide x 54 mm high. Vertical = standing card, 54 mm wide x 84.6 mm high. " +
+              "The front and the back always turn together.",
+                "ផ្ដេក = កាតដេក ទទឹង 84.6 mm x កម្ពស់ 54 mm។ បញ្ឈរ = កាតឈរ ទទឹង 54 mm x កម្ពស់ 84.6 mm។ " +
+                "ផ្នែកមុខ និងផ្នែកក្រោយ តែងតែបង្វិលជាមួយគ្នា។");
+            A("The card is now vertical (54 x 84.6 mm), front and back. Elements were moved onto it: arrange them, or Ctrl+Z to undo.",
+                "ឥឡូវកាតជាបញ្ឈរ (54 x 84.6 mm) ទាំងផ្នែកមុខ និងផ្នែកក្រោយ។ ធាតុត្រូវបានផ្លាស់ទីមកលើវា៖ រៀបចំវា ឬចុច Ctrl+Z ដើម្បីត្រឡប់វិញ។");
+            A("The card is now horizontal (84.6 x 54 mm), front and back. Elements were moved onto it: arrange them, or Ctrl+Z to undo.",
+                "ឥឡូវកាតជាផ្ដេក (84.6 x 54 mm) ទាំងផ្នែកមុខ និងផ្នែកក្រោយ។ ធាតុត្រូវបានផ្លាស់ទីមកលើវា៖ រៀបចំវា ឬចុច Ctrl+Z ដើម្បីត្រឡប់វិញ។");
             A("Data printed here. Student fields come from the student list; Issue lines, Director, Address, Email and Website from Card Text. " +
               "Custom = any column of the student list, named in Column. On the back, student fields print empty (the back is the same for every student).",
                 "ទិន្នន័យដែលបោះពុម្ពនៅទីនេះ។ វាលនិស្សិតមកពីបញ្ជីនិស្សិត បន្ទាត់ចេញប័ណ្ណ នាយក អាសយដ្ឋាន អ៊ីមែល និងគេហទំព័រ មកពីអត្ថបទលើកាត។ " +
@@ -351,6 +359,7 @@ namespace NPIC_CARD_APP
             A("StudentQr", "QR និស្សិត");
             A("BackQr", "QR ផ្នែកក្រោយ");
             A("CustomText", "អត្ថបទផ្ទាល់ខ្លួន");
+            A("Vertical", "បញ្ឈរ");   // Orientation (Horizontal is in Khmer.Main)
             A("Rectangle", "ចតុកោណ");
             A("Ellipse", "អេលីប");
             A("Label size (pt)", "ទំហំស្លាក (pt)");

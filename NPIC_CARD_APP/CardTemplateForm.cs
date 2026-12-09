@@ -512,10 +512,23 @@ namespace NPIC_CARD_APP
             return cardWidthPx * 3.18f / CardRenderer.CardWidthMm;
         }
 
+        /// <summary>
+        /// The part of a landscape card frame that a card image fills: the frame itself, or for a vertical (standing) design a
+        /// centred upright card as tall as the frame.
+        /// </summary>
+        internal static RectangleF FitCard(Bitmap image, RectangleF r)
+        {
+            if (image == null || image.Height <= image.Width || r.Height <= 0f) return r;
+            float h = r.Height, w = Math.Min(r.Width, h * image.Width / image.Height);
+            h = w * image.Height / image.Width;
+            return new RectangleF(r.X + (r.Width - w) / 2f, r.Y + (r.Height - h) / 2f, w, h);
+        }
+
         /// <summary>Card image with rounded corners and a hairline edge (an empty grey card when image is null).</summary>
         internal static void DrawCard(Graphics g, Bitmap image, RectangleF r)
         {
-            using (GraphicsPath path = Theme.RoundRect(r, CornerRadius(r.Width)))
+            r = FitCard(image, r);
+            using (GraphicsPath path = Theme.RoundRect(r, CornerRadius(Math.Max(r.Width, r.Height))))
             {
                 if (image != null)
                 {
@@ -730,9 +743,9 @@ namespace NPIC_CARD_APP
         private static void DrawSide(Graphics g, Bitmap image, string label, RectangleF r, float labelH)
         {
             // Soft drop shadow so the white card stands out from the light background
-            var shadow = r;
+            var shadow = CardTemplateForm.FitCard(image, r);
             shadow.Offset(0f, 2f);
-            using (GraphicsPath sp = Theme.RoundRect(shadow, CardTemplateForm.CornerRadius(r.Width)))
+            using (GraphicsPath sp = Theme.RoundRect(shadow, CardTemplateForm.CornerRadius(Math.Max(shadow.Width, shadow.Height))))
             using (var b = new SolidBrush(Color.FromArgb(Theme.Dark ? 70 : 28, Color.Black)))
                 g.FillPath(b, sp);
             CardTemplateForm.DrawCard(g, image, r);

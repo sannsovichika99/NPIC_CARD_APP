@@ -18,9 +18,10 @@ namespace NPIC_CARD_APP.Rendering
         public static Bitmap RenderCustomSide(CardSideDesign side, Student s, AppSettings settings, float dpi = Dpi, bool designMode = false)
         {
             float old = _dpiOverride;
-            bool oldDesign = _designMode;
+            bool oldDesign = _designMode, oldVertical = _vertical;
             _dpiOverride = dpi;
             _designMode = designMode;
+            _vertical = side != null && side.Orientation == CardDesignOrientation.Vertical;   // standing card: taller bitmap
             try
             {
                 CardText t = settings.CardText ?? new CardText();
@@ -51,6 +52,7 @@ namespace NPIC_CARD_APP.Rendering
             {
                 _dpiOverride = old;
                 _designMode = oldDesign;
+                _vertical = oldVertical;
             }
         }
 

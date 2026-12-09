@@ -653,16 +653,31 @@ namespace NPIC_CARD_APP.Rendering
         // ---- 1. Position ----
 
         [Category("1. Position"), DisplayName("Height (mm)"), XmlIgnore,
-         Description("Follows the width: a card keeps its proportions. Real size is 84.6 × 54 mm.")]
+         Description("Follows the width: a card keeps its proportions. Real size is 84.6 × 54 mm (54 × 84.6 mm when the card stands).")]
         public float HeightMm { get { return Height; } }
 
         [Category("1. Position"), DisplayName("Rotation (°)"), TypeConverter(typeof(CardRotationConverter)),
-         Description("Turns the card on the page: 0, 90 (clockwise), 180 or 270. At 90 and 270 the card stands upright.")]
+         Description("Turns the card on the page: 0, 90 (clockwise), 180 or 270. At 90 and 270 a horizontal card stands upright " +
+                     "and a vertical card (Card Designer) lies down.")]
         public int Rotation { get; set; }
 
-        /// <summary>Turned a quarter: the card stands upright (taller than wide).</summary>
+        /// <summary>Turned a quarter (90 or 270).</summary>
         [Browsable(false), XmlIgnore]
-        public bool Upright { get { return ((Rotation % 360) + 360) % 360 % 180 == 90; } }
+        public bool QuarterTurned { get { return ((Rotation % 360) + 360) % 360 % 180 == 90; } }
+
+        /// <summary>
+        /// The card stands upright on the page (taller than wide): a horizontal design turned a quarter, or a vertical custom
+        /// design (Card Designer → Orientation) not turned.
+        /// </summary>
+        [Browsable(false), XmlIgnore]
+        public bool Upright { get { return QuarterTurned != PdfDesignRenderer.DesignStands(this); } }
+
+        /// <summary>
+        /// <see cref="Upright"/> as of the last <see cref="PdfDesignRenderer.Layout"/> (null = never laid out). When it changes,
+        /// the frame turns: its height becomes its width.
+        /// </summary>
+        [Browsable(false), XmlIgnore]
+        internal bool? LaidUpright { get; set; }
 
         // ---- 2. Card ----
 
@@ -1368,7 +1383,14 @@ namespace NPIC_CARD_APP.Rendering
             var cardItem = item as PdfCardItem;
             if (cardItem != null)
             {
-                item.Height = cardItem.Upright ? item.Width / PdfCardItem.Ratio : item.Width * PdfCardItem.Ratio;
+                // The frame stands or lies like the card. When that changed (Rotation, Card design, or a design made vertical
+                // in Card Designer) the frame turns and keeps its long side: the old height becomes the width. Before the
+                // first layout (just loaded or copied), the frame's own shape says how it was laid out.
+                bool upright = cardItem.Upright;
+                bool laidUpright = cardItem.LaidUpright ?? item.Height > item.Width + 0.01f;
+                if (laidUpright != upright && !float.IsNaN(item.Height) && item.Height > 0f) item.Width = item.Height;
+                cardItem.LaidUpright = upright;
+                item.Height = upright ? item.Width / PdfCardItem.Ratio : item.Width * PdfCardItem.Ratio;
                 return;
             }
             item.Height = Math.Max(PdfItem.MinSizeMm, float.IsNaN(item.Height) ? 40f : item.Height);
@@ -1550,11 +1572,20 @@ namespace NPIC_CARD_APP.Rendering
 
         private static int RotationOf(PdfCardItem c) { return ((c.Rotation % 360) + 360) % 360 / 90 * 90; }
 
+        /// <summary>
+        /// The card's design stands (taller than wide) before any Rotation: a custom design whose Orientation is Vertical.
+        /// The built-in designs always lie.
+        /// </summary>
+        public static bool DesignStands(PdfCardItem c)
+        {
+            return c != null && TemplateOf(c) == CardTemplate.Custom && CustomCardStore.ForSettings(Settings).IsVertical;
+        }
+
         /// <summary>Same key = same picture: design, side, look and (front) every value of the student.</summary>
         private static string CardKey(PdfCardItem c, Student s)
         {
             CardTemplate t = TemplateOf(c);
-            string key = t + "|" + (t == CardTemplate.Custom ? Settings.CustomDesignId : "") + "|" + c.Side + "|" +
+            string key = t + "|" + (t == CardTemplate.Custom ? Settings.CustomDesignId + "|" + DesignStands(c) : "") + "|" + c.Side + "|" +
                          RotationOf(c) + "|" + c.Rounded + "|" + c.Grayscale;
             if (s == null) return key;
             var parts = new List<string>
@@ -1577,8 +1608,10 @@ namespace NPIC_CARD_APP.Rendering
                 CardTemplate t = TemplateOf(c);
                 full = c.Side == PdfCardSide.Back ? CardRenderer.RenderBack(Settings, t) : CardRenderer.RenderFront(s, Settings, t);
                 if (full == null) return null;
-                int w = Math.Max(1, Math.Min(full.Width, maxLongPx));
-                int h = Math.Max(1, (int)Math.Round(full.Height * w / (double)full.Width));
+                // At most maxLongPx on the long side (the height, for a vertical design)
+                double scale = Math.Min(1.0, maxLongPx / (double)Math.Max(full.Width, full.Height));
+                int w = Math.Max(1, (int)Math.Round(full.Width * scale));
+                int h = Math.Max(1, (int)Math.Round(full.Height * scale));
                 var bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
                 using (Graphics g = Graphics.FromImage(bmp))
                 {
@@ -1601,7 +1634,7 @@ namespace NPIC_CARD_APP.Rendering
                         using (var corners = new GraphicsPath(FillMode.Alternate))
                         {
                             corners.AddRectangle(new RectangleF(-1f, -1f, w + 2f, h + 2f));
-                            corners.AddPolygon(RoundedOutline(new RectangleF(0f, 0f, w, h), w * CornerMm / CardRenderer.CardWidthMm).ToArray());
+                            corners.AddPolygon(RoundedOutline(new RectangleF(0f, 0f, w, h), Math.Max(w, h) * CornerMm / CardRenderer.CardWidthMm).ToArray());
                             g.FillPath(Brushes.White, corners);
                         }
                     }

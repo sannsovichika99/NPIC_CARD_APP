@@ -173,7 +173,19 @@ namespace NPIC_CARD_APP
                 HelpForeColor = Theme.TextSoft, HelpBorderColor = Theme.Border, SelectedItemWithFocusBackColor = Theme.ButtonA,
                 SelectedItemWithFocusForeColor = Color.White, DisabledItemForeColor = Theme.TextMuted
             };
-            _grid.PropertyValueChanged += (s, e) => OnPropertyChanged();
+            _grid.PropertyValueChanged += (s, e) =>
+            {
+                // Card side → Orientation: the card was turned, bring both sides' elements onto the new card shape
+                bool turned = e.ChangedItem != null && e.ChangedItem.PropertyDescriptor != null &&
+                              e.ChangedItem.PropertyDescriptor.Name == "Orientation" && e.OldValue is CardDesignOrientation &&
+                              (CardDesignOrientation)e.OldValue != _design.Orientation;
+                if (turned) TurnCard();
+                OnPropertyChanged();
+                if (turned)
+                    _status.Text = Lang.T(_design.IsVertical
+                        ? "The card is now vertical (54 x 84.6 mm), front and back. Elements were moved onto it: arrange them, or Ctrl+Z to undo."
+                        : "The card is now horizontal (84.6 x 54 mm), front and back. Elements were moved onto it: arrange them, or Ctrl+Z to undo.");
+            };
             _propsTitle = new Label
             {
                 Dock = DockStyle.Top, Height = 26, Font = Theme.SmallCaps, ForeColor = Theme.TextMuted, BackColor = Theme.Surface,
@@ -395,6 +407,10 @@ namespace NPIC_CARD_APP
         // =====================================================================
         private CardSideDesign Side { get { return _back ? _design.Back : _design.Front; } }
 
+        /// <summary>Card width / height in mm for the design's orientation (84.6 x 54, or 54 x 84.6 when vertical).</summary>
+        private float CardW { get { return _design.WidthMm; } }
+        private float CardH { get { return _design.HeightMm; } }
+
         private void ShowSide(bool back)
         {
             _back = back;
@@ -484,7 +500,7 @@ namespace NPIC_CARD_APP
         {
             RectangleF card = _canvas.CardRect;
             if (card.Width < 10f) return;
-            float dpi = Math.Max(100f, Math.Min(400f, card.Width / (CardRenderer.CardWidthMm / 25.4f)));
+            float dpi = Math.Max(100f, Math.Min(400f, card.Width / (CardW / 25.4f)));
             Bitmap bmp;
             try
             {
@@ -607,14 +623,72 @@ namespace NPIC_CARD_APP
         }
 
         // =====================================================================
+        // ORIENTATION — horizontal (84.6 x 54 mm) or vertical (54 x 84.6 mm) card
+        // =====================================================================
+        /// <summary>
+        /// The card was just turned (Orientation changed in the side's properties). Fits the elements of both sides onto the new
+        /// card shape: bands across the whole card stay across it, anything touching an edge stays on that edge, the rest keeps
+        /// its size (only made smaller if it no longer fits) and moves to the same relative place. A group moves as one block.
+        /// Undo (Ctrl+Z) turns the card back with the old layout.
+        /// </summary>
+        private void TurnCard()
+        {
+            float newW = CardW, newH = CardH;
+            float oldW = newH, oldH = newW;   // the card had the same two sides the other way round
+            foreach (CardSideDesign side in new[] { _design.Front, _design.Back })
+            {
+                var done = new HashSet<CardElement>();
+                foreach (CardElement e in side.Elements)
+                {
+                    if (!done.Add(e)) continue;
+                    if (string.IsNullOrEmpty(e.GroupId))
+                    {
+                        FitSpan(e.X, e.Width, oldW, newW, (x, w) => { e.X = x; e.Width = w; });
+                        FitSpan(e.Y, e.Height, oldH, newH, (y, h) => { e.Y = y; e.Height = h; });
+                        continue;
+                    }
+                    // A group keeps its own layout: the whole block moves, nothing inside it is resized
+                    List<CardElement> group = side.Elements.FindAll(x => x.GroupId == e.GroupId);
+                    foreach (CardElement member in group) done.Add(member);
+                    RectangleF b = group[0].Bounds;
+                    foreach (CardElement member in group) b = RectangleF.Union(b, member.Bounds);
+                    float dx = 0f, dy = 0f;
+                    FitSpan(b.X, b.Width, oldW, newW, (x, w) => dx = x - b.X, false);
+                    FitSpan(b.Y, b.Height, oldH, newH, (y, h) => dy = y - b.Y, false);
+                    foreach (CardElement member in group) { member.X += dx; member.Y += dy; }
+                }
+            }
+        }
+
+        /// <summary>
+        /// One axis of <see cref="TurnCard"/>: where a span (start, size) on a card side of oldSpan mm goes on a side of newSpan mm.
+        /// A span across the whole side stretches to the new side; one touching an edge stays on it; any other keeps its centre at
+        /// the same fraction of the side. <paramref name="mayShrink"/>: a span longer than the new side is cut to fit it.
+        /// </summary>
+        private static void FitSpan(float start, float size, float oldSpan, float newSpan, Action<float, float> set, bool mayShrink = true)
+        {
+            const float edge = 0.05f;
+            bool atStart = start <= edge, atEnd = start + size >= oldSpan - edge;
+            if (atStart && atEnd && mayShrink) { set(0f, newSpan); return; }
+            float newSize = mayShrink ? Math.Min(size, newSpan) : size;
+            float newStart = atStart ? 0f
+                : atEnd ? newSpan - newSize
+                : (start + size / 2f) * newSpan / oldSpan - newSize / 2f;
+            newStart = Math.Max(0f, Math.Min(newStart, newSpan - newSize));
+            set((float)Math.Round(newStart, 2), newSize);
+        }
+
+        // =====================================================================
         // ADD ELEMENTS
         // =====================================================================
         private void Add(CardElement e)
         {
             // New elements appear in the middle of the card (a little lower each time, so they do not hide each other)
-            int sameSpot = Side.Elements.FindAll(x => Math.Abs(x.X + x.Width / 2f - CardRenderer.CardWidthMm / 2f) < 0.01f).Count;
-            e.X = (CardRenderer.CardWidthMm - e.Width) / 2f;
-            e.Y = Math.Min(CardRenderer.CardHeightMm - e.Height, (CardRenderer.CardHeightMm - e.Height) / 2f + (sameSpot % 6) * 2f);
+            float cardW = CardW, cardH = CardH;
+            e.Width = Math.Min(e.Width, cardW);   // a 40 mm text box must still fit on a 54 mm wide (vertical) card
+            int sameSpot = Side.Elements.FindAll(x => Math.Abs(x.X + x.Width / 2f - cardW / 2f) < 0.01f).Count;
+            e.X = (cardW - e.Width) / 2f;
+            e.Y = Math.Min(cardH - e.Height, (cardH - e.Height) / 2f + (sameSpot % 6) * 2f);
             Side.Elements.Add(e);
             RefreshLayers();
             SelectElement(e);
@@ -650,7 +724,7 @@ namespace NPIC_CARD_APP
                 case CardImageSource.BackQrPicture: e.RemoveWhite = false; break;
                 case CardImageSource.Ornament: e.Width = 17.2f; e.Height = 5f; break;
                 case CardImageSource.WatermarkPattern:
-                    e.Width = CardRenderer.CardWidthMm; e.Height = CardRenderer.CardHeightMm; e.Locked = true; break;
+                    e.Width = CardW; e.Height = CardH; e.Locked = true; break;
                 case CardImageSource.CustomFile:
                     UploadImages();
                     return;
@@ -751,8 +825,8 @@ namespace NPIC_CARD_APP
             };
             if (!atMm.HasValue) { Add(e); return; }
 
-            e.X = Math.Max(0f, Math.Min(CardRenderer.CardWidthMm - e.Width, atMm.Value.X - e.Width / 2f + offset));
-            e.Y = Math.Max(0f, Math.Min(CardRenderer.CardHeightMm - e.Height, atMm.Value.Y - e.Height / 2f + offset));
+            e.X = Math.Max(0f, Math.Min(CardW - e.Width, atMm.Value.X - e.Width / 2f + offset));
+            e.Y = Math.Max(0f, Math.Min(CardH - e.Height, atMm.Value.Y - e.Height / 2f + offset));
             Side.Elements.Add(e);
             RefreshLayers();
             SelectElement(e);
@@ -1038,8 +1112,8 @@ namespace NPIC_CARD_APP
             }
             foreach (CardElement copy in copies)
             {
-                copy.X = Math.Min(copy.X + offset, CardRenderer.CardWidthMm - 1f);
-                copy.Y = Math.Min(copy.Y + offset, CardRenderer.CardHeightMm - 1f);
+                copy.X = Math.Min(copy.X + offset, CardW - 1f);
+                copy.Y = Math.Min(copy.Y + offset, CardH - 1f);
                 copy.Locked = false;
                 Side.Elements.Insert(at++, copy);
             }
@@ -1173,8 +1247,8 @@ namespace NPIC_CARD_APP
         {
             if (_selection.Count == 0) return;
             RectangleF b = SelectionBounds(_selection);
-            float dx = horizontal ? (CardRenderer.CardWidthMm - b.Width) / 2f - b.X : 0f;
-            float dy = vertical ? (CardRenderer.CardHeightMm - b.Height) / 2f - b.Y : 0f;
+            float dx = horizontal ? (CardW - b.Width) / 2f - b.X : 0f;
+            float dy = vertical ? (CardH - b.Height) / 2f - b.Y : 0f;
             foreach (CardElement e in _selection) MoveBy(e, dx, dy);
             AfterArrange();
         }
@@ -1341,7 +1415,7 @@ namespace NPIC_CARD_APP
             if (_selection.Count == 0) return;
             List<List<CardElement>> units = SelectionUnits();   // a selected group lines up as one block
             bool toCard = _alignToCard || units.Count == 1;
-            RectangleF target = toCard ? new RectangleF(0f, 0f, CardRenderer.CardWidthMm, CardRenderer.CardHeightMm) : SelectionBounds(_selection);
+            RectangleF target = toCard ? new RectangleF(0f, 0f, CardW, CardH) : SelectionBounds(_selection);
             foreach (List<CardElement> unit in units)
             {
                 RectangleF v = SelectionBounds(unit);
@@ -2104,6 +2178,10 @@ namespace NPIC_CARD_APP
 
         public CardSideDesign Side { get; set; }
 
+        /// <summary>Card size in mm: follows the design's orientation (84.6 x 54, or 54 x 84.6 when vertical).</summary>
+        private float CardWmm { get { return Side != null ? Side.WidthMm : CardRenderer.CardWidthMm; } }
+        private float CardHmm { get { return Side != null ? Side.HeightMm : CardRenderer.CardHeightMm; } }
+
         /// <summary>Key element of the selection (null = nothing selected).</summary>
         public CardElement Selected { get { return _selected; } }
 
@@ -2153,14 +2231,14 @@ namespace NPIC_CARD_APP
         {
             get
             {
-                float ratio = CardRenderer.CardWidthMm / CardRenderer.CardHeightMm;
+                float ratio = CardWmm / CardHmm;
                 float w = Math.Max(1f, Math.Min(Width - 2f * Pad, (Height - 2f * Pad) * ratio));
                 float h = w / ratio;
                 return new RectangleF((float)Math.Round((Width - w) / 2f), (float)Math.Round((Height - h) / 2f), (float)Math.Round(w), (float)Math.Round(h));
             }
         }
 
-        private float PxPerMm { get { return CardRect.Width / CardRenderer.CardWidthMm; } }
+        private float PxPerMm { get { return CardRect.Width / CardWmm; } }
 
         private RectangleF ToPx(RectangleF mm)
         {
@@ -2228,7 +2306,7 @@ namespace NPIC_CARD_APP
             g.Clear(Theme.AppBack);
             Theme.HighQuality(g);
             RectangleF card = CardRect;
-            float radius = card.Width * 3.18f / CardRenderer.CardWidthMm;
+            float radius = 3.18f * PxPerMm;   // CR80 corner
 
             var shadow = card;
             shadow.Offset(0f, 3f);
@@ -2253,7 +2331,7 @@ namespace NPIC_CARD_APP
             if (Side != null && _outlines)
             {
                 // Safe margin: keep text inside it, the printer may shift the card a little
-                RectangleF safe = ToPx(new RectangleF(SafeMm, SafeMm, CardRenderer.CardWidthMm - 2 * SafeMm, CardRenderer.CardHeightMm - 2 * SafeMm));
+                RectangleF safe = ToPx(new RectangleF(SafeMm, SafeMm, CardWmm - 2 * SafeMm, CardHmm - 2 * SafeMm));
                 using (var pen = new Pen(Color.FromArgb(70, 0, 150, 200)) { DashStyle = DashStyle.Dash })
                     g.DrawRectangle(pen, safe.X, safe.Y, safe.Width, safe.Height);
                 using (var pen = new Pen(Color.FromArgb(90, 120, 120, 140)) { DashStyle = DashStyle.Dot })
@@ -2667,7 +2745,7 @@ namespace NPIC_CARD_APP
             if (!_snap) return r;
 
             float tol = 6f / PxPerMm;   // 6 px
-            float W = CardRenderer.CardWidthMm, H = CardRenderer.CardHeightMm;
+            float W = CardWmm, H = CardHmm;
             float snapped;
             if (SnapEdges(r.X, r.Width, new[] { 0f, SafeMm, W / 2f, W - SafeMm, W }, tol, out snapped, out _guideX)) r.X = snapped;
             else r.X = Round(r.X);

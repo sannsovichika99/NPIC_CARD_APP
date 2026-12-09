@@ -46,11 +46,13 @@ namespace NPIC_CARD_APP
             A("The card could not be drawn.", "មិនអាចគូរកាតបានទេ។");
             A("2. Card", "2. កាត");
             A("Cut line", "បន្ទាត់កាត់");
-            A("Follows the width: a card keeps its proportions. Real size is 84.6 × 54 mm.",
-                "តាមទទឹង៖ កាតរក្សាសមាមាត្ររបស់វា។ ទំហំពិតគឺ 84.6 × 54 mm។");
+            A("Follows the width: a card keeps its proportions. Real size is 84.6 × 54 mm (54 × 84.6 mm when the card stands).",
+                "តាមទទឹង៖ កាតរក្សាសមាមាត្ររបស់វា។ ទំហំពិតគឺ 84.6 × 54 mm (54 × 84.6 mm ពេលកាតឈរ)។");
             A("Rotation (°)", "បង្វិល (°)");
-            A("Turns the card on the page: 0, 90 (clockwise), 180 or 270. At 90 and 270 the card stands upright.",
-                "បង្វិលកាតលើទំព័រ៖ 0, 90 (តាមទ្រនិចនាឡិកា), 180 ឬ 270។ នៅ 90 និង 270 កាតឈរបញ្ឈរ។");
+            A("Turns the card on the page: 0, 90 (clockwise), 180 or 270. At 90 and 270 a horizontal card stands upright " +
+              "and a vertical card (Card Designer) lies down.",
+                "បង្វិលកាតលើទំព័រ៖ 0, 90 (តាមទ្រនិចនាឡិកា), 180 ឬ 270។ នៅ 90 និង 270 កាតផ្ដេកក្លាយជាឈរ " +
+                "ហើយកាតបញ្ឈរ (កម្មវិធីរចនាកាត) ក្លាយជាដេក។");
             A("Front: the student's data and photo. Back: the same for every student. Double-click the card to turn it over.",
                 "មុខ៖ ទិន្នន័យ និងរូបថតរបស់និស្សិត។ ក្រោយ៖ ដូចគ្នាសម្រាប់និស្សិតគ្រប់គ្នា។ ចុចពីរដងលើកាតដើម្បីត្រឡប់វា។");
             A("CardTemplate = the design chosen in Card Template…; or always Classic, Modern, Minimal, Ribbon or Custom (Card Designer).",

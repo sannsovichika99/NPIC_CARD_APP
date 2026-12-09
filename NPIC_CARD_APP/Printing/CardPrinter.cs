@@ -213,13 +213,19 @@ namespace NPIC_CARD_APP.Printing
         }
 
         /// <summary>
-        /// Turns a rendered card (landscape, 85.6 x 54 mm) in place so it matches the tray pocket:
-        /// optional 180° (front/back flip) plus 90° when the card lies vertical in the tray. Returns the same bitmap.
+        /// Turns a rendered card in place so it matches the tray pocket: optional 180° (front/back flip) plus a quarter turn when
+        /// the card and the pocket stand different ways. A horizontal card (landscape, 85.6 x 54 mm) is turned 90° for a vertical
+        /// pocket; a vertical custom design (portrait bitmap) already stands like a vertical pocket and prints upright there, and
+        /// is turned 90° counter-clockwise (top to the left) for a horizontal pocket. Returns the same bitmap.
         /// </summary>
         public static Bitmap TrayImage(Bitmap card, AppSettings settings, bool rotate180)
         {
             int quarterTurns = rotate180 ? 2 : 0;   // clockwise
-            if (settings.CardOrientation == CardOrientation.VerticalRight) quarterTurns += 1;
+            if (card.Height > card.Width)
+            {
+                if (settings.CardOrientation == CardOrientation.Horizontal) quarterTurns += 3;
+            }
+            else if (settings.CardOrientation == CardOrientation.VerticalRight) quarterTurns += 1;
             else if (settings.CardOrientation == CardOrientation.VerticalLeft) quarterTurns += 3;
 
             switch (quarterTurns % 4)

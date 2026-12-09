@@ -783,6 +783,7 @@ namespace NPIC_CARD_APP
             card.Repeat = false;
             if (card.ShowBack == PdfCardBack.Beside) card.ShowBack = PdfCardBack.None;   // no room beside: the sheet is full
             card.Width = card.Upright ? CardRenderer.CardHeightMm : CardRenderer.CardWidthMm;
+            card.Height = card.Upright ? CardRenderer.CardWidthMm : CardRenderer.CardHeightMm;
             PdfDesignRenderer.Layout(card);
             float cw = card.Width, ch = card.Height;
 
@@ -955,12 +956,13 @@ namespace NPIC_CARD_APP
             Commit();
         }
 
-        /// <summary>The selected cards at real size (84.6 × 54 mm, or 54 × 84.6 mm when upright).</summary>
+        /// <summary>The selected cards at real size (84.6 × 54 mm, or 54 × 84.6 mm when the card stands).</summary>
         private void CardsActualSize()
         {
             foreach (PdfCardItem c in SelectedItems.OfType<PdfCardItem>())
             {
                 c.Width = c.Upright ? CardRenderer.CardHeightMm : CardRenderer.CardWidthMm;
+                c.Height = c.Upright ? CardRenderer.CardWidthMm : CardRenderer.CardHeightMm;
                 Lay(c);
             }
             AfterArrange();
@@ -970,6 +972,7 @@ namespace NPIC_CARD_APP
         private void RedrawCards()
         {
             PdfDesignRenderer.ClearCardCache();
+            PdfDesignRenderer.LayoutAll(_doc, _fields);   // a design made vertical / horizontal meanwhile turns its cards' frames
             if (_preview) BuildPreview();
             else _canvas.Invalidate();
         }
@@ -1612,9 +1615,8 @@ namespace NPIC_CARD_APP
                     card.CutLinePt = Clamp(card.CutLinePt, 0f, 5f);
                     card.RepeatGapMm = Clamp(float.IsNaN(card.RepeatGapMm) ? PdfCardItem.DefaultRepeatGapMm : card.RepeatGapMm, 0f, 50f);
                     card.StudentId = (card.StudentId ?? "").Trim();
-                    // Turned a quarter: the long side stays as long as it was (the height is still the old one here)
-                    bool wasUpright = card.Height > card.Width + 0.01f;
-                    if (property == "Rotation" && wasUpright != card.Upright) card.Width = card.Height;
+                    // Rotation or Card design made the card stand / lie the other way: Lay (below) turns the frame and
+                    // keeps its long side
                 }
                 var text = s as PdfTextItem;
                 if (text != null)
