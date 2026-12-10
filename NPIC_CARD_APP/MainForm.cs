@@ -3495,12 +3495,19 @@ namespace NPIC_CARD_APP
             string slotReason;
             int perLoadMany = printer.CardsPerLoad(AppSettings.MaxSlots, out slotReason);
             int copies;
+            bool noPrompt;
             using (var dlg = new PrintBackForm(_settings, Math.Max(1, SelectedStudents().Count), perLoadMany))
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 copies = dlg.Copies;
+                noPrompt = dlg.NoPrompt;
             }
-            if (!ConfirmPrinterReady(printer)) return;
+            if (_settings.PrintBackNoPrompt != noPrompt)
+            {
+                _settings.PrintBackNoPrompt = noPrompt;   // remembered for the next Print Back…
+                SaveSettings(false);
+            }
+            if (!noPrompt && !ConfirmPrinterReady(printer)) return;   // "Start printing without messages" skips the printer check too
 
             int perLoad = printer.CardsPerLoad(copies, out slotReason);
             int totalLoads = (copies + perLoad - 1) / perLoad;
@@ -3516,20 +3523,23 @@ namespace NPIC_CARD_APP
                 for (int load = 1; sent < copies; load++)
                 {
                     int n = Math.Min(perLoad, copies - sent);   // cards in this load: slot 1 … n
-                    string message =
-                        (load > 1 ? "Wait until the previous card is finished and the tray is ejected.\n\n" : "") +
-                        (load == 1 && slotReason != null ? "Auto slots: printing 1 card per tray load.\n" + slotReason + "\n\n" : "") +
-                        "Side: " + side + "\n\n" +
-                        string.Concat(Enumerable.Range(1, n).Select(k => "Slot " + k + ": Back side\n")) +
-                        "\nClick OK to send the job, then insert the tray when the printer light turns on.";
-
-                    DialogResult answer = AppDialog.Show(this, message,
-                        string.Format("Tray load {0} of {1}", load, totalLoads),
-                        MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
-                    if (answer != DialogResult.OK)
+                    if (!noPrompt)   // "Start printing without tray load messages" skips this message
                     {
-                        SetStatus(sent == 0 ? "Printing cancelled." : string.Format("Printing cancelled after {0} card back(s).", sent));
-                        return;
+                        string message =
+                            (load > 1 ? "Wait until the previous card is finished and the tray is ejected.\n\n" : "") +
+                            (load == 1 && slotReason != null ? "Auto slots: printing 1 card per tray load.\n" + slotReason + "\n\n" : "") +
+                            "Side: " + side + "\n\n" +
+                            string.Concat(Enumerable.Range(1, n).Select(k => "Slot " + k + ": Back side\n")) +
+                            "\nClick OK to send the job, then insert the tray when the printer light turns on.";
+
+                        DialogResult answer = AppDialog.Show(this, message,
+                            string.Format("Tray load {0} of {1}", load, totalLoads),
+                            MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
+                        if (answer != DialogResult.OK)
+                        {
+                            SetStatus(sent == 0 ? "Printing cancelled." : string.Format("Printing cancelled after {0} card back(s).", sent));
+                            return;
+                        }
                     }
 
                     try

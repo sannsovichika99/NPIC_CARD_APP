@@ -17,11 +17,15 @@ namespace NPIC_CARD_APP
 
         private readonly NumericUpDown _copies;
         private readonly Label _loads;
+        private readonly CheckBox _noPrompt;
         private readonly PictureBox _preview;
         private readonly int _perLoad;
 
         /// <summary>Number of card backs to print (1 … <see cref="MaxCopies"/>).</summary>
         public int Copies { get { return (int)_copies.Value; } }
+
+        /// <summary>Start printing at once: no printer check warning and no "Tray load n of m" message before each tray load.</summary>
+        public bool NoPrompt { get { return _noPrompt.Checked; } }
 
         /// <param name="settings">Card design and tray settings (the back is rendered from them).</param>
         /// <param name="suggested">Copies shown at first, e.g. the number of selected students.</param>
@@ -34,16 +38,16 @@ namespace NPIC_CARD_APP
             Subtitle = "The back is the same for every student — no student needs to be selected";
             Glyph = Theme.IcoPrint;
             Resizable = false;
-            Size = new Size(520, 470);
+            Size = new Size(520, 500);
             KeyPreview = true;
 
             var body = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Padding = new Padding(22, 14, 22, 0), BackColor = Theme.Surface
+                Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Padding = new Padding(22, 14, 22, 0), BackColor = Theme.Surface
             };
             body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             body.RowStyles.Add(new RowStyle(SizeType.Absolute, 220f));
-            for (int i = 0; i < 3; i++) body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            for (int i = 0; i < 4; i++) body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             // ---- Back preview (as designed, not turned for the tray) ----
             _preview = new PictureBox
@@ -82,13 +86,22 @@ namespace NPIC_CARD_APP
             row.Controls.Add(_loads);
             body.Controls.Add(row, 0, 1);
 
+            // ---- Start printing without the tray load messages ----
+            _noPrompt = new CheckBox
+            {
+                Text = "Start printing without messages (no printer check, no tray load messages)", AutoSize = true, Checked = settings.PrintBackNoPrompt,
+                MaximumSize = new Size(460, 0),
+                ForeColor = Theme.TextMain, BackColor = Theme.Surface, Margin = new Padding(0, 6, 0, 0)
+            };
+            body.Controls.Add(_noPrompt, 0, 2);
+
             body.Controls.Add(new Label
             {
                 Text = "Uses \"Rotate back 180°\" and the slot positions from Print setup. " +
                        "Blank backs are not added to the print history.",
                 AutoSize = true, MaximumSize = new Size(460, 0), ForeColor = Theme.TextSoft, BackColor = Theme.Surface,
                 Margin = new Padding(0, 6, 0, 0)
-            }, 0, 2);
+            }, 0, 3);
 
             // ---- Footer ----
             var footer = ModalUi.Footer();

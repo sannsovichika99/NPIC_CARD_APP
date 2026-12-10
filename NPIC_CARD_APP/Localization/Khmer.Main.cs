@@ -251,6 +251,8 @@ namespace NPIC_CARD_APP
                 "ខាងក្រោយកាតដូចគ្នាសម្រាប់និស្សិតទាំងអស់ — មិនចាំបាច់ជ្រើសនិស្សិតទេ");
             A("Uses \"Rotate back 180°\" and the slot positions from Print setup. Blank backs are not added to the print history.",
                 "ប្រើ \"បង្វិលផ្នែកក្រោយ 180°\" និងទីតាំងរន្ធពី ការរៀបចំបោះពុម្ព។ ខាងក្រោយទទេមិនត្រូវបានបញ្ចូលក្នុងប្រវត្តិបោះពុម្ពទេ។");
+            A("Start printing without messages (no printer check, no tray load messages)",
+                "ចាប់ផ្ដើមបោះពុម្ពដោយមិនបង្ហាញសារ (មិនពិនិត្យម៉ាស៊ីនបោះពុម្ព មិនបង្ហាញសារថាស)");
             A("1 tray load", "1 ថាស");
             A("{0} tray loads", "{0} ថាស");
             A("Print", "បោះពុម្ព");

@@ -390,6 +390,9 @@ namespace NPIC_CARD_APP.Services
         public bool RotateBack180 { get; set; }
         public bool RotateFront180 { get; set; }
 
+        /// <summary>Print Back… sends every tray load straight away: no printer check warning, no "Tray load n of m" message before each load.</summary>
+        public bool PrintBackNoPrompt { get; set; }
+
         /// <summary>Card direction in the tray pocket. The PVC tray holds the card upright (vertical).</summary>
         public CardOrientation CardOrientation { get; set; }
 
