@@ -65,7 +65,11 @@ namespace NPIC_CARD_APP
         private readonly FilterDropDown _cboFaculty, _cboGeneration, _cboTag;
         private readonly MetricCard _statStudents, _statPhoto, _statPrinted, _statTagged;
         private readonly DataGridView _grid;
-        private readonly Label _lblHeading, _lblStatus, _lblEmpty;
+        private readonly TableHeader _header;
+        private readonly EmptyState _empty;
+        private readonly Label _lblStatus;
+        private string _headingText = "";
+        private int _hoverRow = -1;
         private readonly Button _btnExport;
         private readonly RefreshButton _btnRefresh;
         private readonly ToolTip _tip;
@@ -131,29 +135,32 @@ namespace NPIC_CARD_APP
             filters.Controls.Add(_cboTag);
             filters.Controls.Add(everyone);
 
+            var toolbar = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Theme.Surface };
+            toolbar.Controls.Add(filters);
+            toolbar.Layout += (s, e) => FitToolbar(toolbar, filters, everyone);
+
+            // ---- Card header: icon, "Student list" with the count in a pill, what is shown | Refresh, Export ----
+            _header = Lang.Keep(new TableHeader { Dock = DockStyle.Fill, Margin = new Padding(0) });
             _btnRefresh = new RefreshButton { Margin = new Padding(0, 0, 4, 0) };
             _btnRefresh.Click += (s, e) => RefreshByUser();
             _btnExport = BuildExportButton(tip);
             var actions = new FlowLayoutPanel
             {
-                Dock = DockStyle.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false,
-                BackColor = Theme.Surface, Padding = new Padding(0), Margin = new Padding(0)
+                Anchor = AnchorStyles.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false,
+                BackColor = Theme.Surface, Padding = new Padding(0), Margin = new Padding(12, 0, 0, 0)
             };
             actions.Controls.Add(_btnRefresh);
             actions.Controls.Add(_btnExport);
-
-            var toolbar = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Theme.Surface };
-            toolbar.Controls.Add(filters);
-            toolbar.Controls.Add(actions);
-            toolbar.Layout += (s, e) => FitToolbar(toolbar, filters, actions, everyone);
-
-            // ---- What is shown: "3 students · 2 shown for …" ----
-            _lblHeading = Lang.Keep(new Label
+            var headerRow = new TableLayoutPanel
             {
-                Dock = DockStyle.Top, Height = 30, AutoEllipsis = true, UseMnemonic = false, Font = Theme.Small,
-                ForeColor = Theme.TextMuted, BackColor = Theme.Surface, Padding = new Padding(2, 0, 0, 0),
-                TextAlign = ContentAlignment.MiddleLeft
-            });
+                Dock = DockStyle.Top, Height = 58, ColumnCount = 2, RowCount = 1, BackColor = Theme.Surface,
+                Padding = new Padding(0, 0, 0, 4), Margin = new Padding(0)
+            };
+            headerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            headerRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            headerRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            headerRow.Controls.Add(_header, 0, 0);
+            headerRow.Controls.Add(actions, 1, 0);
 
             // ---- The table (virtual: only the rows on screen are asked for, so big lists stay fast) ----
             _grid = StudentGroupsForm.NewGrid();
@@ -166,9 +173,16 @@ namespace NPIC_CARD_APP
             // The header is drawn here (PaintHeader): a rounded band, quiet labels, the sorted column in the accent colour.
             _grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             _grid.ColumnHeadersHeight = HeaderHeight;
-            _grid.CellMouseEnter += (s, e) => { if (e.RowIndex == -1) SetHeaderHover(e.ColumnIndex); };
+            _grid.CellMouseEnter += (s, e) =>
+            {
+                if (e.RowIndex == -1) SetHeaderHover(e.ColumnIndex);
+                else SetHoverRow(e.RowIndex);
+            };
             _grid.CellMouseLeave += (s, e) => { if (e.RowIndex == -1) SetHeaderHover(-1); };
-            _grid.MouseLeave += (s, e) => SetHeaderHover(-1);
+            _grid.MouseLeave += (s, e) => { SetHeaderHover(-1); SetHoverRow(-1); };
+            // The row under the mouse turns a shade darker; the selected one is a soft accent with a bar at its left.
+            _grid.DefaultCellStyle.SelectionBackColor = Theme.AccentSoft;
+            _grid.DefaultCellStyle.SelectionForeColor = Theme.TextMain;
             // Fixed columns keep their width; the text columns share the rest, so the table fits the window without a
             // sideways scroll bar (until the window gets too narrow for their minimum widths).
             AddColumn(Col.Id, "NPIC-ID", 104, 0);
@@ -196,32 +210,47 @@ namespace NPIC_CARD_APP
                 else OpenCurrent();
             };
 
-            // Nothing to show: a line in the middle of the table, under the column headers.
-            _lblEmpty = Lang.Keep(new Label
+            // Nothing to show: an icon and a line in the middle of the table, under the column headers.
+            _empty = Lang.Keep(new EmptyState
             {
-                TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.TextMuted, BackColor = Theme.Surface,
-                UseMnemonic = false, Visible = false, Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+                Visible = false, Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
             });
-            _grid.Controls.Add(_lblEmpty);
+            _grid.Controls.Add(_empty);
             _grid.Resize += (s, e) => PlaceEmptyLabel();
 
-            var card = new ShadowCard(new Padding(16, 12, 16, 12));
-            card.Controls.Add(_grid);
-            card.Controls.Add(_lblHeading);
-            card.Controls.Add(toolbar);
-
-            // ---- Notes ----
+            // ---- Card footer: the notes and the keys, under a hairline ----
             _lblStatus = Lang.Keep(new Label
             {
-                Dock = DockStyle.Bottom, Height = 22, AutoEllipsis = true, UseMnemonic = false, Font = Theme.Small,
-                ForeColor = Theme.TextMuted, BackColor = Color.Transparent, Padding = new Padding(Theme.ShadowPad + 2, 0, 0, 0),
+                Dock = DockStyle.Fill, AutoEllipsis = true, UseMnemonic = false, Font = Theme.Small,
+                ForeColor = Theme.TextMuted, BackColor = Theme.Surface, Padding = new Padding(2, 1, 0, 0),
                 TextAlign = ContentAlignment.MiddleLeft
             });
+            var footer = new Panel { Dock = DockStyle.Bottom, Height = 36, BackColor = Theme.Surface };
+            footer.Controls.Add(_lblStatus);
+            footer.Controls.Add(Hairline(DockStyle.Top));
 
+            var card = new ShadowCard(new Padding(20, 10, 20, 4));
             // Docking runs in reverse add order: the fill control first, the edges last.
+            card.Controls.Add(_grid);
+            card.Controls.Add(footer);
+            card.Controls.Add(Gap(10));
+            card.Controls.Add(toolbar);
+            card.Controls.Add(Gap(12));
+            card.Controls.Add(Hairline(DockStyle.Top));
+            card.Controls.Add(headerRow);
+
             Controls.Add(card);
             Controls.Add(stats);
-            Controls.Add(_lblStatus);
+        }
+
+        private static Panel Hairline(DockStyle dock)
+        {
+            return new Panel { Dock = dock, Height = 1, BackColor = Theme.GridLine, Margin = new Padding(0) };
+        }
+
+        private static Panel Gap(int height)
+        {
+            return new Panel { Dock = DockStyle.Top, Height = height, BackColor = Theme.Surface, Margin = new Padding(0) };
         }
 
         private FilterDropDown FilterBox(string glyph, string name, int width)
@@ -261,9 +290,9 @@ namespace NPIC_CARD_APP
 
         /// <summary>
         /// The search box and the filter boxes share the toolbar's width: full size on a wide window, narrower (down to a
-        /// minimum) on a small one, so Show Everyone never hides behind Export. Every control is centred on the row.
+        /// minimum) on a small one, so Show Everyone stays in the card. Every control is centred on the row.
         /// </summary>
-        private void FitToolbar(Panel toolbar, FlowLayoutPanel filters, FlowLayoutPanel actions, Control everyone)
+        private void FitToolbar(Panel toolbar, FlowLayoutPanel filters, Control everyone)
         {
             if (_fitting) return;
             _fitting = true;
@@ -271,19 +300,18 @@ namespace NPIC_CARD_APP
             {
                 Control[] boxes = { _search, _cboFaculty, _cboGeneration, _cboTag };
                 int[] full = { 300, 190, 140, 150 }, least = { 170, 110, 90, 100 };
-                int room = toolbar.ClientSize.Width - actions.Width - everyone.Width - 12 - boxes.Sum(b => b.Margin.Horizontal);
+                int room = toolbar.ClientSize.Width - everyone.Width - 12 - boxes.Sum(b => b.Margin.Horizontal);
                 double scale = Math.Min(1.0, Math.Max(0, room) / (double)full.Sum());
                 for (int i = 0; i < boxes.Length; i++)
                 {
                     int w = Math.Max(least[i], (int)(full[i] * scale));
                     if (boxes[i].Width != w) boxes[i].Width = w;
                 }
-                foreach (FlowLayoutPanel row in new[] { filters, actions })
-                    foreach (Control c in row.Controls)
-                    {
-                        int top = Math.Max(0, (toolbar.Height - c.Height) / 2);
-                        if (c.Margin.Top != top) c.Margin = new Padding(c.Margin.Left, top, c.Margin.Right, 0);
-                    }
+                foreach (Control c in filters.Controls)
+                {
+                    int top = Math.Max(0, (toolbar.Height - c.Height) / 2);
+                    if (c.Margin.Top != top) c.Margin = new Padding(c.Margin.Left, top, c.Margin.Right, 0);
+                }
             }
             finally { _fitting = false; }
         }
@@ -291,7 +319,7 @@ namespace NPIC_CARD_APP
         private void PlaceEmptyLabel()
         {
             int top = _grid.ColumnHeadersHeight;
-            _lblEmpty.Bounds = new Rectangle(0, top, _grid.ClientSize.Width, Math.Max(0, _grid.ClientSize.Height - top));
+            _empty.Bounds = new Rectangle(0, top, _grid.ClientSize.Width, Math.Max(0, _grid.ClientSize.Height - top));
         }
 
         /// <summary>Shows <paramref name="loaded"/> (the students the main window works with), reading photos and prints again.</summary>
@@ -524,6 +552,7 @@ namespace NPIC_CARD_APP
                           .ToList();
             Sort();
 
+            _hoverRow = -1;
             _grid.RowCount = 0;   // drops the cached cells
             _grid.RowCount = _shown.Count;
             int index = keep == null ? -1 : _shown.FindIndex(r => r.Student == keep);
@@ -539,15 +568,19 @@ namespace NPIC_CARD_APP
             }.Where(x => x != null));
             string heading = Lang.F("The list loaded in the main window: {0} students", _rows.Count.ToString("N0"));
             if (scope.Length > 0) heading += "  ·  " + Lang.F("{0} shown for {1}", _shown.Count.ToString("N0"), scope);
-            _lblHeading.Text = heading;
+            _headingText = heading;
+            string count = scope.Length == 0 ? _rows.Count.ToString("N0")
+                         : Lang.F("{0} of {1}", _shown.Count.ToString("N0"), _rows.Count.ToString("N0"));
+            _header.Set(Lang.T("Student list"), count, heading);
 
             UpdateStats();
             _search.Badge = words.Length == 0 ? null : Lang.F("{0} found", _shown.Count.ToString("N0"));
 
-            _lblEmpty.Text = _loaded.Count == 0 ? Lang.T("No student list is loaded: load a list first (Ctrl+L)")
-                           : Lang.T("No student matches the search and the filters");
+            _empty.Glyph = _loaded.Count == 0 ? Theme.IcoPeople : Theme.IcoSearch;
+            _empty.Text = _loaded.Count == 0 ? Lang.T("No student list is loaded: load a list first (Ctrl+L)")
+                        : Lang.T("No student matches the search and the filters");
             PlaceEmptyLabel();
-            _lblEmpty.Visible = _shown.Count == 0;
+            _empty.Visible = _shown.Count == 0;
 
             var notes = new List<string>();
             if (_tagError != null) notes.Add(Lang.F("Cannot read the tags: {0}", FirstLine(_tagError)));
@@ -681,7 +714,18 @@ namespace NPIC_CARD_APP
         private void GridFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
             if (e.RowIndex < 0 || e.RowIndex >= _shown.Count) return;
-            if ((Col)e.ColumnIndex == Col.Id) e.CellStyle.ForeColor = Theme.Accent;
+            if (e.RowIndex == _hoverRow) e.CellStyle.BackColor = Theme.SurfaceHover;
+            if ((Col)e.ColumnIndex == Col.Id) e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = Theme.Accent;
+        }
+
+        /// <summary>The row under the mouse (−1: none) is drawn a shade darker.</summary>
+        private void SetHoverRow(int row)
+        {
+            if (row == _hoverRow) return;
+            int old = _hoverRow;
+            _hoverRow = row;
+            if (old >= 0 && old < _grid.RowCount) _grid.InvalidateRow(old);
+            if (row >= 0 && row < _grid.RowCount) _grid.InvalidateRow(row);
         }
 
         /// <summary>
@@ -693,6 +737,20 @@ namespace NPIC_CARD_APP
             if (e.RowIndex == -1 && e.ColumnIndex >= 0) { PaintHeader(e); return; }
             if (e.RowIndex < 0 || e.RowIndex >= _shown.Count || e.ColumnIndex < 0) return;
             var col = (Col)e.ColumnIndex;
+            // The selected row: a short accent bar at the left of its first cell.
+            if (e.ColumnIndex == FirstVisibleColumn() && (e.State & DataGridViewElementStates.Selected) != 0)
+            {
+                e.Paint(e.CellBounds, DataGridViewPaintParts.All);
+                System.Drawing.Drawing2D.GraphicsState saved = e.Graphics.Save();
+                Theme.HighQuality(e.Graphics);
+                var bar = new RectangleF(e.CellBounds.X + 2, e.CellBounds.Y + 9, 3, e.CellBounds.Height - 18);
+                using (System.Drawing.Drawing2D.GraphicsPath p = Theme.RoundRect(bar, 1.5f))
+                using (var b = new SolidBrush(Theme.Accent))
+                    e.Graphics.FillPath(b, p);
+                e.Graphics.Restore(saved);
+                e.Handled = true;
+                return;
+            }
             if (col != Col.Photo && col != Col.Printed && col != Col.Fee && col != Col.Tags) return;
 
             Row r = _shown[e.RowIndex];
@@ -897,6 +955,106 @@ namespace NPIC_CARD_APP
             return cut < 0 ? text : text.Substring(0, cut).Trim();
         }
 
+        // ===================== Card parts =====================
+        /// <summary>
+        /// Top of the table card: a rounded violet tile with the list icon, the title with the number of students in an
+        /// accent pill ("1,234", or "2 of 1,234" when narrowed), and what is shown in small muted text under it.
+        /// </summary>
+        private sealed class TableHeader : Control
+        {
+            private const int Tile = 40;
+            private static readonly Font SubFont = Theme.UiFont(8.25f);
+            private static readonly Font PillFont = Theme.UiFont(8.25f, true);
+            private string _title = "", _count = "", _sub = "";
+
+            public TableHeader()
+            {
+                SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw |
+                         ControlStyles.UserPaint, true);
+                BackColor = Theme.Surface;
+            }
+
+            public void Set(string title, string count, string sub)
+            {
+                _title = title ?? "";
+                _count = count ?? "";
+                _sub = sub ?? "";
+                AccessibleName = _title;
+                AccessibleDescription = _sub;
+                Invalidate();
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                base.OnPaint(e);
+                Graphics g = e.Graphics;
+                Theme.HighQuality(g);
+                var tile = new RectangleF(0, (Height - Tile) / 2f, Tile, Tile);
+                using (System.Drawing.Drawing2D.GraphicsPath p = Theme.RoundRect(tile, 12))
+                using (var b = new System.Drawing.Drawing2D.LinearGradientBrush(tile, Theme.VioletA, Theme.VioletB, 45f))
+                    g.FillPath(b, p);
+                Theme.DrawIcon(g, Theme.IcoList, 18f, Color.White, tile);
+
+                const TextFormatFlags line = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                                             TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
+                float x = tile.Right + 12, room = Math.Max(0, Width - x);
+                float top = Height / 2f - 22;
+                int pillW = _count.Length == 0 ? 0 : TextRenderer.MeasureText(g, _count, PillFont, Size.Empty, line).Width + 18;
+                int titleW = Math.Min(TextRenderer.MeasureText(g, _title, Theme.CardTitle, Size.Empty, line).Width + 1,
+                                      (int)Math.Max(0, room - pillW - 8));
+                TextRenderer.DrawText(g, _title, Theme.CardTitle, Rectangle.Round(new RectangleF(x, top, titleW, 24)), Theme.TextMain, line);
+                if (pillW > 0 && x + titleW + 8 + pillW <= Width)
+                {
+                    var pill = new RectangleF(x + titleW + 8, top + 2, pillW, 20);
+                    using (System.Drawing.Drawing2D.GraphicsPath p = Theme.RoundRect(pill, 10))
+                    using (var b = new SolidBrush(Theme.AccentSoft))
+                        g.FillPath(b, p);
+                    TextRenderer.DrawText(g, _count, PillFont, Rectangle.Round(pill), Theme.Accent,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                        TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                }
+                TextRenderer.DrawText(g, _sub, SubFont, Rectangle.Round(new RectangleF(x, top + 26, room, 18)), Theme.TextMuted, line);
+            }
+        }
+
+        /// <summary>Nothing to show: an icon on a soft disc and one line under it, in the middle of the table.</summary>
+        private sealed class EmptyState : Control
+        {
+            private const int Disc = 64;
+            private static readonly Font TextFont = Theme.UiFont(9.75f);
+            private string _glyph = Theme.IcoSearch;
+
+            public EmptyState()
+            {
+                SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw |
+                         ControlStyles.UserPaint, true);
+                BackColor = Theme.Surface;
+            }
+
+            public string Glyph { get { return _glyph; } set { if (_glyph != value) { _glyph = value; Invalidate(); } } }
+
+            protected override void OnTextChanged(EventArgs e)
+            {
+                base.OnTextChanged(e);
+                AccessibleName = Text;
+                Invalidate();
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                base.OnPaint(e);
+                Graphics g = e.Graphics;
+                Theme.HighQuality(g);
+                float top = Math.Max(8, (Height - Disc - 14 - 22) / 2f);
+                var disc = new RectangleF((Width - Disc) / 2f, top, Disc, Disc);
+                using (var b = new SolidBrush(Theme.AccentSoft)) g.FillEllipse(b, disc);
+                Theme.DrawIcon(g, _glyph, 26f, Theme.Accent, disc);
+                TextRenderer.DrawText(g, Text, TextFont, new Rectangle(8, (int)disc.Bottom + 14, Math.Max(0, Width - 16), 22),
+                    Theme.TextSoft, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                    TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            }
+        }
+
         // ===================== Export =====================
         private const string IcoExport = "", IcoCopy = "";   // Export / Copy (Segoe Fluent Icons / MDL2 Assets)
         private ContextMenuStrip _exportMenu;
@@ -1002,7 +1160,7 @@ namespace NPIC_CARD_APP
                 Name = Lang.T("Students"), AutoFilter = true,
                 TitleLines = new List<string>
                 {
-                    Lang.T("Student list"), _lblHeading.Text, Lang.F("Created {0}", AppDate.FormatWithTime(DateTime.Now))
+                    Lang.T("Student list"), _headingText, Lang.F("Created {0}", AppDate.FormatWithTime(DateTime.Now))
                 }
             };
             List<DataGridViewColumn> cols = ExportColumns();

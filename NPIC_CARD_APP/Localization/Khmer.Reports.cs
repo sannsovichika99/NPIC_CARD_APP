@@ -422,6 +422,7 @@
             A("Save the students shown as an Excel workbook (Ctrl+S)", "រក្សាទុកនិស្សិតដែលបានបង្ហាញជាឯកសារ Excel (Ctrl+S)");
             A("search “{0}”", "ស្វែងរក “{0}”");
             A("{0} shown for {1}", "បង្ហាញ {0} សម្រាប់ {1}");
+            A("{0} of {1}", "{0} ក្នុងចំណោម {1}");
             A("No student list is loaded: load a list first (Ctrl+L)", "មិនទាន់បានផ្ទុកបញ្ជីនិស្សិតទេ៖ សូមផ្ទុកបញ្ជីជាមុនសិន (Ctrl+L)");
             A("With photo {0}  ·  card printed {1}", "មានរូបថត {0}  ·  បានបោះពុម្ពកាត {1}");
             A("Double-click a student, or press Enter, to see their card", "ចុចពីរដងលើនិស្សិត ឬចុច Enter ដើម្បីមើលកាតរបស់គាត់");
