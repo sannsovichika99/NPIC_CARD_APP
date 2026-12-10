@@ -47,7 +47,7 @@ namespace NPIC_CARD_APP
             try
             {
                 Student student = CurrentStudent();
-                using (var form = new PhoneUploadForm(server, uploadToken, student, _settings, () => SaveSettings(false)))
+                using (var form = new PhoneUploadForm(server, uploadToken, student))
                     form.ShowDialog(this);
             }
             finally

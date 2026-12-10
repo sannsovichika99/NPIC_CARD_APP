@@ -129,9 +129,6 @@
     <Compile Include="PhoneUploadForm.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="NgrokSettingsForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
     <Compile Include="MobileLinkForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -290,7 +287,6 @@
     <Compile Include="Services\RfidCardWriter.cs" />
     <Compile Include="Services\MobileLinkServer.cs" />
     <Compile Include="Services\PhoneUploadPage.cs" />
-    <Compile Include="Services\NgrokTunnel.cs" />
     <Compile Include="Services\AdminProtocol.cs" />
     <Compile Include="Services\AdminAgent.cs" />
     <Compile Include="Services\SqlStudentLoader.cs" />

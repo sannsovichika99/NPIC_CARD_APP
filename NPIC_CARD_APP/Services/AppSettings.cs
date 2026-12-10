@@ -232,19 +232,6 @@ namespace NPIC_CARD_APP.Services
 
         private static readonly byte[] MobileTokenEntropy = Encoding.UTF8.GetBytes("NPIC_CARD_APP.MobileLinkToken");
 
-        // ---- Scan & Send Photo over the internet (ngrok) ----
-        /// <summary>Scan &amp; Send Photo shows the internet (ngrok) QR code instead of the Wi-Fi one (the last choice).</summary>
-        public bool PhotoUploadInternet { get; set; }
-
-        /// <summary>ngrok.exe to start for Scan &amp; Send Photo over the internet; empty = look for it (PATH, winget…).</summary>
-        public string NgrokPath { get; set; }
-
-        /// <summary>
-        /// Fixed ngrok domain (e.g. name.ngrok-free.app, free in the ngrok dashboard), so the internet QR code stays the
-        /// same; empty = a new random address each time ngrok starts.
-        /// </summary>
-        public string NgrokDomain { get; set; }
-
         /// <summary>Look for a new version (at most once a day) when Card Studio starts.</summary>
         public bool CheckUpdatesOnStartup { get; set; }
 
@@ -499,9 +486,6 @@ namespace NPIC_CARD_APP.Services
             MobileLinkEnabled = false;
             MobileLinkPort = 8765;
             MobileLinkTokenProtected = "";
-            PhotoUploadInternet = false;
-            NgrokPath = "";
-            NgrokDomain = "";
             CheckUpdatesOnStartup = true;
             LastUpdateCheck = DateTime.MinValue;
             SkippedUpdateVersion = "";
@@ -672,7 +656,6 @@ namespace NPIC_CARD_APP.Services
             copy.OneDriveRefreshTokenProtected = "";
             copy.OneDriveAccount = "";
             copy.MobileLinkTokenProtected = "";   // each PC pairs its own phones
-            copy.NgrokPath = "";                  // where ngrok is installed differs from PC to PC
             // The default folders are under this Windows user's AppData: the PC that imports the file uses its own defaults.
             if (IsDefaultPhotoFolder(copy.PhotoFolder)) copy.PhotoFolder = "";
             if (IsDefaultCsvFolder(copy.CsvFolder)) copy.CsvFolder = "";

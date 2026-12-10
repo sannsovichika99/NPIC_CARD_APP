@@ -76,8 +76,7 @@ namespace NPIC_CARD_APP
             A("Any student: choose the student on the phone", "និស្សិតណាក៏បាន៖ ជ្រើសនិស្សិតលើទូរស័ព្ទ");
             A("The phone can still change to another student.", "ទូរស័ព្ទនៅតែអាចប្ដូរទៅនិស្សិតផ្សេងបាន។");
             A("How to", "របៀបប្រើ");
-            A("1. Wi-Fi: connect the phone to the same Wi-Fi as this PC. Internet: any network works.",
-                "1. Wi-Fi៖ ភ្ជាប់ទូរស័ព្ទទៅ Wi-Fi តែមួយជាមួយកុំព្យូទ័រនេះ។ អ៊ីនធឺណិត៖ បណ្ដាញណាក៏បាន។");
+            A("1. Connect the phone to the same Wi-Fi as this PC.", "1. ភ្ជាប់ទូរស័ព្ទទៅ Wi-Fi តែមួយជាមួយកុំព្យូទ័រនេះ។");
             A("2. Open the phone camera, point it at the QR code and open the link.",
                 "2. បើកកាមេរ៉ាទូរស័ព្ទ តម្រង់ទៅកូដ QR ហើយបើកតំណ។");
             A("3. Take or choose a photo, then tap Send to PC.", "3. ថតរូប ឬជ្រើសរូបថត រួចចុច ផ្ញើទៅកុំព្យូទ័រ។");
@@ -99,66 +98,6 @@ namespace NPIC_CARD_APP
                 "សូមផ្ទុកបញ្ជីនិស្សិតជាមុនសិន (ទិន្នន័យ → នាំចូលនិស្សិត…)៖ ទូរស័ព្ទផ្ញើរូបថតសម្រាប់និស្សិតម្នាក់ក្នុងបញ្ជីនោះ។");
             A("Port {0} is already used by another program. Choose another port on the Mobile App page (App → Mobile App…).",
                 "ច្រក {0} កំពុងប្រើដោយកម្មវិធីផ្សេង។ សូមជ្រើសច្រកផ្សេងនៅទំព័រកម្មវិធីទូរស័ព្ទ (កម្មវិធី → កម្មវិធីទូរស័ព្ទ…)។");
-
-            // ---- Scan & Send Photo over the internet (ngrok) ----
-            A("Wi-Fi", "Wi-Fi");
-            A("Internet", "អ៊ីនធឺណិត");
-            A("Try Again", "ព្យាយាមម្ដងទៀត");
-            A("ngrok Settings…", "ការកំណត់ ngrok…");
-            A("Starting ngrok for an internet address…", "កំពុងចាប់ផ្ដើម ngrok ដើម្បីទទួលបានអាសយដ្ឋានអ៊ីនធឺណិត…");
-            A("Works from any network (4G / 5G or another Wi-Fi) through ngrok:",
-                "ប្រើបានពីបណ្ដាញណាក៏បាន (4G / 5G ឬ Wi-Fi ផ្សេង) តាមរយៈ ngrok៖");
-            A("The first time, the phone may show an ngrok warning page: tap Visit Site.",
-                "លើកដំបូង ទូរស័ព្ទអាចបង្ហាញទំព័រព្រមាន ngrok៖ សូមចុច Visit Site។");
-            A("ngrok is not installed on this PC. Press ngrok Settings… to download it (free), or to choose ngrok.exe.",
-                "ngrok មិនទាន់បានដំឡើងលើកុំព្យូទ័រនេះទេ។ សូមចុច ការកំណត់ ngrok… ដើម្បីទាញយកវា (ឥតគិតថ្លៃ) ឬជ្រើស ngrok.exe។");
-            A("ngrok did not open the tunnel within 25 seconds. Check that this PC is on the internet.",
-                "ngrok មិនបានបើកផ្លូវភ្ជាប់ក្នុងរយៈពេល 25 វិនាទីទេ។ សូមពិនិត្យថាកុំព្យូទ័រនេះមានអ៊ីនធឺណិត។");
-            A("ngrok needs your authtoken (free). Press ngrok Settings…, copy the authtoken from the ngrok dashboard, " +
-              "paste it and press Save Authtoken.",
-                "ngrok ត្រូវការ authtoken របស់អ្នក (ឥតគិតថ្លៃ)។ សូមចុច ការកំណត់ ngrok… ចម្លង authtoken ពីផ្ទាំង ngrok " +
-                "បិទភ្ជាប់វា ហើយចុច រក្សាទុក Authtoken។");
-            A("ngrok did not accept the authtoken. Copy it again from the ngrok dashboard and save it in ngrok Settings….",
-                "ngrok មិនទទួលយក authtoken នេះទេ។ សូមចម្លងវាម្ដងទៀតពីផ្ទាំង ngrok ហើយរក្សាទុកក្នុង ការកំណត់ ngrok…។");
-            A("ngrok is already running with your account (on this PC or another one), and the free plan allows one " +
-              "at a time. Close the other ngrok, then try again.",
-                "ngrok កំពុងដំណើរការជាមួយគណនីរបស់អ្នករួចហើយ (លើកុំព្យូទ័រនេះ ឬកុំព្យូទ័រផ្សេង) ហើយគម្រោងឥតគិតថ្លៃអនុញ្ញាតតែមួយក្នុងពេលតែមួយ។ " +
-                "សូមបិទ ngrok មួយទៀត រួចព្យាយាមម្ដងទៀត។");
-            A("ngrok did not accept the fixed domain {0}. Check it in ngrok Settings… (it must be a domain of your ngrok account), or leave it empty.",
-                "ngrok មិនទទួលយកដែនថេរ {0} ទេ។ សូមពិនិត្យវានៅ ការកំណត់ ngrok… (វាត្រូវតែជាដែនរបស់គណនី ngrok អ្នក) ឬទុកវាទទេ។");
-            A("ngrok stopped without saying why.", "ngrok បានឈប់ដោយមិនប្រាប់មូលហេតុ។");
-            A("This does not look like an ngrok authtoken. Copy it again from the ngrok dashboard.",
-                "នេះមើលទៅមិនមែនជា authtoken របស់ ngrok ទេ។ សូមចម្លងវាម្ដងទៀតពីផ្ទាំង ngrok។");
-
-            // ---- ngrok Settings (NgrokSettingsForm.cs) ----
-            A("ngrok Settings", "ការកំណត់ ngrok");
-            A("Send photos from phones on any network: ngrok gives this PC a safe https address",
-                "ផ្ញើរូបថតពីទូរស័ព្ទលើបណ្ដាញណាក៏បាន៖ ngrok ផ្ដល់អាសយដ្ឋាន https សុវត្ថិភាពដល់កុំព្យូទ័រនេះ");
-            A("1. Download ngrok (free) and sign up at ngrok.com.", "1. ទាញយក ngrok (ឥតគិតថ្លៃ) ហើយចុះឈ្មោះនៅ ngrok.com។");
-            A("2. Copy your authtoken from the ngrok dashboard, paste it here and press Save Authtoken (once per PC).",
-                "2. ចម្លង authtoken របស់អ្នកពីផ្ទាំង ngrok បិទភ្ជាប់នៅទីនេះ ហើយចុច រក្សាទុក Authtoken (ម្ដងសម្រាប់កុំព្យូទ័រនីមួយៗ)។");
-            A("3. Optional: get your free fixed domain in the ngrok dashboard (Domains) and type it here, so the QR code stays the same.",
-                "3. ជម្រើស៖ យកដែនថេរឥតគិតថ្លៃរបស់អ្នកនៅផ្ទាំង ngrok (Domains) ហើយវាយវានៅទីនេះ ដើម្បីឱ្យកូដ QR នៅដដែល។");
-            A("ngrok program", "កម្មវិធី ngrok");
-            A("Found by itself when empty", "រកឃើញដោយស្វ័យប្រវត្តិ ពេលទុកទទេ");
-            A("Download…", "ទាញយក…");
-            A("Authtoken", "Authtoken");
-            A("Paste the authtoken from the ngrok dashboard", "បិទភ្ជាប់ authtoken ពីផ្ទាំង ngrok");
-            A("Save Authtoken", "រក្សាទុក Authtoken");
-            A("Get Authtoken…", "យក Authtoken…");
-            A("Fixed domain", "ដែនថេរ");
-            A("Optional, e.g. name.ngrok-free.app", "ជម្រើស ឧ. name.ngrok-free.app");
-            A("Get a Domain…", "យកដែន…");
-            A("ngrok.exe is not found on this PC. Download it, then choose it with Browse… if it is still not found.",
-                "រកមិនឃើញ ngrok.exe លើកុំព្យូទ័រនេះទេ។ សូមទាញយកវា រួចជ្រើសវាដោយ រកមើល… ប្រសិនបើនៅតែរកមិនឃើញ។");
-            A("ngrok found: {0}", "បានរកឃើញ ngrok៖ {0}");
-            A("Choose ngrok.exe", "ជ្រើស ngrok.exe");
-            A("Programs", "កម្មវិធី");
-            A("Paste the authtoken from the ngrok dashboard first.", "សូមបិទភ្ជាប់ authtoken ពីផ្ទាំង ngrok ជាមុនសិន។");
-            A("The authtoken is saved in ngrok's settings on this PC.", "authtoken ត្រូវបានរក្សាទុកក្នុងការកំណត់ ngrok លើកុំព្យូទ័រនេះ។");
-            A("This file does not exist:\n{0}", "ឯកសារនេះមិនមានទេ៖\n{0}");
-            A("The fixed domain is not valid. Type it as it is shown in the ngrok dashboard, e.g. name.ngrok-free.app, or leave it empty.",
-                "ដែនថេរមិនត្រឹមត្រូវទេ។ សូមវាយវាដូចដែលបង្ហាញក្នុងផ្ទាំង ngrok ឧ. name.ngrok-free.app ឬទុកវាទទេ។");
         }
     }
 }

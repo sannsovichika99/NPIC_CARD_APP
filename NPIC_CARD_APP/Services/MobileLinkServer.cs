@@ -232,17 +232,7 @@ namespace NPIC_CARD_APP.Services
         /// </summary>
         public static string PhotoUploadUrl(string host, int port, string token, string studentId, bool khmer)
         {
-            return PhotoUploadUrl("http://" + host + ":" + port.ToString(CultureInfo.InvariantCulture), token, studentId, khmer, false);
-        }
-
-        /// <summary>
-        /// Address of the photo upload page under <paramref name="baseUrl"/> (e.g. https://name.ngrok-free.app).
-        /// <paramref name="inQuery"/> puts the code in the query instead of the fragment: ngrok's free plan first shows its own
-        /// warning page, and only the query is sure to survive its Visit Site button (over https it is still encrypted).
-        /// </summary>
-        public static string PhotoUploadUrl(string baseUrl, string token, string studentId, bool khmer, bool inQuery)
-        {
-            string url = baseUrl.TrimEnd('/') + "/upload" + (inQuery ? "?" : "#") + "t=" + Uri.EscapeDataString(token);
+            string url = "http://" + host + ":" + port.ToString(CultureInfo.InvariantCulture) + "/upload#t=" + Uri.EscapeDataString(token);
             if (!string.IsNullOrWhiteSpace(studentId)) url += "&id=" + Uri.EscapeDataString(studentId.Trim());
             if (khmer) url += "&l=km";
             return url;
@@ -442,18 +432,6 @@ namespace NPIC_CARD_APP.Services
             {
                 int colon = lines[i].IndexOf(':');
                 if (colon > 0) req.Headers[lines[i].Substring(0, colon).Trim()] = lines[i].Substring(colon + 1).Trim();
-            }
-
-            // Over the internet (Scan & Send Photo through ngrok) every request comes from ngrok on this PC: the phone's
-            // own address is the last X-Forwarded-For entry, which ngrok adds. Only trusted from this PC itself.
-            string forwarded;
-            IPAddress client, remoteIp;
-            if (IPAddress.TryParse(remote, out remoteIp) && IPAddress.IsLoopback(remoteIp) &&
-                req.Headers.TryGetValue("X-Forwarded-For", out forwarded) &&
-                IPAddress.TryParse(forwarded.Split(',')[forwarded.Split(',').Length - 1].Trim(), out client))
-            {
-                remote = client.ToString();
-                req.Remote = remote;
             }
 
             string device;

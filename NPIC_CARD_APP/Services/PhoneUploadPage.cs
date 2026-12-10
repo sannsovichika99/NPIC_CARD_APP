@@ -3,7 +3,7 @@ namespace NPIC_CARD_APP.Services
     /// <summary>
     /// The page a phone opens after scanning the Scan &amp; Send Photo QR code (GET /upload on <see cref="MobileLinkServer"/>).
     /// Plain HTML + JavaScript for any phone browser, no app to install. Its address carries the upload-only code and the
-    /// student in the fragment (#t=CODE&amp;id=ID&amp;l=km), or in the query over the internet (ngrok); the page then uses the server's /api calls with that code:
+    /// student in the fragment (#t=CODE&amp;id=ID&amp;l=km); the page then uses the server's /api calls with that code:
     /// find a student, take or choose a photo (shrunk to 1600 px JPEG on the phone), PUT it to /api/students/{id}/photo.
     /// <para>Kept free of double quotes so it fits in a verbatim string; student data is only ever set as textContent.</para>
     /// </summary>
@@ -93,8 +93,8 @@ input[type=search]:focus{border-color:var(--accent)}
 </main>
 <script>
 (function () {
-  // Wi-Fi QR codes carry the code in the fragment, internet (ngrok) ones in the query.
-  var P = new URLSearchParams(location.hash.length > 1 ? location.hash.slice(1) : location.search.slice(1));
+  // The QR code carries the code in the fragment, so it is never sent in the page request itself.
+  var P = new URLSearchParams(location.hash.slice(1));
   var token = P.get('t') || '';
   var id = P.get('id') || '';
   var km = P.get('l') === 'km';
@@ -109,7 +109,6 @@ input[type=search]:focus{border-color:var(--accent)}
     expired: 'កូដ QR នេះលែងប្រើបានហើយ។ នៅលើកុំព្យូទ័រ ចុច «ស្កេន និងផ្ញើរូបថត» ហើយស្កេនកូដ QR ថ្មី។',
     locked: 'ព្យាយាមច្រើនដងពេក។ សូមរង់ចាំមួយនាទី រួចស្កេនកូដ QR ម្ដងទៀត។',
     network: 'មិនអាចភ្ជាប់ទៅកុំព្យូទ័របានទេ។ សូមពិនិត្យថាទូរស័ព្ទប្រើ Wi-Fi តែមួយជាមួយកុំព្យូទ័រ ហើយផ្ទាំងនៅលើកុំព្យូទ័រនៅតែបើក។',
-    networkNet: 'មិនអាចភ្ជាប់ទៅកុំព្យូទ័របានទេ។ សូមពិនិត្យថាផ្ទាំងកូដ QR នៅលើកុំព្យូទ័រនៅតែបើក ហើយកុំព្យូទ័រមានអ៊ីនធឺណិត។',
     failed: 'ការផ្ញើបរាជ័យ', notPicture: 'ឯកសារនេះមិនមែនជារូបភាពដែលអាចប្រើបានទេ។ សូមជ្រើសរូប JPEG ឬ PNG។',
     noToken: 'សូមបើកទំព័រនេះដោយស្កេនកូដ QR លើកុំព្យូទ័រ (Card Studio → ស្កេន និងផ្ញើរូបថត)។'
   } : {
@@ -123,20 +122,17 @@ input[type=search]:focus{border-color:var(--accent)}
     expired: 'This QR code is no longer valid. On the PC, click Scan & Send Photo and scan the new QR code.',
     locked: 'Too many tries. Wait a minute, then scan the QR code again.',
     network: 'Could not reach the PC. Check that the phone is on the same Wi-Fi as the PC and that the QR window is still open there.',
-    networkNet: 'Could not reach the PC. Check that the QR window is still open on the PC and that the PC is on the internet.',
     failed: 'Sending failed', notPicture: 'This file is not a picture that can be used. Choose a JPEG or PNG photo.',
     noToken: 'Open this page by scanning the QR code on the PC (Card Studio → Scan & Send Photo).'
   };
   document.documentElement.lang = km ? 'km' : 'en';
-  if (location.protocol === 'https:') T.network = T.networkNet;   // through ngrok, not the local Wi-Fi
 
   function $(x) { return document.getElementById(x); }
   function show(el, on) { el.classList.toggle('hidden', !on); }
   var ua = navigator.userAgent;
   var dev = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android phone' : 'Phone browser';
   var student = null, blob = null, busy = false, searchTimer = 0, searchSeq = 0;
-  // ngrok's free plan answers browsers with a warning page unless this header is sent (ignored over Wi-Fi).
-  var headers = { 'X-Device-Name': dev, 'ngrok-skip-browser-warning': '1' };
+  var headers = { 'X-Device-Name': dev };
 
   $('title').textContent = T.title;
   $('sub').textContent = T.sub;
@@ -284,7 +280,6 @@ input[type=search]:focus{border-color:var(--accent)}
     x.open('PUT', withToken('/api/students/' + encodeURIComponent(student.studentId) + '/photo'));
     x.setRequestHeader('Content-Type', blob.type || 'image/jpeg');
     x.setRequestHeader('X-Device-Name', dev);
-    x.setRequestHeader('ngrok-skip-browser-warning', '1');
     x.timeout = 90000;
     x.upload.onprogress = function (e) { if (e.lengthComputable) fill.style.width = Math.round(e.loaded / e.total * 100) + '%'; };
     function finish() { busy = false; btn.disabled = false; btn.textContent = T.send; show(bar, false); }
