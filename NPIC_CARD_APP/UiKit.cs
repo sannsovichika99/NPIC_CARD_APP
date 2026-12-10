@@ -163,6 +163,7 @@ namespace NPIC_CARD_APP
         public const string IcoKey ="";   // Permissions (key): Activate Card Studio
 
         public const string IcoUpload = "\uE898";   // Upload (arrow up out of a tray): Card › Upload Photos
+        public const string IcoQrCode = "\uED14";   // QRCode: Scan & Send Photo (top bar)
 
         public const string IcoBackup = "";   // SaveLocal: Backup & Restore…
 

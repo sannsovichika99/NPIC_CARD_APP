@@ -213,7 +213,12 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void AllowInFirewall()
         {
-            int port = (int)_numPort.Value;
+            AllowInFirewall(this, (int)_numPort.Value);
+        }
+
+        /// <summary>Same as the Allow in Firewall button, for <paramref name="port"/> (also used by Scan &amp; Send Photo).</summary>
+        internal static void AllowInFirewall(Form owner, int port)
+        {
             string exe = Application.ExecutablePath;
             string args = string.Format(
                 "/c netsh advfirewall firewall delete rule name=\"{0}\" >nul & " +
@@ -226,16 +231,16 @@ namespace NPIC_CARD_APP
                 {
                     p.WaitForExit(15000);
                     bool ok = p.HasExited && p.ExitCode == 0;
-                    AppDialog.Show(this, ok
+                    AppDialog.Show(owner, ok
                             ? Lang.F("Windows Firewall now lets phones on private networks reach Card Studio on port {0}.", port)
                             : "Windows Firewall did not accept the rule. Ask your IT administrator to allow Card Studio on this port.",
-                        Text, MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                        owner.Text, MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
                 }
             }
             catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { /* the user said No to the admin prompt */ }
             catch (Win32Exception ex)
             {
-                AppDialog.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                AppDialog.Show(owner, ex.Message, owner.Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -303,7 +308,7 @@ namespace NPIC_CARD_APP
         // ===================== Helpers =====================
 
         /// <summary>The QR code as black squares on white, with the 4-module quiet zone phone cameras need.</summary>
-        private static Bitmap DrawQr(string text)
+        internal static Bitmap DrawQr(string text)
         {
             QrEncoder qr = QrEncoder.Encode(text, QrEcc.Medium);
             const int quiet = 4, scale = 8;

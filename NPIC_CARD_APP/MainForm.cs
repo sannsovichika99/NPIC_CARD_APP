@@ -611,6 +611,14 @@ namespace NPIC_CARD_APP
                 Anchor = AnchorStyles.Right, BackColor = Color.Transparent, Margin = new Padding(0)
             };
 
+            var scan = (PillButton)MakeButton("Scan & Send Photo", PillKind.Secondary, (s, e) => ShowPhoneUpload(),
+                "Show a QR code: scan it with a phone camera, take or choose a photo and send it to this PC for the " +
+                "selected student (or any student chosen on the phone). No phone app needed");
+            scan.Glyph = Theme.IcoQrCode;
+            scan.MinimumSize = new Size(0, 36);
+            actions.Controls.Add(scan);
+            actions.Controls.Add(BarDivider());
+
             _bell = new NotificationBell { Margin = new Padding(0, 0, 2, 0) };
             _bell.Click += (s, e) => ShowNotifications();
             _tip.SetTip(_bell, "Notifications: warnings, errors and finished jobs (Ctrl+Shift+N)");
