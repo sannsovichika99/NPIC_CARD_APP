@@ -106,12 +106,15 @@ namespace NPIC_CARD_APP
         private Label _sumStudents, _sumSelected, _sumPrinted;   // summary line under the greeting
         private TableLayoutPanel _dashboard;
 
-        // Cards | Dashboard in the greeting row: the card preview with the student and print setup, or the Student
-        // Dashboard in the same place (made the first time it is shown).
+        // Cards | Students | Dashboard in the greeting row: the card preview with the student and print setup, the student
+        // list or the Student Dashboard in the same place (the list and the dashboard are made the first time they are shown).
+        private enum MainView { Cards = 0, Students = 1, Dashboard = 2 }
         private PillTabs _viewTabs;
         private Panel _bodyHost;
         private Control _cardsBody;
+        private StudentListView _listView;
         private StudentDashboardView _dashView;
+        private bool ListShown { get { return _listView != null && _listView.Visible; } }
         private bool DashboardShown { get { return _dashView != null && _dashView.Visible; } }
         private bool _refreshOnActivate;   // photo folder opened in Explorer: re-read photos when the user comes back
 
@@ -591,12 +594,13 @@ namespace NPIC_CARD_APP
 
             header.Controls.Add(titles, 0, 0);
 
-            // Cards | Dashboard: what the space under the greeting shows.
+            // Cards | Students | Dashboard: what the space under the greeting shows.
             header.ColumnCount = 2;
             header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            _viewTabs = new PillTabs("Cards", "Dashboard") { Margin = new Padding(0) };
-            _tip.SetTip(_viewTabs, "Cards: the card preview, the student and the print setup  ·  Dashboard: charts of the students (Ctrl+Shift+6)");
-            _viewTabs.SelectedIndexChanged += (s, e) => ShowView(_viewTabs.SelectedIndex == 1);
+            _viewTabs = new PillTabs("Cards", "Students", "Dashboard") { Margin = new Padding(0) };
+            _tip.SetTip(_viewTabs, "Cards: the card preview, the student and the print setup  ·  Students: every loaded student as a list  ·  " +
+                                   "Dashboard: charts of the students (Ctrl+Shift+6)");
+            _viewTabs.SelectedIndexChanged += (s, e) => ShowView((MainView)Math.Max(0, _viewTabs.SelectedIndex));
             var track = new RoundTrack { Anchor = AnchorStyles.Right, Margin = new Padding(0) };
             track.Controls.Add(_viewTabs);
             header.Controls.Add(track, 1, 0);
@@ -614,6 +618,14 @@ namespace NPIC_CARD_APP
                 AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false,
                 Anchor = AnchorStyles.Right, BackColor = Color.Transparent, Margin = new Padding(0)
             };
+
+            var all = (PillButton)MakeButton("All Students", PillKind.Secondary, (s, e) => ShowStudentList(),
+                "Show every loaded student as a list in the main window: search, sort, filter and export to Excel. " +
+                "Double-click a student to see their card; click again, or press Esc, to go back to the cards");
+            all.Glyph = Theme.IcoPeople;
+            all.MinimumSize = new Size(0, 36);
+            all.Margin = new Padding(0, 0, 8, 0);
+            actions.Controls.Add(all);
 
             var scan = (PillButton)MakeButton("Scan & Send Photo", PillKind.Secondary, (s, e) => ShowPhoneUpload(),
                 "Show a QR code for the selected student: the student scans it with a phone camera, takes or chooses a " +
@@ -1704,6 +1716,7 @@ namespace NPIC_CARD_APP
             {
                 _studentTagColors = new Dictionary<string, Color>(StringComparer.OrdinalIgnoreCase);   // default colours
             }
+            if (ListShown) _listView.Reload();   // its Tags (and Printed) columns follow
         }
 
         // ---------- Search / list helpers ----------
@@ -3231,7 +3244,12 @@ namespace NPIC_CARD_APP
             if (DashboardShown)
             {
                 if (_dashView.HandleKey(keyData)) return true;
-                if (keyData == Keys.Escape) { _viewTabs.SelectedIndex = 0; return true; }
+                if (keyData == Keys.Escape) { _viewTabs.SelectedIndex = (int)MainView.Cards; return true; }
+            }
+            if (ListShown)
+            {
+                if (_listView.HandleKey(keyData)) return true;
+                if (keyData == Keys.Escape) { _viewTabs.SelectedIndex = (int)MainView.Cards; return true; }
             }
             switch (keyData)
             {
@@ -4178,40 +4196,63 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void ShowStudentDashboard()
         {
-            _viewTabs.SelectedIndex = DashboardShown ? 0 : 1;   // the command switches back to the cards when it is shown
+            // the command switches back to the cards when it is shown
+            _viewTabs.SelectedIndex = (int)(DashboardShown ? MainView.Cards : MainView.Dashboard);
         }
 
         /// <summary>
-        /// Shows the Student Dashboard (true) or the card preview with the student and print setup (false) under the
-        /// greeting. The dashboard reads the list, photos and print history again each time it is shown.
+        /// Top bar → All Students: every loaded student as a table in the main window (search, sort, export); clicking it
+        /// again goes back to the cards.
         /// </summary>
-        private void ShowView(bool dashboard)
+        private void ShowStudentList()
         {
-            if (dashboard && _dashView == null)
+            _viewTabs.SelectedIndex = (int)(ListShown ? MainView.Cards : MainView.Students);
+        }
+
+        /// <summary>
+        /// Shows the card preview with the student and print setup, the student list or the Student Dashboard under the
+        /// greeting. The list and the dashboard read the students, photos and print history again each time they are shown.
+        /// </summary>
+        private void ShowView(MainView view)
+        {
+            if (view == MainView.Dashboard && _dashView == null)
             {
                 _dashView = new StudentDashboardView(_settings) { Dock = DockStyle.Fill, Visible = false };
                 _bodyHost.Controls.Add(_dashView);
             }
+            if (view == MainView.Students && _listView == null)
+            {
+                _listView = new StudentListView(_settings) { Dock = DockStyle.Fill, Visible = false };
+                _listView.StudentOpened += OpenFromList;
+                _listView.TagsOpened += s => ShowStudentTags(s.StudentId);
+                _bodyHost.Controls.Add(_listView);
+            }
             _bodyHost.SuspendLayout();
-            if (dashboard)
-            {
-                _dashView.Visible = true;
-                _cardsBody.Visible = false;
-                _dashView.ShowStudents(_students);
-            }
-            else
-            {
-                _cardsBody.Visible = true;
-                if (_dashView != null) _dashView.Visible = false;
-            }
+            // The new view first, then the others hidden, so the space under the greeting never flashes empty.
+            if (view == MainView.Cards) _cardsBody.Visible = true;
+            if (view == MainView.Students) _listView.Visible = true;
+            if (view == MainView.Dashboard) _dashView.Visible = true;
+            if (view != MainView.Cards) _cardsBody.Visible = false;
+            if (view != MainView.Students && _listView != null) _listView.Visible = false;
+            if (view != MainView.Dashboard && _dashView != null) _dashView.Visible = false;
+            if (view == MainView.Students) _listView.ShowStudents(_students);
+            if (view == MainView.Dashboard) _dashView.ShowStudents(_students);
             _bodyHost.ResumeLayout(true);
-            if (_viewTabs.SelectedIndex != (dashboard ? 1 : 0)) _viewTabs.SelectedIndex = dashboard ? 1 : 0;
+            if (_viewTabs.SelectedIndex != (int)view) _viewTabs.SelectedIndex = (int)view;
         }
 
-        /// <summary>The list the app works with changed (loaded, or the SQL data filter): an open dashboard follows it.</summary>
+        /// <summary>A student double-clicked in the list: back to the cards with their card in the preview.</summary>
+        private void OpenFromList(Student student)
+        {
+            ShowView(MainView.Cards);
+            if (!SelectStudentById(student.StudentId)) SetStatus("This student is no longer in the loaded list.");
+        }
+
+        /// <summary>The list the app works with changed (loaded, or the SQL data filter): an open list or dashboard follows it.</summary>
         private void RefreshDashboard()
         {
             if (DashboardShown) _dashView.ShowStudents(_students);
+            if (ListShown) _listView.ShowStudents(_students);
         }
 
         /// <summary>Student Groups by File while it is open (a separate window), or null.</summary>

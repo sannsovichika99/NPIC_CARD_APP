@@ -1,4 +1,4 @@
-namespace NPIC_CARD_APP
+﻿namespace NPIC_CARD_APP
 {
     // Report menu: Student Photo Report (StudentReportForm) and its Excel export.
     internal static partial class KhmerStrings
@@ -375,6 +375,59 @@ namespace NPIC_CARD_APP
                 "បង្ហាញក្រាហ្វិកនិស្សិតក្នុងផ្ទាំងមេ ជំនួសកាត៖ តាមមហាវិទ្យាល័យ ភេទ កម្រិត ជំនាន់ និងអាយុ ស្ថានភាពបង់ថ្លៃ រូបថត កាតដែលបានបោះពុម្ព និងសុពលភាពកាត (Ctrl+Shift+6)");
             A("Cards: the card preview, the student and the print setup  ·  Dashboard: charts of the students (Ctrl+Shift+6)",
                 "កាត៖ មើលកាតជាមុន និស្សិត និងការកំណត់បោះពុម្ព  ·  ផ្ទាំងវិភាគ៖ ក្រាហ្វិកនិស្សិត (Ctrl+Shift+6)");
+            A("Cards: the card preview, the student and the print setup  ·  Students: every loaded student as a list  ·  " +
+              "Dashboard: charts of the students (Ctrl+Shift+6)",
+                "កាត៖ មើលកាតជាមុន និស្សិត និងការកំណត់បោះពុម្ព  ·  និស្សិត៖ បញ្ជីនិស្សិតដែលបានផ្ទុកទាំងអស់  ·  " +
+                "ផ្ទាំងវិភាគ៖ ក្រាហ្វិកនិស្សិត (Ctrl+Shift+6)");
+
+            // ---- Student List (StudentListView) ----
+            A("Student List", "បញ្ជីនិស្សិត");
+            A("Search ID, name, tag…  (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ ស្លាក…  (Ctrl+F)");
+            A("Find students by NPIC-ID, Khmer or English name, faculty, degree, generation or tag (Esc clears it)",
+                "ស្វែងរកនិស្សិតតាមអត្តលេខ ឈ្មោះខ្មែរ ឬឡាតាំង មហាវិទ្យាល័យ កម្រិត ជំនាន់ ឬស្លាក (Esc ដើម្បីសម្អាត)");
+            A("Clear the search and the faculty, generation and tag filters", "សម្អាតការស្វែងរក និងតម្រងមហាវិទ្យាល័យ ជំនាន់ និងស្លាក");
+            A("Read the photo folder, the print history and the tags again (F5)", "អានថតរូបថត ប្រវត្តិបោះពុម្ព និងស្លាកម្តងទៀត (F5)");
+            A("Show only the students with this tag, or the ones with no tag yet", "បង្ហាញតែនិស្សិតដែលមានស្លាកនេះ ឬអ្នកដែលមិនទាន់មានស្លាក");
+            A("All tags", "ស្លាកទាំងអស់");
+            A("(No tag)", "(គ្មានស្លាក)");
+            A("tag “{0}”", "ស្លាក “{0}”");
+            A("Search ID, name, faculty, tag…", "ស្វែងរកអត្តលេខ ឈ្មោះ ស្លាក…");
+            A("{0} found", "រកឃើញ {0}");
+            A("Tagged", "មានស្លាក");
+            A("Last read at {0}", "អានចុងក្រោយនៅម៉ោង {0}");
+            // Export button of the student list
+            A("Export", "នាំចេញ");
+            A("Save or copy the students shown: Excel workbook (Ctrl+S), CSV file or the clipboard",
+                "រក្សាទុក ឬចម្លងនិស្សិតដែលបានបង្ហាញ៖ ឯកសារ Excel (Ctrl+S) ឯកសារ CSV ឬក្ដារតម្បៀតខ្ទាស់");
+            A("{0} students shown", "បង្ហាញនិស្សិត {0} នាក់");
+            A("Excel workbook (.xlsx)…", "ឯកសារ Excel (.xlsx)…");
+            A("A formatted workbook with a filter on every column", "ឯកសារដែលមានទម្រង់ និងតម្រងលើគ្រប់ជួរឈរ");
+            A("CSV file (.csv)…", "ឯកសារ CSV (.csv)…");
+            A("Plain text with commas, for other programs; Khmer is kept (UTF-8)",
+                "អត្ថបទធម្មតាបំបែកដោយក្បៀស សម្រាប់កម្មវិធីផ្សេងៗ រក្សាអក្សរខ្មែរ (UTF-8)");
+            A("Copy to the clipboard", "ចម្លងទៅក្ដារតម្បៀតខ្ទាស់");
+            A("Paste the table straight into Excel, Google Sheets or Word", "បិទភ្ជាប់តារាងដោយផ្ទាល់ទៅក្នុង Excel, Google Sheets ឬ Word");
+            A("CSV file (*.csv)", "ឯកសារ CSV (*.csv)");
+            A("{0} copied", "បានចម្លង {0}");
+            A("The clipboard is busy in another program. Try again in a moment.",
+                "ក្ដារតម្បៀតខ្ទាស់កំពុងប្រើដោយកម្មវិធីផ្សេង។ សូមព្យាយាមម្តងទៀតបន្តិចទៀត។");
+            A("Is there a program for .csv files, such as Excel, installed?", "តើមានកម្មវិធីសម្រាប់ឯកសារ .csv ដូចជា Excel ដំឡើងហើយឬនៅ?");
+            A("of {0} loaded", "ក្នុងចំណោម {0} ដែលបានផ្ទុក");
+            A("No student matches the search and the filters", "គ្មាននិស្សិតត្រូវនឹងការស្វែងរក និងតម្រងទេ");
+            A("Double-click the tags to change them", "ចុចពីរដងលើស្លាកដើម្បីកែប្រែ");
+            A("Show only the students of this faculty", "បង្ហាញតែនិស្សិតនៃមហាវិទ្យាល័យនេះ");
+            A("Show only the students of this generation", "បង្ហាញតែនិស្សិតនៃជំនាន់នេះ");
+            A("Cannot read the tags: {0}", "មិនអាចអានស្លាកបានទេ៖ {0}");
+            A("Double-click to add or remove tags (Student Tags, Ctrl+Shift+J)", "ចុចពីរដងដើម្បីបន្ថែម ឬដកស្លាក (ស្លាកនិស្សិត, Ctrl+Shift+J)");
+            A("Save the students shown as an Excel workbook (Ctrl+S)", "រក្សាទុកនិស្សិតដែលបានបង្ហាញជាឯកសារ Excel (Ctrl+S)");
+            A("search “{0}”", "ស្វែងរក “{0}”");
+            A("{0} shown for {1}", "បង្ហាញ {0} សម្រាប់ {1}");
+            A("No student list is loaded: load a list first (Ctrl+L)", "មិនទាន់បានផ្ទុកបញ្ជីនិស្សិតទេ៖ សូមផ្ទុកបញ្ជីជាមុនសិន (Ctrl+L)");
+            A("With photo {0}  ·  card printed {1}", "មានរូបថត {0}  ·  បានបោះពុម្ពកាត {1}");
+            A("Double-click a student, or press Enter, to see their card", "ចុចពីរដងលើនិស្សិត ឬចុច Enter ដើម្បីមើលកាតរបស់គាត់");
+            A("Esc: back to the cards", "Esc៖ ត្រឡប់ទៅកាតវិញ");
+            A("Export the student list", "នាំចេញបញ្ជីនិស្សិត");
+            A("This student is no longer in the loaded list.", "និស្សិតនេះលែងមាននៅក្នុងបញ្ជីដែលបានផ្ទុកហើយ។");
             A("Loaded list", "បញ្ជីដែលបានផ្ទុក");
             A("All Excel files", "ឯកសារ Excel ទាំងអស់");
             A("Loaded list: the students loaded in the main window  ·  All Excel files: every Excel file of the Excel folder as one list",

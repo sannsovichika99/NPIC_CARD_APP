@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Drawing;
@@ -1561,6 +1561,12 @@ namespace NPIC_CARD_APP
     /// <summary>Rounded search field: magnifier glyph + borderless text box; the outline turns violet on focus.</summary>
     internal sealed class SearchField : Panel
     {
+        private const int IconBox = 38, ClearBox = 30;
+        private const string IcoClose = "";   // Cancel (Segoe Fluent Icons / MDL2 Assets)
+        private static readonly Font ChipFont = Theme.UiFont(7.5f, true), BadgeFont = Theme.UiFont(8.25f);
+        private string _chip, _badge;
+        private bool _clearable, _focusFill, _hover, _hoverClear;
+
         public TextBox Box { get; private set; }
 
         public SearchField(Font font)
@@ -1570,11 +1576,89 @@ namespace NPIC_CARD_APP
             BackColor = Theme.Surface;
             Height = 40;
             Box = new TextBox { BorderStyle = BorderStyle.None, Font = font, BackColor = Theme.SurfaceAlt, ForeColor = Theme.TextMain };
-            Box.GotFocus += (s, e) => Invalidate();
-            Box.LostFocus += (s, e) => Invalidate();
+            Box.GotFocus += (s, e) => Restyle();
+            Box.LostFocus += (s, e) => Restyle();
+            Box.TextChanged += (s, e) => { PerformLayout(); Invalidate(); };   // the ✕ / key chip come and go
+            Box.MouseEnter += (s, e) => SetHover(true);
+            Box.MouseLeave += (s, e) => SetHover(ClientRectangle.Contains(PointToClient(Cursor.Position)));
             Controls.Add(Box);
             Cursor = Cursors.IBeam;
             Click += (s, e) => Box.Focus();
+        }
+
+        // ---- Optional extras (all off by default: the plain field of the card page) ----
+
+        /// <summary>Key hint drawn as a small key cap at the right while the field is empty, e.g. "Ctrl+F"; null = none.</summary>
+        public string Chip { get { return _chip; } set { _chip = value; PerformLayout(); Invalidate(); } }
+
+        /// <summary>A ✕ at the right while there is text: a click empties the field (and keeps the focus in it).</summary>
+        public bool Clearable { get { return _clearable; } set { _clearable = value; PerformLayout(); Invalidate(); } }
+
+        /// <summary>Muted note left of the ✕ while there is text, e.g. "12 found"; null = none.</summary>
+        public string Badge
+        {
+            get { return _badge; }
+            set { if (_badge == value) return; _badge = value; PerformLayout(); Invalidate(); }
+        }
+
+        /// <summary>While typing the field turns white with a violet ring, like the filter drop-downs next to it.</summary>
+        public bool FocusFill { get { return _focusFill; } set { _focusFill = value; Restyle(); } }
+
+        private bool HasText { get { return Box != null && Box.TextLength > 0; } }
+        private bool ShowClear { get { return _clearable && HasText; } }
+
+        private void Restyle()
+        {
+            if (Box == null) return;
+            Color back = _focusFill && Box.Focused ? Theme.Surface : Theme.SurfaceAlt;
+            if (Box.BackColor != back) Box.BackColor = back;
+            Invalidate();
+        }
+
+        private void SetHover(bool hover)
+        {
+            if (_hover == hover) return;
+            _hover = hover;
+            Invalidate();
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { SetHover(true); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { SetHover(false); _hoverClear = false; Cursor = Cursors.IBeam; base.OnMouseLeave(e); }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            bool over = ShowClear && e.X >= Width - ClearBox;
+            if (over != _hoverClear)
+            {
+                _hoverClear = over;
+                Cursor = over ? Cursors.Hand : Cursors.IBeam;
+                Invalidate();
+            }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left && ShowClear && e.X >= Width - ClearBox) Box.Clear();
+            Box.Focus();
+        }
+
+        /// <summary>Room at the right for the ✕ and the badge (with text), or the key chip (empty field).</summary>
+        private int RightReserve()
+        {
+            if (HasText)
+            {
+                int w = ShowClear ? ClearBox : 12;
+                if (!string.IsNullOrEmpty(_badge)) w += TextRenderer.MeasureText(_badge, BadgeFont).Width + 4;
+                return w;
+            }
+            return string.IsNullOrEmpty(_chip) ? 12 : ChipWidth() + 22;
+        }
+
+        private int ChipWidth()
+        {
+            return TextRenderer.MeasureText(_chip, ChipFont, Size.Empty, TextFormatFlags.SingleLine).Width + 8;
         }
 
         protected override void OnLayout(LayoutEventArgs e)
@@ -1582,7 +1666,7 @@ namespace NPIC_CARD_APP
             base.OnLayout(e);
             if (Box == null) return;
             int h = Box.PreferredHeight;
-            Box.SetBounds(38, Math.Max(2, (Height - h) / 2 + 1), Math.Max(10, Width - 50), h);
+            Box.SetBounds(IconBox, Math.Max(2, (Height - h) / 2 + 1), Math.Max(10, Width - IconBox - RightReserve()), h);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1590,13 +1674,54 @@ namespace NPIC_CARD_APP
             Graphics g = e.Graphics;
             g.Clear(Theme.Surface);
             Theme.HighQuality(g);
+            bool focused = Box.Focused;
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
             using (GraphicsPath p = Theme.RoundRect(r, 10))
             {
-                using (var b = new SolidBrush(Theme.SurfaceAlt)) g.FillPath(b, p);
-                using (var pen = new Pen(Box.Focused ? Theme.AccentLight : Theme.Border)) g.DrawPath(pen, p);
+                Color fill = _focusFill && focused ? Theme.Surface : Theme.SurfaceAlt;
+                using (var b = new SolidBrush(fill)) g.FillPath(b, p);
+                Color edge = focused ? Theme.AccentLight : _focusFill && _hover ? Color.FromArgb(120, Theme.AccentLight) : Theme.Border;
+                using (var pen = new Pen(edge, _focusFill && focused ? 1.5f : 1f)) g.DrawPath(pen, p);
             }
-            Theme.DrawIcon(g, Theme.IcoSearch, 14f, Box.Focused ? Theme.Accent : Theme.TextMuted, new RectangleF(8, 0, 26, Height));
+            Theme.DrawIcon(g, Theme.IcoSearch, 14f, focused || HasText ? Theme.Accent : Theme.TextMuted, new RectangleF(8, 0, 26, Height));
+
+            float right = Width - 6;
+            if (HasText)
+            {
+                if (ShowClear)
+                {
+                    // ✕ in a small disc that darkens under the mouse.
+                    const float d = 20f;
+                    var disc = new RectangleF(Width - ClearBox + (ClearBox - 6 - d) / 2f, (Height - d) / 2f, d, d);
+                    using (var b = new SolidBrush(_hoverClear ? Color.FromArgb(Theme.Dark ? 70 : 40, Theme.Accent)
+                                                              : Color.FromArgb(Theme.Dark ? 40 : 18, Theme.TextMuted)))
+                        g.FillEllipse(b, disc);
+                    Theme.DrawIcon(g, IcoClose, 9f, _hoverClear ? Theme.Accent : Theme.TextMuted, disc);
+                    right = Width - ClearBox;
+                }
+                if (!string.IsNullOrEmpty(_badge))
+                {
+                    int w = TextRenderer.MeasureText(_badge, BadgeFont).Width;
+                    TextRenderer.DrawText(g, _badge, BadgeFont, new Rectangle((int)right - w, 0, w, Height), Theme.TextMuted,
+                        TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+                }
+            }
+            else if (!string.IsNullOrEmpty(_chip))
+            {
+                // A key cap: rounded outline with a slightly heavier bottom edge.
+                int w = ChipWidth();
+                const float h = 20f;
+                var cap = new RectangleF(right - 4 - w, (Height - h) / 2f, w, h);
+                using (GraphicsPath p = Theme.RoundRect(cap, 5))
+                {
+                    using (var b = new SolidBrush(Theme.Surface)) g.FillPath(b, p);
+                    using (var pen = new Pen(Theme.Border)) g.DrawPath(pen, p);
+                }
+                using (var pen = new Pen(Theme.Border, 1.5f))
+                    g.DrawLine(pen, cap.X + 4, cap.Bottom - 0.5f, cap.Right - 4, cap.Bottom - 0.5f);
+                TextRenderer.DrawText(g, _chip, ChipFont, Rectangle.Round(cap), Theme.TextMuted,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+            }
         }
     }
 

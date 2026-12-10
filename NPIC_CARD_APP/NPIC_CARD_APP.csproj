@@ -264,6 +264,18 @@
     <Compile Include="StudentDashboardView.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="MetricCard.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="RefreshButton.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="FilterDropDown.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="StudentListView.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="HelpForm.cs">
       <SubType>Form</SubType>
     </Compile>

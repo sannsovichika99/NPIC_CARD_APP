@@ -378,6 +378,11 @@ namespace NPIC_CARD_APP
             A("Load the student list from Excel, CSV, the web API or SQL Server (Ctrl+L)",
                 "ផ្ទុកបញ្ជីនិស្សិតពី Excel, CSV, web API ឬ SQL Server (Ctrl+L)");
             A("View List", "មើលបញ្ជី");
+            A("All Students", "និស្សិតទាំងអស់");
+            A("Show every loaded student as a list in the main window: search, sort, filter and export to Excel. " +
+              "Double-click a student to see their card; click again, or press Esc, to go back to the cards",
+                "បង្ហាញនិស្សិតដែលបានផ្ទុកទាំងអស់ជាបញ្ជីក្នុងផ្ទាំងមេ៖ ស្វែងរក តម្រៀប តម្រង និងនាំចេញទៅ Excel។ " +
+                "ចុចពីរដងលើនិស្សិតដើម្បីមើលកាតរបស់គាត់ ចុចម្តងទៀត ឬចុច Esc ដើម្បីត្រឡប់ទៅកាតវិញ");
             A("View every loaded student with photo, details and print status; choose up to 4 to print (Ctrl+G)",
                 "មើលនិស្សិតដែលបានផ្ទុកទាំងអស់ ជាមួយរូបថត ព័ត៌មានលម្អិត និងស្ថានភាពបោះពុម្ព ហើយជ្រើសរហូតដល់ 4 នាក់ដើម្បីបោះពុម្ព (Ctrl+G)");
             // Selected students (at most 4: one per tray slot)
