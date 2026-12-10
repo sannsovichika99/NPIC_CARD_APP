@@ -52,7 +52,7 @@ namespace NPIC_CARD_APP
         private static readonly Font KhmerSmallFont = new Font(CardFonts.KhmerSiemreap, 7.5f);   // faculty / level are Khmer
 
         /// <summary>The "Show" choices, in list order (the list is read by index). The fee ones read the fee_status column.</summary>
-        private enum Filter { All, MissingPhoto, NotPrinted, PartlyPrinted, Printed, FeePaid, FeeNotPaid, NoFeeStatus }
+        private enum Filter { All, MissingPhoto, NotPrinted, PartlyPrinted, Printed, FeePaid, FeeNotPaid, NoFeeStatus, Tagged, NotTagged }
 
         private sealed class PrintCount
         {
@@ -67,6 +67,8 @@ namespace NPIC_CARD_APP
         private readonly string _photoFolder;
         private Dictionary<string, PrintCount> _printed = new Dictionary<string, PrintCount>(StringComparer.OrdinalIgnoreCase);
         private Dictionary<string, string> _photoPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, StudentTagEntry> _tags = new Dictionary<string, StudentTagEntry>(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, Color> _tagColors = new Dictionary<string, Color>(StringComparer.OrdinalIgnoreCase);
 
         // Thumbnails by StudentId. Written by the loader thread, drawn and disposed on the UI thread; guarded by _thumbLock.
         private readonly Dictionary<string, Bitmap> _thumbs = new Dictionary<string, Bitmap>(StringComparer.OrdinalIgnoreCase);
@@ -131,7 +133,7 @@ namespace NPIC_CARD_APP
 
             // ---- Top bar: search + filter ----
             _txtSearch = new TextBox { Width = 260, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 5, 14, 0) };
-            _txtSearch.HandleCreated += (s, e) => SetCueBanner(_txtSearch, "Search ID, name or faculty…  (Ctrl+F)");
+            _txtSearch.HandleCreated += (s, e) => SetCueBanner(_txtSearch, "Search ID, name, faculty or tag…  (Ctrl+F)");
             _txtSearch.TextChanged += (s, e) => ShowStudents(CurrentId(), ChosenIds());
             _txtSearch.KeyDown += (s, e) =>
             {
@@ -143,7 +145,7 @@ namespace NPIC_CARD_APP
             _cboFilter.Items.AddRange(new object[]
             {
                 "All students", "Missing photo", "Not printed yet", "Partly printed", "Fully printed",
-                "Fee paid", "Fee not paid", "No fee status"
+                "Fee paid", "Fee not paid", "No fee status", "With a tag", "Without a tag"
             });
             _cboFilter.SelectedIndex = 0;
             _cboFilter.SelectedIndexChanged += (s, e) => ShowStudents(CurrentId(), ChosenIds());
@@ -326,6 +328,32 @@ namespace NPIC_CARD_APP
             {
                 // Unreadable history: the gallery still works, it just shows nothing as printed.
             }
+
+            try
+            {
+                _tags = StudentTags.Load();
+            }
+            catch
+            {
+                // Unreadable tags file: shown as no tags (the Student Tags page says why).
+                _tags = new Dictionary<string, StudentTagEntry>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            try
+            {
+                _tagColors = StudentTags.LoadColors();
+            }
+            catch
+            {
+                _tagColors = new Dictionary<string, Color>(StringComparer.OrdinalIgnoreCase);   // default colours
+            }
+        }
+
+        /// <summary>The student's tags (Student Tags page); empty when none.</summary>
+        private List<string> TagsOf(Student s)
+        {
+            StudentTagEntry e;
+            return _tags.TryGetValue((s.StudentId ?? "").Trim(), out e) && e.Tags != null ? e.Tags : new List<string>();
         }
 
         private void Reload()
@@ -358,7 +386,7 @@ namespace NPIC_CARD_APP
 
         private Filter CurrentFilter { get { return (Filter)Math.Max(0, _cboFilter.SelectedIndex); } }
 
-        private bool IsFeeFilter { get { return CurrentFilter >= Filter.FeePaid; } }
+        private bool IsFeeFilter { get { return CurrentFilter >= Filter.FeePaid && CurrentFilter <= Filter.NoFeeStatus; } }
 
         private bool PassesFilter(Student s)
         {
@@ -373,14 +401,16 @@ namespace NPIC_CARD_APP
                 case Filter.FeePaid: return _hasFeeStatus && FeeStatus.IsPaid(s);
                 case Filter.FeeNotPaid: return _hasFeeStatus && !FeeStatus.IsPaid(s);   // Unpaid, Partly paid, blank…
                 case Filter.NoFeeStatus: return _hasFeeStatus && FeeStatus.Value(s).Length == 0;
+                case Filter.Tagged: return TagsOf(s).Count > 0;
+                case Filter.NotTagged: return TagsOf(s).Count == 0;
                 default: return true;
             }
         }
 
-        private static bool Matches(Student s, string q)
+        private bool Matches(Student s, string q)
         {
             return q.Length == 0 || Has(s.StudentId, q) || Has(s.NameKh, q) || Has(s.NameEn, q) ||
-                   Has(s.Faculty, q) || Has(s.Generation, q);
+                   Has(s.Faculty, q) || Has(s.Generation, q) || TagsOf(s).Any(t => Has(t, q));
         }
 
         /// <summary>
@@ -609,12 +639,21 @@ namespace NPIC_CARD_APP
             int bx = x, by = Math.Min(y + 2, tile.Bottom - 22);
             PrintCount c = Printed(s);
             if (photoPath == null) bx = Badge(g, Lang.T("NO PHOTO"), Danger, bx, by);
-            if (c == null || (c.Front == 0 && c.Back == 0)) Badge(g, Lang.T("NOT PRINTED"), TextMuted, bx, by);
+            if (c == null || (c.Front == 0 && c.Back == 0)) bx = Badge(g, Lang.T("NOT PRINTED"), TextMuted, bx, by);
             else
             {
                 bx = Badge(g, Lang.T(c.Front > 0 ? "FRONT ✓" : "FRONT –"), c.Front > 0 ? Success : Danger, bx, by);
                 bx = Badge(g, Lang.T(c.Back > 0 ? "BACK ✓" : "BACK –"), c.Back > 0 ? Success : Danger, bx, by);
-                if (c.Front > 1 || c.Back > 1) Badge(g, Lang.T("REPRINTED"), Warning, bx, by);
+                if (c.Front > 1 || c.Back > 1) bx = Badge(g, Lang.T("REPRINTED"), Warning, bx, by);
+            }
+
+            // Tags (Student Tags page): on their own row under the status badges when the tile has room, else after them.
+            List<string> tags = TagsOf(s);
+            if (tags.Count > 0)
+            {
+                int right = tile.Right - 8;
+                if (by + 21 + 17 <= tile.Bottom - 3) TagBadges(g, tags, x, by + 21, right);
+                else TagBadges(g, tags, bx, by, right);
             }
 
             // Chosen tiles get a check in the corner, so several chosen students stand out at a glance
@@ -640,11 +679,35 @@ namespace NPIC_CARD_APP
             return y + size.Height;
         }
 
+        /// <summary>
+        /// One pill per tag, as typed, in the tag's colour (Student Tags page), from <paramref name="x"/> up to <paramref name="right"/>; the tags that do not fit
+        /// become "+2". The details panel lists them all.
+        /// </summary>
+        private void TagBadges(Graphics g, IList<string> tags, int x, int y, int right)
+        {
+            for (int i = 0; i < tags.Count; i++)
+            {
+                int left = tags.Count - i - 1;   // tags after this one
+                int need = BadgeWidth(g, tags[i]) + (left > 0 ? 5 + BadgeWidth(g, "+" + left) : 0);
+                if (x + need > right)
+                {
+                    string more = "+" + (tags.Count - i);
+                    if (x + BadgeWidth(g, more) <= right) Badge(g, more, Accent, x, y);
+                    return;
+                }
+                x = Badge(g, tags[i], TagColors.Ink(TagColors.Of(_tagColors, tags[i])), x, y);
+            }
+        }
+
+        private static int BadgeWidth(Graphics g, string text)
+        {
+            return TextRenderer.MeasureText(g, text, BadgeFont, Size.Empty, TextFormatFlags.NoPadding).Width + 12;
+        }
+
         /// <summary>Small outlined pill; returns the x for the next badge.</summary>
         private static int Badge(Graphics g, string text, Color color, int x, int y)
         {
-            Size size = TextRenderer.MeasureText(g, text, BadgeFont, Size.Empty, TextFormatFlags.NoPadding);
-            var rect = new Rectangle(x, y, size.Width + 12, 17);
+            var rect = new Rectangle(x, y, BadgeWidth(g, text), 17);
             using (GraphicsPath path = RoundRect(rect, 8))
             using (var fill = new SolidBrush(Color.FromArgb(24, color)))
             using (var pen = new Pen(Color.FromArgb(120, color)))
@@ -718,6 +781,10 @@ namespace NPIC_CARD_APP
                 AddField("Printed",
                     Lang.F("Front {0}×, Back {1}×\nLast {2}", c.Front, c.Back, AppDate.FormatWithTime(c.Last)),
                     c.Front > 0 && c.Back > 0 ? Success : Warning);
+
+            List<string> tags = TagsOf(s);
+            AddField("Tags", tags.Count > 0 ? string.Join("  ·  ", tags) : Lang.T("No tag"),
+                tags.Count > 0 ? TagColors.Ink(TagColors.Of(_tagColors, tags[0])) : TextMuted);   // in the first tag's colour
 
             _fields.ResumeLayout(true);
             _btnSelect.Enabled = true;

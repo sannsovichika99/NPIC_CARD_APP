@@ -423,6 +423,12 @@ namespace NPIC_CARD_APP.Services
         /// <summary>Print Back… sends every tray load straight away: no printer check warning, no "Tray load n of m" message before each load.</summary>
         public bool PrintBackNoPrompt { get; set; }
 
+        /// <summary>
+        /// True = no "Tag the printed cards" offer after printing (turned off in that offer, back on in Student Tags).
+        /// False (default) = offered once per student and session, right after their card is printed.
+        /// </summary>
+        public bool NoTagsAfterPrint { get; set; }
+
         /// <summary>Card direction in the tray pocket. The PVC tray holds the card upright (vertical).</summary>
         public CardOrientation CardOrientation { get; set; }
 

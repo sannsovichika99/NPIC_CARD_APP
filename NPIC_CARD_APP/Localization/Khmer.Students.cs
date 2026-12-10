@@ -216,6 +216,100 @@ namespace NPIC_CARD_APP
             A("{0} not in the loaded student list: only ID, names and gen_no filled.",
                 "{0} មិនមានក្នុងបញ្ជីនិស្សិតដែលបានផ្ទុក៖ បំពេញតែអត្តលេខ ឈ្មោះ និង gen_no។");
 
+            // ---- Student Tags ----
+            A("Student Tags", "ស្លាកនិស្សិត");
+            A("No tag  ·  click to add", "គ្មានស្លាក  ·  ចុចដើម្បីបន្ថែម");
+            A("No tag", "គ្មានស្លាក");
+            A("Tag the printed cards", "ដាក់ស្លាកលើកាតដែលបានបោះពុម្ព");
+            A("{0} card(s) printed: {1}", "បានបោះពុម្ពកាត {0}៖ {1}");
+            A("Click the tags to add to these students (or press 1–9), then Save Tags. Skip if none is needed now.",
+                "ចុចលើស្លាកដែលត្រូវដាក់លើនិស្សិតទាំងនេះ (ឬចុច 1–9) រួចចុច រក្សាទុកស្លាក។ ចុច រំលង ប្រសិនបើមិនត្រូវការឥឡូវនេះ។");
+            A("Ask after every print", "សួររាល់ពេលបោះពុម្ព");
+            A("Save Tags", "រក្សាទុកស្លាក");
+            A("Skip", "រំលង");
+            A("Turned off: no tags are offered after printing. Turn it on again in Data › Student Tags.",
+                "បិទ៖ មិនស្នើដាក់ស្លាកក្រោយបោះពុម្ពទៀតទេ។ បើកវាវិញនៅ ទិន្នន័យ › ស្លាកនិស្សិត។");
+            A("Offer tags after printing", "ស្នើដាក់ស្លាកក្រោយបោះពុម្ព");
+            A("Right after printing, offer to tag the students whose cards were printed (once per student and session)",
+                "ភ្លាមៗក្រោយបោះពុម្ព ស្នើដាក់ស្លាកលើនិស្សិតដែលកាតបានបោះពុម្ព (ម្ដងក្នុងមួយនិស្សិត និងមួយវគ្គ)");
+            A("With a tag", "មានស្លាក");
+            A("Search ID, name, faculty or tag…  (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ មហាវិទ្យាល័យ ឬស្លាក…  (Ctrl+F)");
+            A("Click to add or remove tags (Student Tags, Ctrl+Shift+J)", "ចុចដើម្បីបន្ថែម ឬដកស្លាក (ស្លាកនិស្សិត, Ctrl+Shift+J)");
+            A("Status labels for students after their card is printed: Card given, Paid, Reprint… (Ctrl+Shift+J)",
+                "ស្លាកស្ថានភាពសម្រាប់និស្សិត ក្រោយបោះពុម្ពកាត៖ បានប្រគល់កាត បានបង់ប្រាក់ បោះពុម្ពឡើងវិញ… (Ctrl+Shift+J)");
+            A("Status labels for students whose card is printed  ·  {0}", "ស្លាកស្ថានភាពសម្រាប់និស្សិតដែលបានបោះពុម្ពកាត  ·  {0}");
+            A("Search ID, name, tag… (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ ស្លាក… (Ctrl+F)");
+            A("Show", "បង្ហាញ");
+            A("Printed students", "និស្សិតដែលបានបោះពុម្ព");
+            A("Loaded students", "និស្សិតដែលបានផ្ទុក");
+            A("Tagged students", "និស្សិតដែលមានស្លាក");
+            A("Tag", "ស្លាក");
+            A("Tags", "ស្លាក");
+            A("Tagged", "ដាក់ស្លាក");
+            A("All tags", "គ្រប់ស្លាក");
+            A("Without a tag", "គ្មានស្លាក");
+            A("Tag the selected students:", "ដាក់ស្លាកលើនិស្សិតដែលបានជ្រើស៖");
+            A("Select students, then click a tag:", "ជ្រើសនិស្សិត រួចចុចលើស្លាក៖");
+            A("Tag the {0} selected student(s):", "ដាក់ស្លាកលើនិស្សិត {0} នាក់ដែលបានជ្រើស៖");
+            A("New tag…", "ស្លាកថ្មី…");
+            A("Add Tag", "បន្ថែមស្លាក");
+            A("Clear Tags", "សម្អាតស្លាក");
+            A("Printed students = every student in the print history, newest first.\n" +
+              "Loaded students = the student list of the main window.\n" +
+              "Tagged students = every student with at least one tag.",
+                "និស្សិតដែលបានបោះពុម្ព = និស្សិតទាំងអស់ក្នុងប្រវត្តិបោះពុម្ព ថ្មីបំផុតមុនគេ។\n" +
+                "និស្សិតដែលបានផ្ទុក = បញ្ជីនិស្សិតនៃផ្ទាំងមេ។\n" +
+                "និស្សិតដែលមានស្លាក = និស្សិតទាំងអស់ដែលមានស្លាកយ៉ាងហោចណាស់មួយ។");
+            A("Show only the students with this tag, or without any tag", "បង្ហាញតែនិស្សិតដែលមានស្លាកនេះ ឬគ្មានស្លាកសោះ");
+            A("Type a new tag, then Add Tag (Enter): it joins the tag buttons and is added to the selected students",
+                "វាយស្លាកថ្មី រួចចុច បន្ថែមស្លាក (Enter)៖ វាចូលក្នុងប៊ូតុងស្លាក ហើយត្រូវបានដាក់លើនិស្សិតដែលបានជ្រើស");
+            A("Add this tag to the list of tags and to the selected students (Enter)",
+                "បន្ថែមស្លាកនេះទៅបញ្ជីស្លាក និងទៅនិស្សិតដែលបានជ្រើស (Enter)");
+            A("Remove every tag from the selected students (Del)", "ដកស្លាកទាំងអស់ចេញពីនិស្សិតដែលបានជ្រើស (Del)");
+            A("Could not read the student tags:", "មិនអាចអានស្លាកនិស្សិតបានទេ៖");
+            A("Add “{0}” to the selected students; click again to remove it",
+                "ដាក់ “{0}” លើនិស្សិតដែលបានជ្រើស; ចុចម្ដងទៀតដើម្បីដកវាចេញ");
+            A("Only found on students: right-click to add it to the list.", "មានតែលើនិស្សិតប៉ុណ្ណោះ៖ ចុចកណ្ដុរស្ដាំ ដើម្បីបន្ថែមវាទៅបញ្ជី។");
+            A("Show only students with “{0}”", "បង្ហាញតែនិស្សិតដែលមាន “{0}”");
+            A("Remove “{0}” from the tag list…", "ដក “{0}” ចេញពីបញ្ជីស្លាក…");
+            A("Add “{0}” to the tag list", "បន្ថែម “{0}” ទៅបញ្ជីស្លាក");
+            A("without a tag: {0}", "គ្មានស្លាក៖ {0}");
+            A(", {0} shown", ", បង្ហាញ {0}");
+            A("{0} student(s){1}  ·  {2}\nSelect students, then click a tag (or press 1–9). Double-click a row to select the student in the main list.",
+                "និស្សិត {0}{1}  ·  {2}\nជ្រើសនិស្សិត រួចចុចលើស្លាក (ឬចុច 1–9)។ ចុចពីរដងលើជួរ ដើម្បីជ្រើសនិស្សិតក្នុងបញ្ជីមេ។");
+            A("No student has a tag yet.", "មិនទាន់មាននិស្សិតណាមានស្លាកទេ។");
+            A("No card has been printed yet.", "មិនទាន់បានបោះពុម្ពកាតណាមួយទេ។");
+            A("No students match the search or the tag filter.", "គ្មាននិស្សិតត្រូវនឹងការស្វែងរក ឬតម្រងស្លាកទេ។");
+            A("Select the students to tag first (Ctrl+A = all the students shown).",
+                "ជ្រើសនិស្សិតដែលត្រូវដាក់ស្លាកជាមុនសិន (Ctrl+A = និស្សិតទាំងអស់ដែលបានបង្ហាញ)។");
+            A("Remove every tag from {0} student(s)?", "ដកស្លាកទាំងអស់ចេញពីនិស្សិត {0} នាក់?");
+            A("Could not save the tag list:", "មិនអាចរក្សាទុកបញ្ជីស្លាកបានទេ៖");
+            A("Remove the tag “{0}” from the list?", "ដកស្លាក “{0}” ចេញពីបញ្ជី?");
+            A("{0} student(s) have the tag “{1}”.\n\nRemove it from them too?\n\nYes = from the list and from the students.\nNo = from the list only (the students keep it).",
+                "និស្សិត {0} នាក់មានស្លាក “{1}”។\n\nដកវាចេញពីពួកគេផងដែរ?\n\nបាទ/ចាស = ពីបញ្ជី និងពីនិស្សិត។\nទេ = ពីបញ្ជីតែប៉ុណ្ណោះ (និស្សិតនៅរក្សាវា)។");
+            A("Could not change the tags:", "មិនអាចផ្លាស់ប្ដូរស្លាកបានទេ៖");
+            A("Tag Color", "ពណ៌ស្លាក");
+            A("Choose the color of each tag (or right-click a tag)", "ជ្រើសពណ៌នៃស្លាកនីមួយៗ (ឬចុចកណ្ដុរស្ដាំលើស្លាក)");
+            A("Right-click to choose its color.", "ចុចកណ្ដុរស្ដាំ ដើម្បីជ្រើសពណ៌របស់វា។");
+            A("Color", "ពណ៌");
+            A("Custom color…", "ពណ៌ផ្ទាល់ខ្លួន…");
+            A("Default color", "ពណ៌លំនាំដើម");
+            A("No tag yet: type one, then Add Tag.", "មិនទាន់មានស្លាក៖ វាយស្លាកមួយ រួចចុច បន្ថែមស្លាក។");
+            A("Could not save the tag color:", "មិនអាចរក្សាទុកពណ៌ស្លាកបានទេ៖");
+            A("Red", "ក្រហម");
+            A("Yellow", "លឿង");
+            A("Brown", "ត្នោត");
+            A("Grey", "ប្រផេះ");
+            A("Export student tags", "នាំចេញស្លាកនិស្សិត");
+            A("That is the student tags file itself. Choose another file name for the export.",
+                "នោះជាឯកសារស្លាកនិស្សិតផ្ទាល់។ ជ្រើសឈ្មោះឯកសារផ្សេងសម្រាប់ការនាំចេញ។");
+            A("No student has a tag yet, so the file does not exist:", "មិនទាន់មាននិស្សិតណាមានស្លាក ដូច្នេះឯកសារមិនទាន់មានទេ៖");
+            A("Close the file in Excel before tagging more students here — Excel locks it.",
+                "បិទឯកសារក្នុង Excel មុនដាក់ស្លាកនិស្សិតបន្ថែមនៅទីនេះ — Excel ចាក់សោវា។");
+            A("Click Reload (F5) here after editing it.", "ចុច ផ្ទុកឡើងវិញ (F5) នៅទីនេះ ក្រោយកែវា។");
+            A("The student tags file is open in another program (Excel?), so it cannot be changed.",
+                "ឯកសារស្លាកនិស្សិតកំពុងបើកក្នុងកម្មវិធីផ្សេង (Excel?) ដូច្នេះមិនអាចផ្លាស់ប្ដូរបានទេ។");
+
             // ---- Date range calendar ----
             A("Go to today", "ទៅថ្ងៃនេះ");
             A("{0} day(s)", "{0} ថ្ងៃ");

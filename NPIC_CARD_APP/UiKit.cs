@@ -158,6 +158,7 @@ namespace NPIC_CARD_APP
         public const string IcoColor = "", IcoCheck = "";   // Color (palette) / CheckMark
 
         public const string IcoTemplate = "";   // ViewAll (grid of cards): Card Template…
+        public const string IcoTag = "\uE8EC";   // Tag: Student Tags
         public const string IcoPaneClose = "", IcoPaneOpen = "";   // ClosePane / OpenPane: sidebar icons only / full
 
         public const string IcoKey ="";   // Permissions (key): Activate Card Studio
@@ -240,6 +241,18 @@ namespace NPIC_CARD_APP
             for (; c != null; c = c.Parent)
                 if (c.BackColor.A == 255) return c.BackColor;
             return AppBack;
+        }
+
+        /// <summary>
+        /// The colour, darkened (light theme) or lightened (dark theme) just enough for text in it to read on
+        /// <see cref="Surface"/> (contrast 4.5:1); e.g. the caption of a light yellow tag.
+        /// </summary>
+        public static Color ReadableInk(Color c)
+        {
+            Color edge = Dark ? Color.White : Color.Black;
+            Color ink = c;
+            for (int i = 1; i <= 12 && AccentPalette.Contrast(ink, Surface) < 4.5; i++) ink = AccentPalette.Mix(c, edge, i * 0.07);
+            return ink;
         }
 
         public static void HighQuality(Graphics g)
@@ -1276,6 +1289,10 @@ namespace NPIC_CARD_APP
         /// <summary>Toggle look: a checked Ghost / Secondary / Tool pill stays filled with the soft accent and outlined.</summary>
         public bool Checked { get { return _checked; } set { if (_checked == value) return; _checked = value; Invalidate(); } }
 
+        /// <summary>Secondary pill drawn in this colour (fill, outline and caption) instead of the theme's; Empty = theme.</summary>
+        public Color Tint { get { return _tint; } set { if (_tint == value) return; _tint = value; Invalidate(); } }
+        private Color _tint = Color.Empty;
+
         /// <summary>Caption, in the app's language.</summary>
         public override string Text { get { return base.Text; } set { base.Text = Lang.T(value); } }
 
@@ -1427,6 +1444,16 @@ namespace NPIC_CARD_APP
                     using (var b = new LinearGradientBrush(r, a, b2, 0f)) g.FillPath(b, p);
                     text = Color.White;
                 }
+                else if (Kind == PillKind.Secondary && !_tint.IsEmpty)
+                {
+                    // Coloured pill (e.g. a student tag): soft fill and outline of the colour; stronger when checked.
+                    Color back = Theme.EffectiveBack(Parent);
+                    double fill = _down ? 0.34 : _checked ? (_hover ? 0.30 : 0.24) : _hover ? 0.16 : 0.09;
+                    using (var b = new SolidBrush(AccentPalette.Mix(back, _tint, fill))) g.FillPath(b, p);
+                    using (var pen = new Pen(_checked ? _tint : AccentPalette.Mix(back, _tint, _hover ? 0.75 : 0.45), _checked ? 1.6f : 1f))
+                        g.DrawPath(pen, p);
+                    text = Theme.ReadableInk(_tint);
+                }
                 else if (Kind == PillKind.Secondary)
                 {
                     using (var b = new SolidBrush(_down ? Theme.AccentSoft : _hover ? Theme.SurfaceHover : Theme.Surface)) g.FillPath(b, p);
@@ -1439,7 +1466,7 @@ namespace NPIC_CARD_APP
                         using (var b = new SolidBrush(_down || (_checked && _hover) ? Theme.AccentSoftDown : Theme.AccentSoft)) g.FillPath(b, p);
                     text = Theme.Accent;
                 }
-                if (_checked && Enabled && Kind != PillKind.Primary)
+                if (_checked && Enabled && Kind != PillKind.Primary && _tint.IsEmpty)
                     using (var pen = new Pen(Theme.AccentLight)) g.DrawPath(pen, p);
             }
 

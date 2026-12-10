@@ -339,6 +339,8 @@ namespace NPIC_CARD_APP
                 "Cards already printed: who, which side, when (Ctrl+H)");
             AddCommand(data, "RFID Cards", Theme.IcoList, ShowRfidList, "Ctrl+Shift+R",
                 "Card numbers saved for printed cards, and loaded data who have no card yet (Ctrl+Shift+R)");
+            AddCommand(data, "Student Tags", Theme.IcoTag, () => ShowStudentTags(), "Ctrl+Shift+J",
+                "Status labels for students after their card is printed: Card given, Paid, Reprint… (Ctrl+Shift+J)");
             AddCommand(data, "Print Queue", Theme.IcoPrint, ShowPrintQueue, null, "See or cancel jobs waiting in Windows");
 
             ToolStripMenuItem card = TopMenu("Card");
@@ -787,10 +789,15 @@ namespace NPIC_CARD_APP
             AddFact(row, 0, "Level", "Level", false);
             AddFact(row++, 2, "Gen.", "Generation", false);
             AddFact(row++, 0, "Printed", "Printed", true);
+            AddFact(row++, 0, "Tags", "Tags", true);
             _studentFacts.RowCount = row;
             for (int i = 0; i < row; i++) _studentFacts.RowStyles.Add(new RowStyle(SizeType.Absolute, rowH));
             _studentFacts.Height = row * rowH;
             _factValues["NameEn"].Font = SemiFont;
+            // Tags: a click opens the Student Tags page on this student.
+            Label tags = _factValues["Tags"];
+            tags.Cursor = Cursors.Hand;
+            tags.Click += (s, e) => { if (_current != null) ShowStudentTags(_current.StudentId); };
 
             _lblNoStudent = new Label
             {
@@ -1669,8 +1676,34 @@ namespace NPIC_CARD_APP
             {
                 _sumPrinted.Text = "Print history unavailable";
             }
+            LoadStudentTags();
             UpdateRfidPanel();
-            UpdateStudentInfo();   // "Printed" of the previewed student
+            UpdateStudentInfo();   // "Printed" and "Tags" of the previewed student
+        }
+
+        /// <summary>StudentId → tags (Student Tags page), for the Student card. Read with the print history and after the page closes.</summary>
+        private Dictionary<string, StudentTagEntry> _studentTags =
+            new Dictionary<string, StudentTagEntry>(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, Color> _studentTagColors = new Dictionary<string, Color>(StringComparer.OrdinalIgnoreCase);
+
+        private void LoadStudentTags()
+        {
+            try
+            {
+                _studentTags = StudentTags.Load();
+            }
+            catch (Exception)
+            {
+                _studentTags = new Dictionary<string, StudentTagEntry>(StringComparer.OrdinalIgnoreCase);   // shown as no tag
+            }
+            try
+            {
+                _studentTagColors = StudentTags.LoadColors();
+            }
+            catch (Exception)
+            {
+                _studentTagColors = new Dictionary<string, Color>(StringComparer.OrdinalIgnoreCase);   // default colours
+            }
         }
 
         // ---------- Search / list helpers ----------
@@ -2036,6 +2069,13 @@ namespace NPIC_CARD_APP
             bool done = _lastPrinted.TryGetValue((s.StudentId ?? "").Trim(), out printed);
             SetFact("Printed", done ? AppDate.FormatWithTime(printed) : Lang.T("Not printed yet"));
             _factValues["Printed"].ForeColor = done ? Success : Warning;
+
+            StudentTagEntry entry;
+            bool tagged = _studentTags.TryGetValue((s.StudentId ?? "").Trim(), out entry) && entry.Tags.Count > 0;
+            Label tags = _factValues["Tags"];
+            tags.Text = tagged ? string.Join("  ·  ", entry.Tags) : Lang.T("No tag  ·  click to add");
+            tags.ForeColor = tagged ? TagColors.Ink(TagColors.Of(_studentTagColors, entry.Tags[0])) : TextMuted;   // first tag's colour
+            _tip.SetToolTip(tags, (tagged ? tags.Text + "\n" : "") + Lang.T("Click to add or remove tags (Student Tags, Ctrl+Shift+J)"));
         }
 
         private void SetFact(string key, string value)
@@ -3225,6 +3265,7 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Shift | Keys.S: ShowEnrollStudent(); return true;
                 case Keys.Control | Keys.Shift | Keys.E: DriverSetup(); return true;
                 case Keys.Control | Keys.Shift | Keys.R: ShowRfidList(); return true;
+                case Keys.Control | Keys.Shift | Keys.J: ShowStudentTags(); return true;
                 case Keys.Control | Keys.Shift | Keys.Q: EditDataFilter(); return true;
                 case Keys.Control | Keys.Shift | Keys.W: ShowWorkspaces(); return true;
                 case Keys.Control | Keys.Shift | Keys.K: ShowScriptCards(); return true;
@@ -3509,6 +3550,7 @@ namespace NPIC_CARD_APP
                 ? string.Format("Missing history: {0} card(s) printed, but the print history could not be saved ({1}).", list.Count, historyError)
                 : string.Format("Done: {0} card(s), {1} side. Tap each card on the RFID reader to save its number.", list.Count, side));
             UpdatePrintedStat();
+            OfferTagsAfterPrint(list);
 
             // Next step: register the printed card's RFID chip. The selection is kept (the back side may be printed next);
             // the RFID tab saves the card for the current row.
@@ -3642,6 +3684,51 @@ namespace NPIC_CARD_APP
                 }
                 SetStatus(string.Format("Done: {0} card back(s) printed.", copies));
             }
+        }
+
+        /// <summary>Students already offered tags after printing in this session: printing their other side does not ask again.</summary>
+        private readonly HashSet<string> _tagsOffered = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Right after printing: "Tag the printed cards" for the students not offered yet in this session (unless turned off,
+        /// <see cref="AppSettings.NoTagsAfterPrint"/>). The chosen tags are saved for every printed student.
+        /// </summary>
+        private void OfferTagsAfterPrint(IList<Student> printed)
+        {
+            if (_settings.NoTagsAfterPrint) return;
+            List<Student> fresh = printed
+                .Where(s => s != null && !string.IsNullOrWhiteSpace(s.StudentId) && _tagsOffered.Add(s.StudentId.Trim()))
+                .ToList();
+            if (fresh.Count == 0) return;
+
+            LoadStudentTags();
+            List<string> tagList;
+            try { tagList = StudentTags.LoadTagList(); }
+            catch (Exception) { tagList = StudentTags.DefaultTags.ToList(); }
+
+            using (var dlg = new PrintedTagsPrompt(fresh, _studentTags, tagList, _studentTagColors))
+            {
+                DialogResult answer = dlg.ShowDialog(this);
+                if (!dlg.KeepAsking)
+                {
+                    _settings.NoTagsAfterPrint = true;
+                    SaveSettings(false);
+                }
+                if (answer != DialogResult.OK || (dlg.Add.Count == 0 && dlg.Remove.Count == 0)) return;
+
+                try
+                {
+                    if (dlg.NewTags.Count > 0) StudentTags.SaveTagList(tagList.Concat(dlg.NewTags));
+                    StudentTags.Apply(fresh.Select(s => new StudentTagTarget { StudentId = s.StudentId, NameKh = s.NameKh, NameEn = s.NameEn }),
+                        dlg.Add, dlg.Remove);
+                }
+                catch (Exception ex)
+                {
+                    ShowError(ex);
+                }
+            }
+            LoadStudentTags();
+            UpdateStudentInfo();   // the Student card's Tags
         }
 
         /// <summary>
@@ -4326,6 +4413,22 @@ namespace NPIC_CARD_APP
                 form.ShowDialog(this);
             }
             UpdateRfidPanel();
+        }
+
+        /// <summary>
+        /// Student Tags page: status labels for printed students; the student chosen there is selected here.
+        /// <paramref name="studentId"/> = the student to select there (from the Student card's Tags), or null.
+        /// </summary>
+        private void ShowStudentTags(string studentId = null)
+        {
+            bool offer = _settings.NoTagsAfterPrint;
+            using (var form = new StudentTagsForm(_students, SelectStudentById, studentId, _settings))
+            {
+                form.ShowDialog(this);
+            }
+            if (offer != _settings.NoTagsAfterPrint) SaveSettings(false);   // "Offer tags after printing" changed there
+            LoadStudentTags();
+            UpdateStudentInfo();   // the Student card's Tags
         }
 
         /// <summary>Chooses where the RFID CSV file is kept. An existing RFID file is used as it is; otherwise the current one is copied there.</summary>

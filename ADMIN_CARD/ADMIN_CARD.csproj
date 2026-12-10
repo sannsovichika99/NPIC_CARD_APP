@@ -81,6 +81,7 @@
       <Link>Kit\Notifications.cs</Link>
     </Compile>
     <Compile Include="Kit\CardStudioKit.cs" />
+    <Compile Include="Kit\BrandBlock.cs" />
     <Compile Include="AdminSettings.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="AdminVersion.cs" />

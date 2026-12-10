@@ -251,6 +251,9 @@
     <Compile Include="StudentGroupsForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="StudentTagsForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="StudentGroupsForm.Students.cs">
       <DependentUpon>StudentGroupsForm.cs</DependentUpon>
       <SubType>Form</SubType>
@@ -293,6 +296,7 @@
     <Compile Include="Services\OneDrivePhotoSync.cs" />
     <Compile Include="Services\PrintHistory.cs" />
     <Compile Include="Services\RfidCardWriter.cs" />
+    <Compile Include="Services\StudentTags.cs" />
     <Compile Include="Services\MobileLinkServer.cs" />
     <Compile Include="Services\PhoneUploadPage.cs" />
     <Compile Include="Services\AdminProtocol.cs" />
