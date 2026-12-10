@@ -1,3 +1,57 @@
+### v1.0.1.7
+
+Release date: not released yet
+
+This version adds Scan & Send Photo, so a student can send their photo from any phone camera with no app, photo upload from the PC (menu or drag and drop), a Student List view of every loaded student, and Student Tags to label students after their card is printed. It also loads the last student list again at start from any source, and lets RFID Cards find and save a card by tapping it on the reader.
+
+## Feature
+* Scan & Send Photo (button in the top bar): a QR code for the student selected in the main window. The student scans it with the normal phone camera, takes or chooses a photo and taps Send to PC. No phone app is needed
+* Scan & Send Photo: the window stays open beside the main window, and the QR code changes to the student selected there. Photos that arrive are shown straight away, with how many came in
+* Scan & Send Photo: each QR code can only send a photo for its own student, and stops working when the window is closed. Copy the link to send it in a chat if the camera cannot scan the code
+* Scan & Send Photo: a photo taken from too far away is zoomed in so the head is the size of an ID photo. The photo as it was sent, and the photo it replaces, are kept in _replaced
+* Scan & Send Photo: Clothes… chooses the clothes to put on each photo that arrives, or turns them off
+* Upload Photos (Card menu): Photo for Selected Student… (Ctrl+Shift+U) saves a picture file as the selected student's photo, and the card shows it straight away
+* Upload Photos: Many Photos… copies many photos named {StudentId}.jpg / .png into the photo folder. Card Studio asks before it copies files not named after a loaded student, and before it replaces photos that are already there
+* Upload Photos: Original Photo for Selected Student… replaces the untouched photo in _original that Edit Photo, Remove Background, Add Clothes and Restore Original start from. The card photo is kept, and Card Studio offers to open Edit Photo
+* Drag photos from Explorer onto the main window: one photo becomes the photo of the selected student (or of the student it is named after), several photos are saved for the students they are named after. Hold Shift to upload one as the original photo instead
+* A photo that is replaced by an upload is kept in _replaced in the photo folder. Files that are not .jpg / .png / .bmp photos, or cannot be read, are skipped and named
+* Student List (All Students button in the top bar, or the new Students choice in the Cards | Students | Dashboard switch): every loaded student as a list in the main window, with NPIC-ID, names, sex, date of birth, faculty, degree, generation, fee status, photo, printed and tags
+* Student List: search by ID, name, faculty, degree, generation or tag (Ctrl+F), filter by faculty, generation and tag, and sort by any column. Counts show the students, those with a photo, with a printed card and with a tag
+* Student List: double-click a student, or press Enter, to see their card. Esc goes back to the cards. F5 reads the photo folder, print history and tags again
+* Student List: Export saves the students shown as an Excel workbook (Ctrl+S) with a filter on every column, as a CSV file, or copies them to paste in Excel, Google Sheets or Word
+* Student Tags (Data menu, Ctrl+Shift+J): status labels for students after their card is printed. It starts with Card given, Paid, Reprint and Lost card, and new tags can be added
+* Student Tags: show the printed students (newest first), the loaded students or the tagged students. Select students, then click a tag, or press 1–9, to add it. Click again to remove it. Clear Tags (Del) removes every tag
+* Student Tags: right-click a tag to choose its colour or remove it from the list. Double-click a student to select them in the main window. Export saves the tags as a file
+* Tag the printed cards: right after printing, Card Studio offers to tag the students whose cards were printed, once per student and session. Untick "Ask after every print" to stop it, or turn it on again in Student Tags
+* The Student card in the main window shows the student's tags. Click them to open Student Tags on that student
+* Student Gallery: search also finds tags, Show → With a tag / Without a tag, and the student details show the tags
+* The tags are kept in student-tags.csv in the workspace data folder, with the date and who changed them, so every PC that shares the workspace sees the same tags. They are in its backups
+* Auto Load Data on Start (Settings & Help, on by default): the student list loaded last is loaded again when Card Studio opens, from the same place: a CSV or Excel file, the files of Load All Students, the web API, SQL Server or a Google Sheet. Turn it off to start with an empty list
+* Auto Load: a list from the web API, SQL Server or a Google Sheet is loaded after the window opens, and a problem is shown only in the status bar. Files that are missing are named there
+* RFID Cards: a Scan box. Tap a card on the reader to show its row and the student it belongs to
+* RFID Cards: to save a new card, choose "Loaded students without a card", select the student and tap the card. Card Studio asks first, and the register row is copied to paste in the sheet
+* RFID Cards: Copy Register Row (Ctrl+Shift+C) copies the register row of the selected cards, one line per card. Students not in the loaded list get only their ID, names and gen_no
+* Print Back…: "Start printing without messages" sends every tray load straight away, with no printer check and no "Tray load n of m" message. The choice is remembered
+* Khmer translations for all of the above
+
+## Change
+* The RFID and gen_no boxes switch the keyboard to English while they are in use, so a USB reader types the card number correctly when a Khmer keyboard is active. The keyboard goes back when you leave the box
+* Before, only a single CSV or Excel file was loaded again at start. Now the files of Load All Students, the web API, SQL Server and Google Sheets are too
+* The main window switch is now Cards | Students | Dashboard (it was Cards | Dashboard)
+* Card Studio Admin: the logo and name at the top of the sidebar are redrawn, and only the logo is shown when the sidebar shows icons only
+
+## Known issue
+* Scan & Send Photo uses plain HTTP (not encrypted), and the phone must be on the same Wi-Fi as the PC. Anyone who scans the QR code can change that student's photo until the window is closed
+* If the phone cannot open the page, press Allow in Firewall on the Mobile App page. If port 8765 is used by another program, choose another port there
+* Scan & Send Photo zooms in only when it finds the head. Otherwise the photo is kept as it was sent
+* A photo dropped on the main window is saved as it is, without the clothes added to new photos
+* A SQL Server list is loaded at start only when Remember password was ticked in Connect SQL Server…
+* Student Tags cannot change student-tags.csv while it is open in Excel. Close it in Excel first, then press F5 in Student Tags
+* With "Start printing without messages", every tray load is sent to the printer at once and cannot be cancelled from Print Back. Insert each tray when the printer light turns on, and use Print Queue to stop the rest
+* The user guide (F1) does not explain Scan & Send Photo, Upload Photos, the Student List, Student Tags, Auto Load Data on Start or the RFID Cards Scan box yet
+
+---
+
 ### v1.0.1.6
 
 Release date: not released yet
