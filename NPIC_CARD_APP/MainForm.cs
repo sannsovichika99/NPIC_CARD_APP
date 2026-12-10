@@ -612,8 +612,8 @@ namespace NPIC_CARD_APP
             };
 
             var scan = (PillButton)MakeButton("Scan & Send Photo", PillKind.Secondary, (s, e) => ShowPhoneUpload(),
-                "Show a QR code: scan it with a phone camera, take or choose a photo and send it to this PC for the " +
-                "selected student (or any student chosen on the phone). No phone app needed");
+                "Show a QR code for the selected student: the student scans it with a phone camera, takes or chooses a " +
+                "photo and sends it to this PC. The QR code follows the student you select. No phone app needed");
             scan.Glyph = Theme.IcoQrCode;
             scan.MinimumSize = new Size(0, 36);
             actions.Controls.Add(scan);
@@ -1825,6 +1825,7 @@ namespace NPIC_CARD_APP
 
         private void OnSelectionChanged()
         {
+            if (_phoneUpload != null) _phoneUpload.SetStudent(CurrentStudent());   // Scan & Send Photo follows the selection
             UpdatePreview();
             UpdateChosenBar();
             UpdateStudentInfo();

@@ -3,8 +3,8 @@ namespace NPIC_CARD_APP.Services
     /// <summary>
     /// The page a phone opens after scanning the Scan &amp; Send Photo QR code (GET /upload on <see cref="MobileLinkServer"/>).
     /// Plain HTML + JavaScript for any phone browser, no app to install. Its address carries the upload-only code and the
-    /// student in the fragment (#t=CODE&amp;id=ID&amp;l=km); the page then uses the server's /api calls with that code:
-    /// find a student, take or choose a photo (shrunk to 1600 px JPEG on the phone), PUT it to /api/students/{id}/photo.
+    /// student in the fragment (#t=CODE&amp;id=ID&amp;l=km); the code works for that one student only. The page shows the
+    /// student, then takes or chooses a photo (shrunk to 1600 px JPEG on the phone) and PUTs it to /api/students/{id}/photo.
     /// <para>Kept free of double quotes so it fits in a verbatim string; student data is only ever set as textContent.</para>
     /// </summary>
     internal static class PhoneUploadPage
@@ -37,17 +37,8 @@ main{padding:8px 14px 40px;max-width:520px;margin:0 auto}
 .btn:disabled{opacity:.55}
 .primary{background:var(--accent);color:#fff}
 .secondary{background:transparent;color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent)}
-.link{background:none;border:0;color:var(--accent);font:inherit;font-weight:600;padding:10px 0 0;cursor:pointer}
 .row{display:flex;gap:10px}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
-input[type=search]{width:100%;font:inherit;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--text);outline:none}
-input[type=search]:focus{border-color:var(--accent)}
-.check{display:flex;gap:8px;align-items:center;color:var(--soft);font-size:14px;margin:10px 0 4px}
-.hit{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:11px 2px;font:inherit;color:var(--text);cursor:pointer}
-.hit:first-child{border-top:0}
-.hit .t{flex:1;min-width:0}
-.tag{font-size:12px;border-radius:99px;padding:2px 8px;white-space:nowrap;background:var(--line);color:var(--soft)}
-.tag.ok{background:rgba(22,147,90,.14);color:var(--ok)}
 .preview{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:12px;margin-top:12px;background:var(--line)}
 .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:12px}
 .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
@@ -67,13 +58,6 @@ input[type=search]:focus{border-color:var(--accent)}
       <div id='thumb' class='thumb'></div>
       <div><div id='name' class='name'></div><div id='meta' class='meta'></div></div>
     </div>
-    <button type='button' class='link' id='change'></button>
-  </section>
-
-  <section class='card hidden' id='search'>
-    <input id='q' type='search' autocomplete='off' autocapitalize='off' spellcheck='false'>
-    <label class='check'><input id='nophoto' type='checkbox'><span id='nophotoText'></span></label>
-    <div id='results'></div>
   </section>
 
   <section class='card hidden' id='shoot'>
@@ -100,26 +84,22 @@ input[type=search]:focus{border-color:var(--accent)}
   var km = P.get('l') === 'km';
   var T = km ? {
     title: 'ផ្ញើរូបថត', sub: 'Card Studio · រូបថតនឹងទៅដល់កុំព្យូទ័រភ្លាមៗ',
-    change: 'ប្ដូរនិស្សិត', choose1: 'ជ្រើសនិស្សិត', search: 'ស្វែងរកតាមឈ្មោះ ឬអត្តលេខ', onlyNoPhoto: 'តែនិស្សិតដែលគ្មានរូបថត',
-    none: 'មិនទាន់ជ្រើសនិស្សិតនៅឡើយ', pick: 'ស្វែងរកខាងក្រោម ហើយចុចលើនិស្សិតម្នាក់។',
-    noPhoto: 'គ្មានរូបថត', hasPhoto: 'មានរូបថត', noResults: 'រកមិនឃើញនិស្សិតទេ។', more: 'និងនិស្សិតច្រើនទៀត៖ សូមវាយបន្ថែមដើម្បីស្វែងរក។',
+    loading: 'កំពុងផ្ទុក…', noPhoto: 'គ្មានរូបថត',
     take: 'ថតរូប', choosePhoto: 'ជ្រើសរូបថត', send: 'ផ្ញើទៅកុំព្យូទ័រ', sending: 'កំពុងផ្ញើ…',
-    sent: '✓ បានរក្សាទុករូបថតសម្រាប់ {0}។ អ្នកអាចថតរូបម្ដងទៀត ឬប្ដូរនិស្សិត។',
+    sent: '✓ បានរក្សាទុករូបថតសម្រាប់ {0}។ ថតរូបម្ដងទៀត ប្រសិនបើចង់ជំនួសវា។',
     replace: 'និស្សិតនេះមានរូបថតរួចហើយ៖ រូបថ្មីនឹងជំនួសវា (រូបចាស់នៅតែរក្សាទុកក្នុងកុំព្យូទ័រ)។',
-    expired: 'កូដ QR នេះលែងប្រើបានហើយ។ នៅលើកុំព្យូទ័រ ចុច «ស្កេន និងផ្ញើរូបថត» ហើយស្កេនកូដ QR ថ្មី។',
+    expired: 'កូដ QR នេះលែងប្រើបានហើយ។ សូមស្កេនកូដ QR ដែលបង្ហាញនៅលើកុំព្យូទ័រម្ដងទៀត។',
     locked: 'ព្យាយាមច្រើនដងពេក។ សូមរង់ចាំមួយនាទី រួចស្កេនកូដ QR ម្ដងទៀត។',
     network: 'មិនអាចភ្ជាប់ទៅកុំព្យូទ័របានទេ។ សូមពិនិត្យថាទូរស័ព្ទប្រើ Wi-Fi តែមួយជាមួយកុំព្យូទ័រ ហើយផ្ទាំងនៅលើកុំព្យូទ័រនៅតែបើក។',
     failed: 'ការផ្ញើបរាជ័យ', notPicture: 'ឯកសារនេះមិនមែនជារូបភាពដែលអាចប្រើបានទេ។ សូមជ្រើសរូប JPEG ឬ PNG។',
     noToken: 'សូមបើកទំព័រនេះដោយស្កេនកូដ QR លើកុំព្យូទ័រ (Card Studio → ស្កេន និងផ្ញើរូបថត)។'
   } : {
     title: 'Send Photo', sub: 'Card Studio · the photo goes straight to the PC',
-    change: 'Change student', choose1: 'Choose a student', search: 'Search by name or ID', onlyNoPhoto: 'Only students without a photo',
-    none: 'No student chosen yet', pick: 'Search below and tap a student.',
-    noPhoto: 'No photo', hasPhoto: 'Has photo', noResults: 'No student found.', more: 'And more: type to narrow the search.',
+    loading: 'Loading…', noPhoto: 'No photo',
     take: 'Take Photo', choosePhoto: 'Choose Photo', send: 'Send to PC', sending: 'Sending…',
-    sent: '✓ Photo saved for {0}. Take another one, or change the student.',
+    sent: '✓ Photo saved for {0}. Take another one if you want to replace it.',
     replace: 'This student already has a photo: the new one replaces it (the old one is kept on the PC).',
-    expired: 'This QR code is no longer valid. On the PC, click Scan & Send Photo and scan the new QR code.',
+    expired: 'This QR code is no longer valid. Scan the QR code shown on the PC again.',
     locked: 'Too many tries. Wait a minute, then scan the QR code again.',
     network: 'Could not reach the PC. Check that the phone is on the same Wi-Fi as the PC and that the QR window is still open there.',
     failed: 'Sending failed', notPicture: 'This file is not a picture that can be used. Choose a JPEG or PNG photo.',
@@ -131,13 +111,11 @@ input[type=search]:focus{border-color:var(--accent)}
   function show(el, on) { el.classList.toggle('hidden', !on); }
   var ua = navigator.userAgent;
   var dev = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android phone' : 'Phone browser';
-  var student = null, blob = null, busy = false, searchTimer = 0, searchSeq = 0;
+  var student = null, blob = null, busy = false;
   var headers = { 'X-Device-Name': dev };
 
   $('title').textContent = T.title;
   $('sub').textContent = T.sub;
-  $('q').placeholder = T.search;
-  $('nophotoText').textContent = T.onlyNoPhoto;
   $('takeText').textContent = T.take;
   $('chooseText').textContent = T.choosePhoto;
   $('send').textContent = T.send;
@@ -163,16 +141,13 @@ input[type=search]:focus{border-color:var(--accent)}
 
   function showStudent(s) {
     student = s;
-    id = s ? s.studentId : '';
     var th = $('thumb');
     th.textContent = '';
     th.classList.remove('has');
     if (!s) {
-      $('name').textContent = T.none;
-      $('meta').textContent = T.pick;
-      th.textContent = '?';
-      $('change').textContent = T.choose1;
-      show($('change'), false);
+      $('name').textContent = T.loading;
+      $('meta').textContent = '';
+      th.textContent = '…';
       show($('shoot'), false);
       return;
     }
@@ -187,46 +162,9 @@ input[type=search]:focus{border-color:var(--accent)}
     } else {
       th.textContent = T.noPhoto;
     }
-    $('change').textContent = T.change;
-    show($('change'), true);
     show($('replaceNote'), !!s.hasPhoto && !!blob);
     show($('shoot'), true);
   }
-
-  function openSearch() {
-    show($('search'), true);
-    show($('change'), false);
-    runSearch();
-    $('q').focus();
-  }
-  function runSearch() {
-    var seq = ++searchSeq;
-    var q = $('q').value.trim();
-    var path = '/api/students?limit=40&q=' + encodeURIComponent(q) + ($('nophoto').checked ? '&filter=nophoto' : '');
-    api(path).then(function (r) {
-      if (seq !== searchSeq) return;   // an older answer that came in late
-      var box = $('results');
-      box.textContent = '';
-      if (!r.items.length) { var e = document.createElement('div'); e.className = 'note'; e.textContent = T.noResults; box.appendChild(e); return; }
-      r.items.forEach(function (s) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'hit';
-        var t = document.createElement('div'); t.className = 't';
-        var n = document.createElement('div'); n.className = 'name'; n.style.fontSize = '15px'; n.textContent = displayName(s);
-        var m = document.createElement('div'); m.className = 'meta'; m.textContent = [s.studentId, s.faculty].filter(Boolean).join(' · ');
-        t.appendChild(n); t.appendChild(m);
-        var tag = document.createElement('span'); tag.className = 'tag' + (s.hasPhoto ? ' ok' : ''); tag.textContent = s.hasPhoto ? T.hasPhoto : T.noPhoto;
-        b.appendChild(t); b.appendChild(tag);
-        b.onclick = function () { show($('search'), false); msg(''); showStudent(s); window.scrollTo(0, 0); };
-        box.appendChild(b);
-      });
-      if (r.total > r.items.length) { var more = document.createElement('div'); more.className = 'note'; more.textContent = T.more; box.appendChild(more); }
-    }).catch(function (e) { if (seq === searchSeq) msg(e.message, 'bad'); });
-  }
-  $('q').addEventListener('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 250); });
-  $('nophoto').addEventListener('change', runSearch);
-  $('change').onclick = openSearch;
 
   // Phone photos are 3–8 MB: a 1600 px JPEG is plenty for an ID card photo and uploads in a moment over Wi-Fi.
   // Drawing the picture also turns it upright (EXIF orientation) and turns HEIC from iPhones into JPEG.
@@ -303,18 +241,15 @@ input[type=search]:focus{border-color:var(--accent)}
     x.send(blob);
   };
 
-  if (!token) {
+  if (!token || !id) {
     show($('who'), false);
     msg(T.noToken, 'bad');
-  } else if (id) {
-    showStudent(null);
-    api('/api/students/' + encodeURIComponent(id)).then(showStudent).catch(function (e) {
-      msg(e.message, 'bad');
-      if (e.message !== T.expired && e.message !== T.network) openSearch();
-    });
   } else {
     showStudent(null);
-    openSearch();
+    api('/api/students/' + encodeURIComponent(id)).then(showStudent).catch(function (e) {
+      show($('who'), false);
+      msg(e.message, 'bad');
+    });
   }
 })();
 </script>

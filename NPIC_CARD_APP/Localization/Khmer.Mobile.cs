@@ -66,17 +66,31 @@ namespace NPIC_CARD_APP
 
             // ---- Scan & Send Photo (top bar button, PhoneUploadForm.cs) ----
             A("Scan & Send Photo", "ស្កេន និងផ្ញើរូបថត");
-            A("Show a QR code: scan it with a phone camera, take or choose a photo and send it to this PC for the " +
-              "selected student (or any student chosen on the phone). No phone app needed",
-                "បង្ហាញកូដ QR៖ ស្កេនវាដោយកាមេរ៉ាទូរស័ព្ទ ថតរូប ឬជ្រើសរូបថត ហើយផ្ញើមកកុំព្យូទ័រនេះសម្រាប់និស្សិតដែលបានជ្រើស " +
-                "(ឬនិស្សិតណាម្នាក់ដែលជ្រើសលើទូរស័ព្ទ)។ មិនចាំបាច់មានកម្មវិធីលើទូរស័ព្ទទេ");
-            A("Scan the QR code with a phone camera, take or choose a photo, and it arrives on this PC",
-                "ស្កេនកូដ QR ដោយកាមេរ៉ាទូរស័ព្ទ ថតរូប ឬជ្រើសរូបថត ហើយវានឹងមកដល់កុំព្យូទ័រនេះ");
+            A("Show a QR code for the selected student: the student scans it with a phone camera, takes or chooses a " +
+              "photo and sends it to this PC. The QR code follows the student you select. No phone app needed",
+                "បង្ហាញកូដ QR សម្រាប់និស្សិតដែលបានជ្រើស៖ និស្សិតស្កេនវាដោយកាមេរ៉ាទូរស័ព្ទ ថតរូប ឬជ្រើសរូបថត ហើយផ្ញើមកកុំព្យូទ័រនេះ។ " +
+                "កូដ QR ប្ដូរតាមនិស្សិតដែលអ្នកជ្រើស។ មិនចាំបាច់មានកម្មវិធីលើទូរស័ព្ទទេ");
+            A("Select a student in the list, then the student scans the QR code to send their photo",
+                "ជ្រើសនិស្សិតក្នុងបញ្ជី រួចនិស្សិតស្កេនកូដ QR ដើម្បីផ្ញើរូបថតរបស់ខ្លួន");
             A("Photo for", "រូបថតសម្រាប់");
-            A("Any student: choose the student on the phone", "និស្សិតណាក៏បាន៖ ជ្រើសនិស្សិតលើទូរស័ព្ទ");
-            A("The phone can still change to another student.", "ទូរស័ព្ទនៅតែអាចប្ដូរទៅនិស្សិតផ្សេងបាន។");
+            A("No student selected", "មិនទាន់ជ្រើសនិស្សិត");
+            A("Select another student in the main window: the QR code changes to that student.",
+                "ជ្រើសនិស្សិតផ្សេងនៅផ្ទាំងមេ៖ កូដ QR នឹងប្ដូរទៅនិស្សិតនោះ។");
+            A("Select a student in the main window to show their QR code.",
+                "ជ្រើសនិស្សិតម្នាក់នៅផ្ទាំងមេ ដើម្បីបង្ហាញកូដ QR របស់គាត់។");
+            A("This student has no student ID, so a photo cannot be sent for them.",
+                "និស្សិតនេះគ្មានអត្តលេខ ដូច្នេះមិនអាចផ្ញើរូបថតសម្រាប់គាត់បានទេ។");
+            A("The phone link has stopped. Close this window and click Scan & Send Photo again.",
+                "ការភ្ជាប់ទូរស័ព្ទបានឈប់។ សូមបិទផ្ទាំងនេះ ហើយចុច ស្កេន និងផ្ញើរូបថត ម្ដងទៀត។");
+            A("Clothes…", "សម្លៀកបំពាក់…");
+            A("No clothes chosen yet: click Clothes… to choose a jacket or uniform.",
+                "មិនទាន់ជ្រើសសម្លៀកបំពាក់នៅឡើយ៖ សូមចុច សម្លៀកបំពាក់… ដើម្បីជ្រើសអាវធំ ឬឯកសណ្ឋាន។");
+            A("Clothes: {0}", "សម្លៀកបំពាក់៖ {0}");
+            A("put on each photo that arrives.", "ដាក់លើរូបថតនីមួយៗដែលមកដល់។");
+            A("turned off: photos arrive as taken.", "បានបិទ៖ រូបថតមកដល់ដូចដែលបានថត។");
             A("How to", "របៀបប្រើ");
-            A("1. Connect the phone to the same Wi-Fi as this PC.", "1. ភ្ជាប់ទូរស័ព្ទទៅ Wi-Fi តែមួយជាមួយកុំព្យូទ័រនេះ។");
+            A("1. Select the student in the main window, and connect the phone to the same Wi-Fi as this PC.",
+                "1. ជ្រើសនិស្សិតនៅផ្ទាំងមេ ហើយភ្ជាប់ទូរស័ព្ទទៅ Wi-Fi តែមួយជាមួយកុំព្យូទ័រនេះ។");
             A("2. Open the phone camera, point it at the QR code and open the link.",
                 "2. បើកកាមេរ៉ាទូរស័ព្ទ តម្រង់ទៅកូដ QR ហើយបើកតំណ។");
             A("3. Take or choose a photo, then tap Send to PC.", "3. ថតរូប ឬជ្រើសរូបថត រួចចុច ផ្ញើទៅកុំព្យូទ័រ។");
@@ -84,8 +98,8 @@ namespace NPIC_CARD_APP
             A("Waiting for a photo from the phone…", "កំពុងរង់ចាំរូបថតពីទូរស័ព្ទ…");
             A("Works with the normal phone camera, no app needed. The phone must be on the same Wi-Fi as this PC.",
                 "ប្រើបានជាមួយកាមេរ៉ាទូរស័ព្ទធម្មតា មិនចាំបាច់មានកម្មវិធីទេ។ ទូរស័ព្ទត្រូវនៅលើ Wi-Fi តែមួយជាមួយកុំព្យូទ័រនេះ។");
-            A("Anyone who scans this code can change student photos until this window is closed. Show it only to staff.",
-                "អ្នកណាដែលស្កេនកូដនេះអាចប្ដូររូបថតនិស្សិតបាន រហូតដល់ផ្ទាំងនេះត្រូវបានបិទ។ សូមបង្ហាញវាតែដល់បុគ្គលិកប៉ុណ្ណោះ។");
+            A("Anyone who scans this code can change this student's photo until this window is closed.",
+                "អ្នកណាដែលស្កេនកូដនេះអាចប្ដូររូបថតរបស់និស្សិតនេះបាន រហូតដល់ផ្ទាំងនេះត្រូវបានបិទ។");
             A("The phone cannot open the page? Press Allow in Firewall.",
                 "ទូរស័ព្ទមិនអាចបើកទំព័របានទេ? សូមចុច អនុញ្ញាតក្នុង Firewall។");
             A("The link is copied. Send it to the phone (e.g. in a chat) if the camera cannot scan the QR code. " +

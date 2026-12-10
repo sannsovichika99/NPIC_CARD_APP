@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -92,8 +92,8 @@ namespace NPIC_CARD_APP.Services
     /// <item><term>GET /api/history?limit=</term><description>Latest printed card sides</description></item>
     /// <item><term>GET /upload#t=CODE&amp;id=</term><description>Web page to send a photo from any phone browser (Scan &amp; Send Photo)</description></item>
     /// </list>
-    /// <para>Scan &amp; Send Photo hands out a second, upload-only code (<see cref="BeginPhotoUpload"/>) that only finds
-    /// students and reads / replaces photos, and stops working when the PC window that showed it closes.</para>
+    /// <para>Scan &amp; Send Photo hands out upload-only codes (<see cref="PhotoUploadToken"/>), one per student: each reads
+    /// and replaces the photo of its own student only, and all stop working when the PC window that showed them closes.</para>
     /// </summary>
     public sealed class MobileLinkServer : IDisposable
     {
@@ -121,7 +121,8 @@ namespace NPIC_CARD_APP.Services
         private TcpListener _listener;
         private CancellationTokenSource _stop;
         private string _token;
-        private volatile string _uploadToken;   // Scan & Send Photo: upload-only code, null when no QR is shown
+        // Scan & Send Photo: upload-only code → the one student it may send a photo for (guarded by _lock)
+        private readonly Dictionary<string, string> _uploadTokens = new Dictionary<string, string>();
 
         private sealed class BadTokens { public int Count; public DateTime Since; }
         private sealed class SeenPhone { public string Name; public DateTime At; }
@@ -210,20 +211,28 @@ namespace NPIC_CARD_APP.Services
         // ===================== Scan & Send Photo =====================
 
         /// <summary>
-        /// A new upload-only code for the Scan &amp; Send Photo QR code: it finds students and reads / replaces photos, nothing
-        /// else. It replaces the previous one; <see cref="EndPhotoUpload"/> turns it off.
+        /// The upload-only code for the Scan &amp; Send Photo QR code of <paramref name="studentId"/>: it reads and replaces
+        /// that student's photo, nothing else. The same student keeps the same code, so a phone that scanned it earlier can
+        /// still send after the PC moved on to the next student. <see cref="EndPhotoUpload"/> turns every code off.
         /// </summary>
-        public string BeginPhotoUpload()
+        public string PhotoUploadToken(string studentId)
         {
-            string token = NewToken();
-            _uploadToken = token;
-            return token;
+            studentId = (studentId ?? "").Trim();
+            if (studentId.Length == 0) throw new ArgumentException("No student.", "studentId");
+            lock (_lock)
+            {
+                foreach (KeyValuePair<string, string> pair in _uploadTokens)
+                    if (string.Equals(pair.Value, studentId, StringComparison.OrdinalIgnoreCase)) return pair.Key;
+                string token = NewToken();
+                _uploadTokens[token] = studentId;
+                return token;
+            }
         }
 
-        /// <summary>Turns <paramref name="token"/> off (when it is still the current upload code).</summary>
-        public void EndPhotoUpload(string token)
+        /// <summary>Turns off every Scan &amp; Send Photo code (its window closed).</summary>
+        public void EndPhotoUpload()
         {
-            if (token != null && _uploadToken == token) _uploadToken = null;
+            lock (_lock) _uploadTokens.Clear();
         }
 
         /// <summary>
@@ -543,12 +552,15 @@ namespace NPIC_CARD_APP.Services
                 return new Response { ContentType = "text/html; charset=utf-8", Body = Encoding.UTF8.GetBytes(PhoneUploadPage.Html) };
             if (!req.Path.StartsWith("/api/")) throw new HttpError(404, "Not found.");
 
-            bool uploadOnly = Authorize(req);
+            string onlyStudent = Authorize(req);
 
             string[] parts = req.Path.Substring(5).Split('/');   // "/api/students/X/photo" → students, X, photo
-            // The upload-only code: find students (list, one student, their photo) and replace a photo, nothing else.
-            if (uploadOnly && !(parts[0] == "students" && ((get && parts.Length <= 2) || (parts.Length == 3 && parts[2] == "photo"))))
-                throw new HttpError(403, "This QR code can only send photos.");
+            // An upload-only code: its own student (details, photo) and replacing that photo, nothing else.
+            if (onlyStudent != null &&
+                !(parts[0] == "students" && parts.Length >= 2 &&
+                  string.Equals(parts[1].Trim(), onlyStudent, StringComparison.OrdinalIgnoreCase) &&
+                  ((get && parts.Length == 2) || (parts.Length == 3 && parts[2] == "photo"))))
+                throw new HttpError(403, "This QR code can only send a photo for student " + onlyStudent + ".");
             switch (parts[0])
             {
                 case "heartbeat":
@@ -581,10 +593,10 @@ namespace NPIC_CARD_APP.Services
         }
 
         /// <summary>
-        /// Checks the pairing code in constant time, and locks out an address that keeps guessing. True when the request
-        /// carries the upload-only code of Scan &amp; Send Photo instead of the pairing code.
+        /// Checks the pairing code in constant time, and locks out an address that keeps guessing. When the request carries
+        /// an upload-only code of Scan &amp; Send Photo instead of the pairing code, returns the one student it is for; else null.
         /// </summary>
-        private bool Authorize(Request req)
+        private string Authorize(Request req)
         {
             string sent = req.Q("token");
             string auth;
@@ -602,12 +614,15 @@ namespace NPIC_CARD_APP.Services
                 }
             }
 
-            string upload = _uploadToken;
-            if (upload != null && SameToken(sent, upload))
+            string onlyStudent = null;
+            lock (_lock)
+                foreach (KeyValuePair<string, string> pair in _uploadTokens)
+                    if (SameToken(sent, pair.Key)) onlyStudent = pair.Value;   // no early exit: same time for every code
+            if (onlyStudent != null)
             {
                 lock (_lock) _bad.Remove(req.Remote);
                 Seen(req);
-                return true;
+                return onlyStudent;
             }
 
             if (!SameToken(sent, _token))
@@ -628,7 +643,7 @@ namespace NPIC_CARD_APP.Services
             lock (_lock) _bad.Remove(req.Remote);
             if (req.Path == "/api/info") Log(req.Device, "Connected", false);
             Seen(req);
-            return false;
+            return null;
         }
 
         /// <summary>Notes that a paired phone made a request; announces it when it was not counted as connected.</summary>
@@ -786,6 +801,10 @@ namespace NPIC_CARD_APP.Services
             catch (ArgumentException) { throw new HttpError(415, "The photo is damaged or not a picture."); }
             if (width < 120 || height < 120) throw new HttpError(422, "The photo is too small (at least 120 × 120 pixels).");
 
+            // A phone photo taken from too far away: zoom in so the head is the size of a studio ID photo. The photo as
+            // sent is kept in the replaced-photos folder.
+            byte[] full = ZoomToHead(ref body, ref ext, ref width, ref height);
+
             string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
             string replaced = Path.Combine(folder, ReplacedFolderName);
             string original = Path.Combine(folder, "_original");
@@ -805,6 +824,14 @@ namespace NPIC_CARD_APP.Services
                 }
             }
 
+            if (full != null)
+            {
+                Directory.CreateDirectory(replaced);
+                string keep = Path.Combine(replaced, id + "-" + stamp + "-full" + (IsPng(full) ? ".png" : ".jpg"));
+                for (int n = 2; File.Exists(keep); n++) keep = Path.Combine(replaced, id + "-" + stamp + "-full-" + n + (IsPng(full) ? ".png" : ".jpg"));
+                File.WriteAllBytes(keep, full);
+            }
+
             string path = Path.Combine(folder, id + ext);
             string temp = path + ".uploading";
             File.WriteAllBytes(temp, body);
@@ -812,7 +839,8 @@ namespace NPIC_CARD_APP.Services
             string dressed = PhotoDresser.TryAutoDress(folder, id);   // clothes on new photos, when turned on
             if (dressed != null) path = dressed;
 
-            Log(req.Device, "Photo saved for " + id + " " + (s.NameEn ?? "") + (moved > 0 ? " (old photo kept in " + ReplacedFolderName + ")" : "") +
+            Log(req.Device, "Photo saved for " + id + " " + (s.NameEn ?? "") + (full != null ? " (zoomed in on the face)" : "") +
+                (moved > 0 ? " (old photo kept in " + ReplacedFolderName + ")" : "") +
                 (dressed != null ? " (clothes added)" : ""), false);
             try { _host.PhotoReceived(s, path, req.Device); } catch { /* the photo is saved either way */ }
             Action<Student, string, string> saved = PhotoSaved;
@@ -1150,6 +1178,47 @@ namespace NPIC_CARD_APP.Services
                 case 431: return "Request Header Fields Too Large";
                 case 503: return "Service Unavailable";
                 default: return status >= 500 ? "Internal Server Error" : "Error";
+            }
+        }
+
+        /// <summary>
+        /// When the head on the photo is small (taken from too far away), replaces <paramref name="body"/> with the card-shaped
+        /// part around the head (<see cref="PhotoDresser.HeadCrop"/>, as JPEG) and returns the photo as it was sent; else null
+        /// and nothing changes. A photo that cannot be read this way is kept as sent.
+        /// </summary>
+        private static byte[] ZoomToHead(ref byte[] body, ref string ext, ref int width, ref int height)
+        {
+            try
+            {
+                using (var ms = new MemoryStream(body))
+                using (Image img = Image.FromStream(ms))
+                {
+                    CardRenderer.ApplyExifOrientation(img);   // upright, as the card shows it
+                    using (var bmp = new Bitmap(img))
+                    {
+                        Rectangle? r = PhotoDresser.HeadCrop(bmp);
+                        if (!r.HasValue) return null;
+                        Rectangle a = r.Value;
+                        using (var part = new Bitmap(a.Width, a.Height, PixelFormat.Format24bppRgb))
+                        {
+                            using (Graphics g = Graphics.FromImage(part))
+                            {
+                                g.Clear(Color.White);   // a see-through PNG gets white, not black
+                                g.DrawImage(bmp, new Rectangle(0, 0, a.Width, a.Height), a, GraphicsUnit.Pixel);
+                            }
+                            byte[] sent = body;
+                            body = ToJpeg(part, part.Width);
+                            ext = ".jpg";
+                            width = a.Width;
+                            height = a.Height;
+                            return sent;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is System.Runtime.InteropServices.ExternalException || ex is OutOfMemoryException)
+            {
+                return null;
             }
         }
 
