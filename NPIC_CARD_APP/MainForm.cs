@@ -168,6 +168,7 @@ namespace NPIC_CARD_APP
             Lang.Apply(this);           // Khmer only: labels, buttons, columns and status text, also when they change later
             DarkControls.Apply(this);   // dark mode only; before the handles exist, so restyling recreates nothing
             SlimScroll.Apply(this);     // slim scroll bars on every grid, list and scrolling panel
+            EnablePhotoDrop();          // photos dragged from Explorer onto the window (MainForm.PhotoDrop.cs)
             LoadPrinters();
             ApplySettingsToUi();
 
@@ -342,6 +343,7 @@ namespace NPIC_CARD_APP
             AddCommand(card, "Photo Folder…", Theme.IcoFolder, ShowPhotoFolderPage, null,
                 "Choose or open the folder with photos named {StudentId}.jpg / .png, " +
                 "or download photos into it from Google Drive (Ctrl+Shift+D) or OneDrive (Ctrl+Shift+O)");
+            card.DropDownItems.Add(BuildUploadPhotosMenu());
             AddCommand(card, "Remove Background…", Theme.IcoBrush, RemovePhotoBackground, "Ctrl+B",
                 "Crop the selected student's photo and remove the wall / screen behind it (Ctrl+B)");
             AddCommand(card, "Edit Photo…", Theme.IcoEdit, EditPhoto, "Ctrl+R",
@@ -1429,6 +1431,9 @@ namespace NPIC_CARD_APP
                 if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; UploadRfid(); }
                 else if (e.KeyCode == Keys.Escape) { _txtRfid.Clear(); e.SuppressKeyPress = true; }
             };
+            // The reader types like a keyboard: with a Khmer layout active the card number comes out as Khmer letters.
+            _txtRfid.Enter += (s, e) => SwitchToEnglishInput();
+            _txtRfid.Leave += (s, e) => RestoreInputLanguage();
             _tip.SetTip(_txtRfid, "RFID card number (UID). A USB reader types it here and presses Enter, which uploads it.");
 
             // gen_no saved with the card: the selected student's, and can be typed when the student list has none.
@@ -1443,6 +1448,8 @@ namespace NPIC_CARD_APP
             {
                 if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; _txtRfid.Focus(); }
             };
+            _txtRfidGen.Enter += (s, e) => SwitchToEnglishInput();
+            _txtRfidGen.Leave += (s, e) => RestoreInputLanguage();
             _tip.SetTip(_txtRfidGen, "Generation (gen_no) saved with the card number in the RFID file.\n" +
                                      "Filled from the selected student; type it when the student list has none " +
                                      "(it is kept for the next students without one).");
@@ -3178,6 +3185,7 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Shift | Keys.P: PrintBacks(); return true;
                 case Keys.Control | Keys.B: RemovePhotoBackground(); return true;
                 case Keys.Control | Keys.R: EditPhoto(); return true;
+                case Keys.Control | Keys.Shift | Keys.U: UploadStudentPhoto(); return true;
                 case Keys.Control | Keys.Shift | Keys.A: ShowClothesBatch(); return true;
                 case Keys.Control | Keys.H: ShowPrintHistory(); return true;
                 case Keys.Control | Keys.G: ShowGallery(); return true;
@@ -3479,6 +3487,56 @@ namespace NPIC_CARD_APP
             _setupTabs.SelectedIndex = 2;
             UpdateRfidPanel();
             _txtRfid.Focus();
+        }
+
+        /// <summary>Keyboard language that was active before the RFID box switched to English; null when nothing to restore.</summary>
+        private InputLanguage _inputBeforeRfid;
+
+        /// <summary>
+        /// RFID or gen_no box got focus: switches the keyboard to English (en-US first, else any English layout), so a USB reader
+        /// types the card number as A–F / 0–9 and not as Khmer letters. Does nothing when no English layout is installed.
+        /// </summary>
+        private void SwitchToEnglishInput()
+        {
+            try
+            {
+                InputLanguage current = InputLanguage.CurrentInputLanguage;
+                if (current != null && current.Culture.TwoLetterISOLanguageName == "en") return;
+
+                InputLanguage english = null;
+                foreach (InputLanguage lang in InputLanguage.InstalledInputLanguages)
+                {
+                    if (lang.Culture.TwoLetterISOLanguageName != "en") continue;
+                    if (english == null || lang.Culture.Name == "en-US") english = lang;
+                }
+                if (english == null) return;
+
+                _inputBeforeRfid = current;
+                InputLanguage.CurrentInputLanguage = english;
+            }
+            catch (Exception)
+            {
+                // Changing the keyboard is only a convenience: never let it break the RFID box.
+                _inputBeforeRfid = null;
+            }
+        }
+
+        /// <summary>
+        /// RFID or gen_no box lost focus: puts back the keyboard language the user had before (e.g. Khmer). Runs after
+        /// the focus has moved, and keeps English when it moved to the other of the two boxes.
+        /// </summary>
+        private void RestoreInputLanguage()
+        {
+            if (!IsHandleCreated) return;
+            BeginInvoke((Action)(() =>
+            {
+                if (_txtRfid.Focused || _txtRfidGen.Focused) return;
+                InputLanguage previous = _inputBeforeRfid;
+                _inputBeforeRfid = null;
+                if (previous == null) return;
+                try { InputLanguage.CurrentInputLanguage = previous; }
+                catch (Exception) { }
+            }));
         }
 
         /// <summary>

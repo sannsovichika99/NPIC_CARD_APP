@@ -164,6 +164,76 @@ namespace NPIC_CARD_APP
                 "(Ctrl+Shift+D) ឬ OneDrive (Ctrl+Shift+O)");
             A("Remove Background…", "លុបផ្ទៃខាងក្រោយ…");
             A("Edit Photo…", "កែរូបថត…");
+            // ---- Card › Upload Photos ----
+            A("Upload Photos", "ផ្ទុករូបថតឡើង");
+            A("Copy photos from this PC (USB stick, Downloads, camera card) into the photo folder",
+                "ចម្លងរូបថតពីកុំព្យូទ័រនេះ (USB, Downloads, កាតកាមេរ៉ា) ចូលថតរូបថត");
+            A("Photo for Selected Student…", "រូបថតសម្រាប់និស្សិតដែលបានជ្រើស…");
+            A("Choose a picture file and save it as the selected student's photo; the card shows it straight away. " +
+              "A photo it replaces is kept in _replaced. You can also drop a photo on the window (Ctrl+Shift+U)",
+                "ជ្រើសឯកសាររូបភាព ហើយរក្សាទុកជារូបថតរបស់និស្សិតដែលបានជ្រើស កាតបង្ហាញវាភ្លាមៗ។ " +
+                "រូបថតដែលត្រូវជំនួសរក្សាទុកក្នុង _replaced។ អ្នកក៏អាចទម្លាក់រូបថតលើបង្អួចបានដែរ (Ctrl+Shift+U)");
+            A("Many Photos…", "រូបថតច្រើន…");
+            A("Choose many picture files named {StudentId}.jpg / .png and copy them all into the photo folder. " +
+              "Photos they replace are kept in _replaced",
+                "ជ្រើសឯកសាររូបភាពច្រើនដែលដាក់ឈ្មោះ {StudentId}.jpg / .png ហើយចម្លងទាំងអស់ចូលថតរូបថត។ " +
+                "រូបថតដែលត្រូវជំនួសរក្សាទុកក្នុង _replaced");
+            A("The StudentId \"{0}\" cannot be used as a file name, so no photo can be saved for it.",
+                "StudentId \"{0}\" មិនអាចប្រើជាឈ្មោះឯកសារបានទេ ដូច្នេះមិនអាចរក្សាទុករូបថតសម្រាប់វាបានទេ។");
+            A("Upload photo for {0}", "ផ្ទុករូបថតឡើងសម្រាប់ {0}");
+            A("{0} has a photo already. Replace it with the new one?\n\nThe old photo is kept in {1}.",
+                "{0} មានរូបថតរួចហើយ។ ជំនួសវាដោយរូបថតថ្មីឬ?\n\nរូបថតចាស់រក្សាទុកក្នុង {1}។");
+            A("Photo uploaded for {0}: {1}", "បានផ្ទុករូបថតឡើងសម្រាប់ {0}៖ {1}");
+            A("(old photo kept in {0})", "(រូបថតចាស់រក្សាទុកក្នុង {0})");
+            A("Ctrl+R edits it.", "Ctrl+R ដើម្បីកែវា។");
+            A("Upload photos named {StudentId}.jpg / .png", "ផ្ទុករូបថតឡើងដែលដាក់ឈ្មោះ {StudentId}.jpg / .png");
+            A("not a .jpg / .png / .bmp photo", "មិនមែនជារូបថត .jpg / .png / .bmp");
+            A("another file has the same StudentId", "ឯកសារផ្សេងទៀតមាន StudentId ដូចគ្នា");
+            A("{0} file(s) are not named after a loaded student:\n{1}\n\nCopy them anyway?",
+                "ឯកសារ {0} មិនបានដាក់ឈ្មោះតាមនិស្សិតដែលបានផ្ទុកទេ៖\n{1}\n\nនៅតែចម្លងពួកវាឬ?");
+            A("no loaded student has this StudentId", "គ្មាននិស្សិតដែលបានផ្ទុកមាន StudentId នេះទេ");
+            A("{0} student(s) have a photo already. Replace their photos with the new ones?\n\n" +
+              "Yes: replace them (the old photos are kept in {1}).\nNo: keep the old photos and skip those files.",
+                "និស្សិត {0} នាក់មានរូបថតរួចហើយ។ ជំនួសរូបថតរបស់ពួកគេដោយរូបថតថ្មីឬ?\n\n" +
+                "បាទ/ចាស៖ ជំនួស (រូបថតចាស់រក្សាទុកក្នុង {1})។\nទេ៖ រក្សារូបថតចាស់ ហើយរំលងឯកសារទាំងនោះ។");
+            A("has a photo already", "មានរូបថតរួចហើយ");
+            A("not a photo that can be read", "មិនមែនជារូបថតដែលអាចអានបាន");
+            A("{0} photo(s) uploaded to {1}.", "បានផ្ទុករូបថត {0} ឡើងទៅ {1}។");
+            A("{0} old photo(s) kept in {1}.", "រូបថតចាស់ {0} រក្សាទុកក្នុង {1}។");
+            A("{0} file(s) skipped:", "បានរំលងឯកសារ {0}៖");
+            A("The photo folder is missing:\n{0}\n\nChoose another one now?", "រកមិនឃើញថតរូបថត៖\n{0}\n\nជ្រើសថតផ្សេងឥឡូវនេះឬ?");
+            A("The picture is empty.", "រូបភាពទទេ។");
+            A("The file is damaged or not a picture.", "ឯកសារខូច ឬមិនមែនជារូបភាព។");
+            // ---- Photos dropped on the main window ----
+            A("Only photos can be dropped here", "អាចទម្លាក់តែរូបថតនៅទីនេះប៉ុណ្ណោះ");
+            A("Photos are still being uploaded", "រូបថតកំពុងផ្ទុកឡើងនៅឡើយ");
+            A("Drop again when the upload has finished", "ទម្លាក់ម្ដងទៀតនៅពេលការផ្ទុកឡើងបានបញ្ចប់");
+            A("Uploading photos… {0} / {1}", "កំពុងផ្ទុករូបថតឡើង… {0} / {1}");
+            A(".jpg, .png or .bmp files", "ឯកសារ .jpg, .png ឬ .bmp");
+            A("Drop to upload {0} photos", "ទម្លាក់ដើម្បីផ្ទុករូបថត {0} ឡើង");
+            A("Each photo is saved for the student whose StudentId is its file name",
+                "រូបថតនីមួយៗរក្សាទុកសម្រាប់និស្សិតដែលមាន StudentId ដូចឈ្មោះឯកសាររបស់វា");
+            A("or name the photo {StudentId}.jpg", "ឬដាក់ឈ្មោះរូបថតជា {StudentId}.jpg");
+            A("Drop to set the photo of {0}", "ទម្លាក់ដើម្បីដាក់រូបថតរបស់ {0}");
+            A("Drop to set the original photo of {0}", "ទម្លាក់ដើម្បីដាក់រូបថតដើមរបស់ {0}");
+            A("Saved as it is; the card photo is kept", "រក្សាទុកដូចដើម រូបថតលើកាតត្រូវរក្សាទុក");
+            A("Saved as it is · hold Shift to upload it as the original photo instead",
+                "រក្សាទុកដូចដើម · សង្កត់ Shift ដើម្បីផ្ទុកវាឡើងជារូបថតដើមជំនួសវិញ");
+            A("Original Photo for Selected Student…", "រូបថតដើមសម្រាប់និស្សិតដែលបានជ្រើស…");
+            A("Replace the untouched photo in _original that Edit Photo, Remove Background, Add Clothes and Restore Original " +
+              "start from. The edited card photo is kept; you can redo the edit from the new original",
+                "ជំនួសរូបថតមិនទាន់កែក្នុង _original ដែល កែរូបថត លុបផ្ទៃខាងក្រោយ បន្ថែមសម្លៀកបំពាក់ និងស្ដាររូបដើម ចាប់ផ្ដើមពីវា។ " +
+                "រូបថតលើកាតដែលបានកែត្រូវរក្សាទុក អ្នកអាចកែម្ដងទៀតពីរូបដើមថ្មី");
+            A("Upload original photo for {0}", "ផ្ទុករូបថតដើមឡើងសម្រាប់ {0}");
+            A("{0} has an original photo already. Replace it with the new one?\n\nThe old original is kept in {1}; " +
+              "the photo on the card is not changed.",
+                "{0} មានរូបថតដើមរួចហើយ។ ជំនួសវាដោយរូបថតថ្មីឬ?\n\nរូបដើមចាស់រក្សាទុកក្នុង {1}; " +
+                "រូបថតលើកាតមិនត្រូវបានផ្លាស់ប្ដូរទេ។");
+            A("Original photo uploaded for {0}: {1}", "បានផ្ទុករូបថតដើមឡើងសម្រាប់ {0}៖ {1}");
+            A("The original photo of {0} is uploaded. The card still shows the old photo.\n\n" +
+              "Open Edit Photo now to make the card photo from the new original?",
+                "រូបថតដើមរបស់ {0} ត្រូវបានផ្ទុកឡើង។ កាតនៅតែបង្ហាញរូបថតចាស់។\n\n" +
+                "បើក កែរូបថត ឥឡូវនេះ ដើម្បីបង្កើតរូបថតកាតពីរូបដើមថ្មីឬ?");
             A("Rotate, straighten, brighten, sharpen and crop the selected student's photo, and clean its background (Ctrl+R)",
                 "បង្វិល តម្រង់ បង្កើនពន្លឺ ធ្វើឱ្យច្បាស់ និងកាត់រូបថតរបស់និស្សិតដែលបានជ្រើស ហើយសម្អាតផ្ទៃខាងក្រោយរបស់វា (Ctrl+R)");
             A("Photo saved: {0}  (original kept in _original)", "បានរក្សាទុករូបថត៖ {0}  (រូបដើមរក្សាទុកក្នុង _original)");

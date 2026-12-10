@@ -162,6 +162,8 @@ namespace NPIC_CARD_APP
 
         public const string IcoKey ="";   // Permissions (key): Activate Card Studio
 
+        public const string IcoUpload = "\uE898";   // Upload (arrow up out of a tray): Card › Upload Photos
+
         public const string IcoBackup = "";   // SaveLocal: Backup & Restore…
 
         public const string IcoPhone = "";   // CellPhone: Mobile App…
