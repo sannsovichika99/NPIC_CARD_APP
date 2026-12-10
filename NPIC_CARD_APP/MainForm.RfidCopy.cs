@@ -21,8 +21,11 @@ namespace NPIC_CARD_APP
         private const string RfidRowFee = "20,000  R";
         private const string RfidRowPaid = "Student Paid";
 
-        /// <summary>The register row of <paramref name="s"/> with card <paramref name="uid"/> (see the class summary).</summary>
-        private static string RfidCopyRow(Student s, string uid, string gen, DateTime? printedAt)
+        /// <summary>
+        /// The register row of <paramref name="s"/> with card <paramref name="uid"/> (see the class summary).
+        /// Also used by <see cref="RfidListForm"/> when a card is scanned there.
+        /// </summary>
+        internal static string RfidCopyRow(Student s, string uid, string gen, DateTime? printedAt)
         {
             DateTime printed = (printedAt ?? DateTime.Now).Date;
             string printedText = printed.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);

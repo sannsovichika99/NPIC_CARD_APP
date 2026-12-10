@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using NPIC_CARD_APP.Models;
 using NPIC_CARD_APP.Rendering;
@@ -20,7 +21,13 @@ namespace NPIC_CARD_APP
     /// Both views can be limited to one generation (gen_no); saved cards also to a saved-date period.
     /// Rows can be grouped by saved date (saved cards) or by generation (both views).
     /// Double-click a row to select that student in the main list.
-    ///   F5 = reload, Ctrl+F = search, Ctrl+C = copy card number(s), Del = delete, Esc = clear search / close
+    /// Scan box: tap a card on the USB reader (it types the number and Enter here, or while the list has the focus):
+    ///   a saved card → its row is shown and selected, with who it belongs to;
+    ///   a new card with a student selected in "Loaded students without a card" → saved for that student, the student's
+    ///   register row (<see cref="MainForm.RfidCopyRow"/>) is put on the clipboard, and the next student is selected.
+    /// "Copy Register Row" copies the register row of the selected saved cards, as when they were saved (one line per card).
+    ///   F5 = reload, Ctrl+F = search, Ctrl+C = copy card number(s), Ctrl+Shift+C = copy register row(s), Del = delete,
+    ///   Esc = clear search / close
     /// </summary>
     public class RfidListForm : ModalForm
     {
@@ -28,13 +35,18 @@ namespace NPIC_CARD_APP
         private static readonly Font UidFont = new Font("Consolas", 9.75f);
         private static readonly Font GroupTitleFont = new Font(CardFonts.UI, 9.75f, FontStyle.Bold);
 
+        private readonly AppSettings _settings;
         private readonly string _path;
         private readonly IList<Student> _students;
         private readonly Dictionary<string, Student> _byId = new Dictionary<string, Student>(StringComparer.OrdinalIgnoreCase);
         private readonly Func<string, bool> _showStudent;
+        private readonly Func<string, DateTime?> _printedAt;
         private List<RfidRecord> _all = new List<RfidRecord>();
-        private bool _busy, _fillingGens;
+        private bool _busy, _fillingGens, _holdShow;
+        private InputLanguage _inputBeforeScan;   // keyboard language to put back when the scan box / list loses the focus
 
+        private readonly TextBox _txtScan;
+        private readonly Label _lblScan;
         private readonly TextBox _txtSearch;
         private readonly ComboBox _cboView;
         private readonly ComboBox _cboGen;
@@ -45,7 +57,7 @@ namespace NPIC_CARD_APP
         private List<RowItem> _shownItems = new List<RowItem>();   // rows matching now, collapsed groups included
         private readonly DataGridView _grid;
         private readonly Label _lblSummary, _lblEmpty;
-        private readonly Button _btnCopy, _btnDelete, _btnExport;
+        private readonly Button _btnCopy, _btnCopyRow, _btnDelete, _btnExport;
 
         private bool MissingView { get { return _cboView.SelectedIndex == 1; } }
 
@@ -81,11 +93,15 @@ namespace NPIC_CARD_APP
 
         /// <param name="students">The loaded student list (may be empty), to find who has no card yet.</param>
         /// <param name="showStudent">Selects a student (by ID) in the main list; returns false when not loaded. May be null.</param>
-        public RfidListForm(AppSettings settings, IList<Student> students, Func<string, bool> showStudent)
+        /// <param name="printedAt">When the student's card was last printed (print history), for a card scanned here. May be null.</param>
+        public RfidListForm(AppSettings settings, IList<Student> students, Func<string, bool> showStudent,
+            Func<string, DateTime?> printedAt = null)
         {
+            _settings = settings;
             _path = RfidCardWriter.FilePath(settings);
             _students = students ?? new List<Student>();
             _showStudent = showStudent;
+            _printedAt = printedAt;
             foreach (Student s in _students)
                 if (s != null && !string.IsNullOrWhiteSpace(s.StudentId) && !_byId.ContainsKey(s.StudentId.Trim()))
                     _byId.Add(s.StudentId.Trim(), s);
@@ -158,13 +174,44 @@ namespace NPIC_CARD_APP
             filters.Controls.Add(Caption("Group", new Padding(14, 10, 0, 0)));
             filters.Controls.Add(_cboGroup);
 
+            // ---- Scan: a USB reader types the card number + Enter ----
+            _txtScan = new TextBox
+            {
+                Width = 200, Font = new Font("Consolas", 11f), CharacterCasing = CharacterCasing.Upper, MaxLength = 80,
+                BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(4, 4, 14, 0)
+            };
+            _txtScan.HandleCreated += (s, e) => SetCueBanner(_txtScan, "Tap a card on the reader…");
+            _txtScan.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; ScanCard(); }
+            };
+            // The reader types like a keyboard: with a Khmer layout active the card number comes out as Khmer letters.
+            _txtScan.Enter += (s, e) => SwitchToEnglishInput();
+            _txtScan.Leave += (s, e) => RestoreInputLanguage();
+
+            _lblScan = new Label
+            {
+                Dock = DockStyle.Top, Height = 30, Padding = new Padding(16, 0, 16, 0), TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true, UseMnemonic = false, BackColor = Theme.Surface, Visible = false
+            };
+
             // ---- Commands ----
             var toolbar = ModalUi.Toolbar();
+            // Wraps onto a second line when the window is too narrow, instead of cutting the last buttons off.
+            toolbar.WrapContents = true;
+            toolbar.AutoSize = true;
+            toolbar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            toolbar.MinimumSize = new Size(0, 52);
+            toolbar.Padding = new Padding(16, 10, 16, 8);
+            toolbar.Controls.Add(Caption("Scan", new Padding(0, 8, 0, 0)));
+            toolbar.Controls.Add(_txtScan);
             toolbar.Controls.Add(ModalUi.ToolButton("Reload (F5)", (s, e) => LoadRecords()));
             _btnCopy = ModalUi.ToolButton("Copy Card No.", (s, e) => CopyUids());
+            _btnCopyRow = ModalUi.ToolButton("Copy Register Row", (s, e) => CopyRegisterRows());
             _btnDelete = ModalUi.ToolButton("Delete Selected", (s, e) => DeleteSelected());
             _btnExport = ModalUi.ToolButton("Export CSV…", (s, e) => ExportCsv());
             toolbar.Controls.Add(_btnCopy);
+            toolbar.Controls.Add(_btnCopyRow);
             toolbar.Controls.Add(_btnDelete);
             toolbar.Controls.Add(_btnExport);
             toolbar.Controls.Add(ModalUi.ToolButton("Open in Excel", (s, e) => OpenFile()));
@@ -196,6 +243,9 @@ namespace NPIC_CARD_APP
             _grid.DefaultCellStyle.Padding = new Padding(4, 0, 4, 0);
             _grid.AlternatingRowsDefaultCellStyle.BackColor = Theme.SurfaceAlt;
             _grid.SelectionChanged += (s, e) => UpdateButtons();
+            // A card tapped while the list has the focus goes to the scan box (OnKeyPress): English keyboard here too.
+            _grid.Enter += (s, e) => SwitchToEnglishInput();
+            _grid.Leave += (s, e) => RestoreInputLanguage();
             _grid.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0) ShowStudent(e.RowIndex); };
             _grid.RowPostPaint += PaintGroupHeader;
             _grid.CellClick += (s, e) =>
@@ -223,11 +273,16 @@ namespace NPIC_CARD_APP
 
             // Docking runs in reverse add order: the fill control first, the edges last.
             Controls.Add(gridHost);
+            Controls.Add(_lblScan);
             Controls.Add(toolbar);
             Controls.Add(filters);
             Controls.Add(_lblSummary);
 
             var tip = new ToolTip();
+            tip.SetTip(_txtScan, "Tap a card on the reader (it can also be tapped while the list has the focus).\n" +
+                                 "A saved card: its row is shown.\n" +
+                                 "A new card: select the student in “Loaded students without a card” first — the card is saved " +
+                                 "for that student and the register row is copied.");
             tip.SetTip(_cboView, "Saved cards = every card number in the RFID file.\n" +
                                      "Loaded students without a card = students in the main list whose card has not been tapped yet.");
             tip.SetTip(_cboGen, "Show only the students of this generation (gen_no)");
@@ -237,6 +292,8 @@ namespace NPIC_CARD_APP
                                   "Group by generation = one group per gen_no (of the RFID file, or of the loaded student list when it is empty).\n" +
                                   "Click a group heading (or press Space on it) to collapse or expand it.");
             tip.SetTip(_btnCopy, "Copy the card numbers of the selected rows (Ctrl+C)");
+            tip.SetTip(_btnCopyRow, "Copy the register row of the selected cards, one line per card, to paste in the sheet (Ctrl+Shift+C).\n" +
+                                    "Students not in the loaded list get only their ID, names and gen_no.");
             tip.SetTip(_btnDelete, "Remove the selected cards from the RFID file (Del) — e.g. a lost card. Tap a new card on the RFID tab.");
             tip.SetTip(_btnExport, "Save the rows shown now as a CSV file for Excel");
         }
@@ -248,25 +305,56 @@ namespace NPIC_CARD_APP
             _txtSearch.Focus();
         }
 
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            // The focus may still be in the scan box / list: put the keyboard language back now.
+            InputLanguage previous = _inputBeforeScan;
+            _inputBeforeScan = null;
+            if (previous != null)
+                try { InputLanguage.CurrentInputLanguage = previous; }
+                catch (Exception) { }
+            base.OnFormClosed(e);
+        }
+
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
             if (e.KeyCode == Keys.Escape)
             {
-                // First Esc clears the search, the next one closes the window.
-                if (_txtSearch.TextLength > 0) _txtSearch.Clear();
+                // First Esc clears the scan box / the search, the next one closes the window.
+                if (_txtScan.Focused && _txtScan.TextLength > 0) _txtScan.Clear();
+                else if (_txtSearch.TextLength > 0) _txtSearch.Clear();
                 else Close();
                 e.Handled = e.SuppressKeyPress = true;
             }
             else if (e.KeyCode == Keys.F5) { LoadRecords(); e.Handled = true; }
             else if (e.KeyData == (Keys.Control | Keys.F)) { _txtSearch.Focus(); _txtSearch.SelectAll(); e.Handled = true; }
             else if (e.KeyData == (Keys.Control | Keys.C) && _grid.Focused && _btnCopy.Enabled) { CopyUids(); e.Handled = true; }
+            else if (e.KeyData == (Keys.Control | Keys.Shift | Keys.C) && _grid.Focused && _btnCopyRow.Enabled)
+            {
+                CopyRegisterRows();
+                e.Handled = e.SuppressKeyPress = true;
+            }
             else if (e.KeyCode == Keys.Delete && _grid.Focused && _btnDelete.Enabled) { DeleteSelected(); e.Handled = true; }
             else if (e.KeyCode == Keys.Space && _grid.Focused && _grid.CurrentRow != null && _grid.CurrentRow.Tag is GroupHeader)
             {
                 int index = _grid.CurrentRow.Index;
                 BeginInvoke(new Action(() => ToggleGroup(index)));
                 e.Handled = e.SuppressKeyPress = true;
+            }
+        }
+
+        protected override void OnKeyPress(KeyPressEventArgs e)
+        {
+            base.OnKeyPress(e);
+            // A USB reader types like a keyboard: a card tapped while the list has the focus (e.g. just after selecting
+            // a student) goes to the scan box, and its Enter then scans it.
+            if (!e.Handled && _grid.Focused && !_busy && !char.IsControl(e.KeyChar) && !char.IsWhiteSpace(e.KeyChar))
+            {
+                _txtScan.Focus();
+                _txtScan.Text = char.ToUpperInvariant(e.KeyChar).ToString();
+                _txtScan.SelectionStart = _txtScan.TextLength;
+                e.Handled = true;
             }
         }
 
@@ -329,6 +417,7 @@ namespace NPIC_CARD_APP
 
         private void ShowRecords()
         {
+            if (_holdShow) return;   // several filters are being reset: shown once at the end
             string q = _txtSearch.Text.Trim();
             var saved = new HashSet<string>(_all.Select(r => r.StudentId), StringComparer.OrdinalIgnoreCase);
             var loaded = new HashSet<string>(_students.Where(s => s != null).Select(s => (s.StudentId ?? "").Trim()),
@@ -658,6 +747,249 @@ namespace NPIC_CARD_APP
             cell.Style.SelectionForeColor = color;
         }
 
+        // ===================== Scan a card =====================
+
+        /// <summary>
+        /// The card number in the scan box: a saved card → its row is shown; a new card → saved for the student selected in
+        /// "Loaded students without a card" (see the class summary).
+        /// </summary>
+        private async void ScanCard()
+        {
+            if (_busy) return;
+            string typed = _txtScan.Text.Trim();
+            if (typed.Length == 0) return;
+            string uid = RfidCardWriter.NormalizeUid(typed);
+            if (uid == null)
+            {
+                ShowScanResult(Lang.F("“{0}” is not an RFID card number. Tap the card again.", typed), Theme.Danger);
+                _txtScan.SelectAll();
+                return;
+            }
+            _txtScan.Clear();
+
+            // Before reloading, which rebuilds the rows.
+            Student target = SelectedStudentWithoutCard();
+            int targetRow = _grid.CurrentRow != null ? _grid.CurrentRow.Index : -1;
+            LoadRecords();   // another PC may have saved this card meanwhile
+
+            RfidRecord owner = _all.FirstOrDefault(r => string.Equals((r.RfidUid ?? "").Trim(), uid, StringComparison.OrdinalIgnoreCase));
+            if (owner != null)
+            {
+                RevealCard(owner);
+                ShowScanResult(Lang.F("Card {0} belongs to {1}  ·  saved {2}", uid, Describe(owner.StudentId, owner.NameEn, owner.NameKh),
+                    owner.UploadedAt.HasValue ? owner.UploadedAt.Value.ToString(DateTimeFormat) : "—"), Theme.Accent);
+                _txtScan.Focus();
+                return;
+            }
+
+            if (target == null)
+            {
+                ShowScanResult(Lang.F("Card {0} is not saved for any student. To add it: choose “Loaded students without a card”, " +
+                                      "select the student, then tap the card again.", uid), Theme.Warning);
+                _txtScan.Focus();
+                return;
+            }
+            await AddCard(target, uid, targetRow);
+        }
+
+        /// <summary>Saves <paramref name="uid"/> for <paramref name="s"/>, copies the register row, then selects the next student.</summary>
+        private async Task AddCard(Student s, string uid, int rowIndex)
+        {
+            string id = s.StudentId.Trim();
+            string who = Describe(id, s.NameEn, s.NameKh);
+            DateTime? printed = _printedAt == null ? null : _printedAt(id);
+
+            string question = Lang.F("Save RFID card {0} for {1}?", uid, who);
+            if (!printed.HasValue) question += "\n\n" + Lang.T("This student has no printed card in the print history.");
+            if (AppDialog.Show(this, question, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                    printed.HasValue ? MessageBoxDefaultButton.Button1 : MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            {
+                ShowScanResult(Lang.F("Not saved: card {0} for {1}.", uid, who), Theme.TextSoft);
+                _txtScan.Focus();
+                return;
+            }
+
+            SetBusy(true);
+            bool saved = false;
+            try
+            {
+                RfidSaveResult result = await RfidCardWriter.SaveAsync(_settings, s, uid, printed, false, CancellationToken.None);
+                if (result.Status == RfidSaveStatus.NeedsReplace)
+                {
+                    // Saved from another PC since this window read the file.
+                    if (AppDialog.Show(this, Lang.F("{0} already has RFID card {1}.\n\nReplace it with {2}?", who, result.PreviousUid, uid),
+                            Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    {
+                        ShowScanResult(Lang.F("Not saved: kept card {0} for {1}.", result.PreviousUid, id), Theme.Warning);
+                        return;
+                    }
+                    result = await RfidCardWriter.SaveAsync(_settings, s, uid, printed, true, CancellationToken.None);
+                }
+                if (result.Status == RfidSaveStatus.InUse)
+                {
+                    ShowScanResult(Lang.F("Not saved: card {0} belongs to student {1}.", uid, result.OtherStudentId), Theme.Danger);
+                    AppDialog.Show(this, Lang.F("RFID card {0} is already saved for student {1}.\n\nNothing was changed.", uid, result.OtherStudentId),
+                        Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                // The student's row for the card register sheet, ready to paste (Ctrl+V), as on the RFID tab.
+                saved = true;
+                bool copied = TrySetClipboard(MainForm.RfidCopyRow(s, uid, "", printed));
+                ShowScanResult(Lang.F("✓ Card {0} saved for {1}", uid, who) + "  ·  " +
+                               Lang.T(copied ? "Register row copied: paste it in the sheet (Ctrl+V)."
+                                             : "Could not copy the register row: the clipboard is in use."),
+                               copied ? Theme.Success : Theme.Warning);
+            }
+            catch (Exception ex)
+            {
+                if (IsDisposed) return;
+                ShowScanResult(Lang.T("Not saved:") + " " + ex.Message.Split('\n')[0], Theme.Danger);
+                AppDialog.Show(this, Lang.T("Could not save the card:") + "\n\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                if (!IsDisposed) SetBusy(false);
+            }
+            if (IsDisposed) return;
+
+            if (saved)
+            {
+                LoadRecords();
+                SelectStudentRowNear(rowIndex);   // the saved student left the list: the next one is ready for the next card
+            }
+            _txtScan.Focus();
+        }
+
+        /// <summary>The one student selected in the "Loaded students without a card" view; null otherwise.</summary>
+        private Student SelectedStudentWithoutCard()
+        {
+            if (!MissingView) return null;
+            List<Student> selected = _grid.SelectedRows.Cast<DataGridViewRow>().Select(r => r.Tag as Student).Where(t => t != null).ToList();
+            return selected.Count == 1 && !string.IsNullOrWhiteSpace(selected[0].StudentId) ? selected[0] : null;
+        }
+
+        /// <summary>Selects the saved card's row, first clearing the filters / opening its group when they hide it.</summary>
+        private void RevealCard(RfidRecord record)
+        {
+            DataGridViewRow row = FindCardRow(record.StudentId);
+            if (row == null)
+            {
+                _collapsed.Remove(DateKey(record.UploadedAt));
+                _collapsed.Remove(GroupKey(RecordGen(record)));
+                _holdShow = true;
+                try
+                {
+                    _cboView.SelectedIndex = 0;
+                    _txtSearch.Clear();
+                    _cboGen.SelectedIndex = 0;
+                    _rangeField.SelectedPreset = 0;
+                }
+                finally
+                {
+                    _holdShow = false;
+                }
+                ShowRecords();
+                row = FindCardRow(record.StudentId);
+            }
+            if (row != null) SelectRow(row);
+        }
+
+        private DataGridViewRow FindCardRow(string studentId)
+        {
+            return _grid.Rows.Cast<DataGridViewRow>().FirstOrDefault(r =>
+            {
+                var rec = r.Tag as RfidRecord;
+                return rec != null && string.Equals(rec.StudentId, studentId, StringComparison.OrdinalIgnoreCase);
+            });
+        }
+
+        /// <summary>Selects the first student row at or after <paramref name="index"/>, else the last one before it.</summary>
+        private void SelectStudentRowNear(int index)
+        {
+            if (!MissingView || _grid.Rows.Count == 0) return;
+            List<DataGridViewRow> students = _grid.Rows.Cast<DataGridViewRow>().Where(r => r.Tag is Student).ToList();
+            DataGridViewRow row = students.FirstOrDefault(r => r.Index >= index) ?? students.LastOrDefault();
+            if (row != null) SelectRow(row);
+            else _grid.ClearSelection();
+        }
+
+        private void SelectRow(DataGridViewRow row)
+        {
+            _grid.ClearSelection();
+            _grid.CurrentCell = row.Cells[0];
+            row.Selected = true;
+            int visible = Math.Max(1, _grid.DisplayedRowCount(false));
+            if (row.Index < _grid.FirstDisplayedScrollingRowIndex || row.Index >= _grid.FirstDisplayedScrollingRowIndex + visible)
+                _grid.FirstDisplayedScrollingRowIndex = Math.Max(0, row.Index - visible / 2);
+        }
+
+        private void ShowScanResult(string text, Color tone)
+        {
+            _lblScan.Text = text + "  (" + DateTime.Now.ToString("HH:mm:ss") + ")";
+            _lblScan.ForeColor = tone;
+            _lblScan.Visible = true;
+        }
+
+        private void SetBusy(bool busy)
+        {
+            _busy = busy;
+            UseWaitCursor = busy;
+            UpdateButtons();
+        }
+
+        private static string Describe(string id, string nameEn, string nameKh)
+        {
+            return id + " — " + (string.IsNullOrEmpty(nameEn) ? nameKh : nameEn);
+        }
+
+        private static bool TrySetClipboard(string text)
+        {
+            try { Clipboard.SetText(text); return true; }
+            catch (ExternalException) { return false; }
+        }
+
+        /// <summary>
+        /// Scan box or list got the focus: switches the keyboard to English (en-US first), so a USB reader types the card
+        /// number as A–F / 0–9 and not as Khmer letters. Does nothing when no English layout is installed.
+        /// </summary>
+        private void SwitchToEnglishInput()
+        {
+            try
+            {
+                InputLanguage current = InputLanguage.CurrentInputLanguage;
+                if (current != null && current.Culture.TwoLetterISOLanguageName == "en") return;
+                InputLanguage english = null;
+                foreach (InputLanguage lang in InputLanguage.InstalledInputLanguages)
+                {
+                    if (lang.Culture.TwoLetterISOLanguageName != "en") continue;
+                    if (english == null || lang.Culture.Name == "en-US") english = lang;
+                }
+                if (english == null) return;
+                if (_inputBeforeScan == null) _inputBeforeScan = current;
+                InputLanguage.CurrentInputLanguage = english;
+            }
+            catch (Exception)
+            {
+                _inputBeforeScan = null;   // only a convenience: never let it break scanning
+            }
+        }
+
+        /// <summary>Puts the keyboard language back once the focus has left both the scan box and the list.</summary>
+        private void RestoreInputLanguage()
+        {
+            if (!IsHandleCreated) return;
+            BeginInvoke((Action)(() =>
+            {
+                if (IsDisposed || _txtScan.Focused || _grid.Focused) return;
+                InputLanguage previous = _inputBeforeScan;
+                _inputBeforeScan = null;
+                if (previous == null) return;
+                try { InputLanguage.CurrentInputLanguage = previous; }
+                catch (Exception) { }
+            }));
+        }
+
         // ===================== Commands =====================
 
         private void ShowStudent(int rowIndex)
@@ -693,6 +1025,39 @@ namespace NPIC_CARD_APP
             {
                 AppDialog.Show(this, "Could not copy to the clipboard:\n\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
+        }
+
+        /// <summary>
+        /// The register row (<see cref="MainForm.RfidCopyRow"/>) of every selected saved card, one line per card, on the clipboard.
+        /// Uses the loaded student's details; a student not in the loaded list gets only what the RFID file has.
+        /// </summary>
+        private void CopyRegisterRows()
+        {
+            List<RfidRecord> selected = SelectedRecords();
+            if (selected.Count == 0) return;
+
+            int partial = 0;
+            var lines = new List<string>();
+            foreach (RfidRecord r in selected)
+            {
+                Student s;
+                if (!_byId.TryGetValue((r.StudentId ?? "").Trim(), out s))
+                {
+                    partial++;
+                    s = new Student { StudentId = r.StudentId, NameKh = r.NameKh, NameEn = r.NameEn, Generation = r.Generation };
+                }
+                // The printed date of the file; when it has none, the day the card was saved.
+                lines.Add(MainForm.RfidCopyRow(s, r.RfidUid, r.Generation ?? "", r.PrintedAt ?? r.UploadedAt));
+            }
+
+            if (!TrySetClipboard(string.Join(Environment.NewLine, lines)))
+            {
+                ShowScanResult(Lang.T("Could not copy the register row: the clipboard is in use."), Theme.Danger);
+                return;
+            }
+            ShowScanResult(Lang.F("Register row of {0} card(s) copied: paste it in the sheet (Ctrl+V).", lines.Count) +
+                           (partial > 0 ? "  " + Lang.F("{0} not in the loaded student list: only ID, names and gen_no filled.", partial) : ""),
+                           partial > 0 ? Theme.Warning : Theme.Success);
         }
 
         private async void DeleteSelected()
@@ -816,8 +1181,10 @@ namespace NPIC_CARD_APP
         {
             bool cards = !MissingView && _grid.SelectedRows.Cast<DataGridViewRow>().Any(r => r.Tag is RfidRecord);
             _btnCopy.Enabled = cards;
+            _btnCopyRow.Enabled = cards;
             _btnDelete.Enabled = cards && !_busy;
             _btnExport.Enabled = _shownItems.Count > 0;
+            _txtScan.ReadOnly = _busy;   // a second card tapped while saving must not be appended
             _dateGroup.Visible = !MissingView;   // the date is when a card was saved; students without a card have none
         }
 

@@ -4316,7 +4316,12 @@ namespace NPIC_CARD_APP
         /// <summary>RFID Cards page: saved card numbers and loaded students without a card; the student chosen there is selected here.</summary>
         private void ShowRfidList()
         {
-            using (var form = new RfidListForm(_settings, _students, SelectStudentById))
+            Func<string, DateTime?> printedAt = id =>
+            {
+                DateTime when;
+                return _lastPrinted.TryGetValue((id ?? "").Trim(), out when) ? when : (DateTime?)null;
+            };
+            using (var form = new RfidListForm(_settings, _students, SelectStudentById, printedAt))
             {
                 form.ShowDialog(this);
             }

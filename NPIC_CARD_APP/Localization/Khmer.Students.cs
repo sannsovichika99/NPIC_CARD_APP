@@ -176,6 +176,46 @@ namespace NPIC_CARD_APP
             A("{0} card(s)", "កាត {0}");
             A("{0} student(s) without a card", "និស្សិត {0} នាក់គ្មានកាត");
 
+            // ---- RFID Cards: scan a card ----
+            A("Scan", "ស្កេន");
+            A("Tap a card on the reader…", "ប៉ះកាតលើឧបករណ៍អាន…");
+            A("Tap a card on the reader (it can also be tapped while the list has the focus).\n" +
+              "A saved card: its row is shown.\n" +
+              "A new card: select the student in “Loaded students without a card” first — the card is saved " +
+              "for that student and the register row is copied.",
+                "ប៉ះកាតលើឧបករណ៍អាន (អាចប៉ះពេលកំពុងនៅលើបញ្ជីក៏បាន)។\n" +
+                "កាតដែលបានរក្សាទុក៖ បង្ហាញជួររបស់វា។\n" +
+                "កាតថ្មី៖ ជ្រើសនិស្សិតក្នុង “និស្សិតដែលបានផ្ទុក តែគ្មានកាត” ជាមុនសិន — កាតត្រូវបានរក្សាទុកសម្រាប់និស្សិតនោះ " +
+                "ហើយជួរចុះឈ្មោះត្រូវបានចម្លង។");
+            A("“{0}” is not an RFID card number. Tap the card again.", "“{0}” មិនមែនជាលេខកាត RFID ទេ។ ប៉ះកាតម្ដងទៀត។");
+            A("Card {0} belongs to {1}  ·  saved {2}", "កាត {0} ជារបស់ {1}  ·  បានរក្សាទុក {2}");
+            A("Card {0} is not saved for any student. To add it: choose “Loaded students without a card”, " +
+              "select the student, then tap the card again.",
+                "កាត {0} មិនទាន់រក្សាទុកសម្រាប់និស្សិតណាទេ។ ដើម្បីបន្ថែម៖ ជ្រើស “និស្សិតដែលបានផ្ទុក តែគ្មានកាត” " +
+                "ជ្រើសនិស្សិត រួចប៉ះកាតម្ដងទៀត។");
+            A("Save RFID card {0} for {1}?", "រក្សាទុកកាត RFID {0} សម្រាប់ {1}?");
+            A("This student has no printed card in the print history.", "និស្សិតនេះគ្មានកាតបានបោះពុម្ពក្នុងប្រវត្តិបោះពុម្ពទេ។");
+            A("Not saved: card {0} for {1}.", "មិនបានរក្សាទុក៖ កាត {0} សម្រាប់ {1}។");
+            A("{0} already has RFID card {1}.\n\nReplace it with {2}?", "{0} មានកាត RFID {1} រួចហើយ។\n\nជំនួសវាដោយ {2}?");
+            A("Not saved: kept card {0} for {1}.", "មិនបានរក្សាទុក៖ រក្សាកាត {0} សម្រាប់ {1}។");
+            A("Not saved: card {0} belongs to student {1}.", "មិនបានរក្សាទុក៖ កាត {0} ជារបស់និស្សិត {1}។");
+            A("RFID card {0} is already saved for student {1}.\n\nNothing was changed.",
+                "កាត RFID {0} បានរក្សាទុកសម្រាប់និស្សិត {1} រួចហើយ។\n\nគ្មានអ្វីត្រូវបានផ្លាស់ប្ដូរទេ។");
+            A("✓ Card {0} saved for {1}", "✓ បានរក្សាទុកកាត {0} សម្រាប់ {1}");
+            A("Register row copied: paste it in the sheet (Ctrl+V).", "បានចម្លងជួរចុះឈ្មោះ៖ បិទភ្ជាប់វាក្នុងសន្លឹក (Ctrl+V)។");
+            A("Could not copy the register row: the clipboard is in use.", "មិនអាចចម្លងជួរចុះឈ្មោះបានទេ៖ ក្ដារតម្បៀតខ្ទាស់កំពុងប្រើ។");
+            A("Not saved:", "មិនបានរក្សាទុក៖");
+            A("Could not save the card:", "មិនអាចរក្សាទុកកាតបានទេ៖");
+            A("Copy Register Row", "ចម្លងជួរចុះឈ្មោះ");
+            A("Copy the register row of the selected cards, one line per card, to paste in the sheet (Ctrl+Shift+C).\n" +
+              "Students not in the loaded list get only their ID, names and gen_no.",
+                "ចម្លងជួរចុះឈ្មោះនៃកាតដែលបានជ្រើស មួយបន្ទាត់ក្នុងមួយកាត ដើម្បីបិទភ្ជាប់ក្នុងសន្លឹក (Ctrl+Shift+C)។\n" +
+                "និស្សិតដែលមិនមានក្នុងបញ្ជីដែលបានផ្ទុក មានតែអត្តលេខ ឈ្មោះ និង gen_no ប៉ុណ្ណោះ។");
+            A("Register row of {0} card(s) copied: paste it in the sheet (Ctrl+V).",
+                "បានចម្លងជួរចុះឈ្មោះនៃកាត {0}៖ បិទភ្ជាប់វាក្នុងសន្លឹក (Ctrl+V)។");
+            A("{0} not in the loaded student list: only ID, names and gen_no filled.",
+                "{0} មិនមានក្នុងបញ្ជីនិស្សិតដែលបានផ្ទុក៖ បំពេញតែអត្តលេខ ឈ្មោះ និង gen_no។");
+
             // ---- Date range calendar ----
             A("Go to today", "ទៅថ្ងៃនេះ");
             A("{0} day(s)", "{0} ថ្ងៃ");
