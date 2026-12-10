@@ -558,6 +558,9 @@ namespace NPIC_CARD_APP
             add(files, "Last student file", hasLast ? s.LastCsvPath : NotSet,
                 hasLast && !File.Exists(s.LastCsvPath), hasLast && !File.Exists(s.LastCsvPath) ? "File not found." : null,
                 hasLast ? s.LastCsvPath : null);
+            add(files, "Auto load data on start", YesNo(s.AutoLoadOnStartup), false,
+                "Switch with Settings & Help… → Auto Load Data on Start. When on, the list loaded last is loaded again " +
+                "when the app starts.", null);
             add(files, "Settings file", AppSettings.FilePath, false, null, AppSettings.FilePath);
             add(files, "Print history file", PrintHistory.FilePath, false, null, PrintHistory.FilePath);
             string[] missingAssets = AssetStore.MissingFiles();

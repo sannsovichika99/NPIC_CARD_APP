@@ -172,7 +172,7 @@ namespace NPIC_CARD_APP
             LoadPrinters();
             ApplySettingsToUi();
 
-            if (File.Exists(_settings.LastCsvPath)) LoadStudents(_settings.LastCsvPath);
+            AutoLoadFiles();   // last CSV / Excel file(s), when Auto Load Data on Start is on (MainForm.AutoLoad.cs)
             UpdatePageInfo();
             UpdateStudentInfo();
             UpdateStepButtons();
@@ -215,6 +215,7 @@ namespace NPIC_CARD_APP
             AutoBackupQuietly();
             StartMobileLinkQuietly();
             StartAdminAgent();
+            AutoLoadOnlineQuietly();   // last list from the web API, SQL Server or Google Sheets
             // First start of a new data prefix: no students yet, so go straight to importing them.
             if (DataWorkspace.ConsumeNewFlag())
             {
@@ -225,6 +226,7 @@ namespace NPIC_CARD_APP
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            CancelAutoLoad();
             StopAdminAgent();
             StopMobileLink();
             SaveSettings(false);
@@ -2588,12 +2590,23 @@ namespace NPIC_CARD_APP
                 if (dlg.ShowDialog(this) != DialogResult.OK || loaded == null) return;
             }
 
+            ShowApiStudents(loaded, ApiSourceName(url));
+        }
+
+        /// <summary>Host of an API address for the status line ("example.edu.kh"), or the address itself.</summary>
+        private static string ApiSourceName(string url)
+        {
             Uri uri;
-            string source = Uri.TryCreate(url, UriKind.Absolute, out uri) ? uri.Host : url;
+            return (Uri.TryCreate(url, UriKind.Absolute, out uri) ? uri.Host : url) ?? "";
+        }
+
+        /// <summary>Replaces the student list with the students downloaded from the web API.</summary>
+        private void ShowApiStudents(List<Student> loaded, string source)
+        {
             _source = source ?? "";
             SetLoaded(loaded);
             ApplyFilter();
-            _settings.LastCsvPath = "";   // so the next start doesn't reload an older file over this list
+            _settings.SetLastSource(AppSettings.SourceApi);
             SaveSettings(false);
 
             SetStatus(_loaded.Count == 0
@@ -2614,11 +2627,16 @@ namespace NPIC_CARD_APP
                 SaveSettings(false);   // keep the sheet link even when the page was closed without importing
                 return;
             }
+            ShowGoogleSheetStudents(loaded);
+        }
 
+        /// <summary>Replaces the student list with the students of the Google Sheet.</summary>
+        private void ShowGoogleSheetStudents(List<Student> loaded)
+        {
             _source = "Google Sheets";
             SetLoaded(loaded);
             ApplyFilter();
-            _settings.LastCsvPath = "";   // so the next start doesn't reload an older file over this list
+            _settings.SetLastSource(AppSettings.SourceGoogleSheet);
             SaveSettings(false);
             SetStatus(_loaded.Count == 0
                 ? "Missing data: the Google Sheet has no students"
@@ -2646,7 +2664,7 @@ namespace NPIC_CARD_APP
             _source = string.IsNullOrEmpty(source) ? "SQL Server" : source;
             SetLoaded(loaded);
             ApplyFilter();
-            _settings.LastCsvPath = "";   // so the next start doesn't reload an older file over this list
+            _settings.SetLastSource(AppSettings.SourceSql);
             SaveSettings(false);
             SetStatus(_loaded.Count == 0
                 ? "Missing data: the SQL query returned no students (" + source + ")"
@@ -2736,7 +2754,7 @@ namespace NPIC_CARD_APP
             _source = string.Format("{0} files", paths.Count);
             SetLoaded(loaded);
             ApplyFilter();
-            _settings.LastCsvPath = "";   // several files: the next start doesn't reload one of them over this list
+            _settings.SetLastSource(AppSettings.SourceFiles, paths);   // the next start reloads all of them, not one
             SaveSettings(false);
             SetStatus(duplicates == 0
                 ? string.Format("Loaded {0} student(s) from {1} files", _loaded.Count, paths.Count)
@@ -2753,6 +2771,7 @@ namespace NPIC_CARD_APP
                     ? ExcelStudentLoader.Load(path)
                     : CsvStudentLoader.Load(path));
                 ApplyFilter();
+                _settings.SetLastSource(AppSettings.SourceFile);
                 _settings.LastCsvPath = path;
                 SaveSettings(false);
                 SetStatus(string.Format("Loaded {0} student(s) from {1}", _loaded.Count, Path.GetFileName(path)));
@@ -3792,7 +3811,8 @@ namespace NPIC_CARD_APP
         private void ShowSettingsHub()
         {
             SettingsHubChoice choice;
-            using (var form = new SettingsHubForm(_settings.AccentColor, _settings.DimBehindPopups, SetDimBehindPopups))
+            using (var form = new SettingsHubForm(_settings.AccentColor, _settings.DimBehindPopups, SetDimBehindPopups,
+                       _settings.AutoLoadOnStartup, SetAutoLoadOnStartup))
             {
                 if (form.ShowDialog(this) != DialogResult.OK) return;
                 choice = form.Choice;

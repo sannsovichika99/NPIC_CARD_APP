@@ -235,7 +235,7 @@ namespace NPIC_CARD_APP.Services
 
             // Keep the printer, card design, theme, language and connections; drop the student data.
             AppSettings s = AppSettings.ReadRaw(newSettings);
-            s.LastCsvPath = "";
+            s.SetLastSource("");   // nothing to reload at the first start of the new workspace
             s.PhotoFolder = "";
             s.CsvFolder = "";
             s.ExcelFolder = "";

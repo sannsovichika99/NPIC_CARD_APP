@@ -703,6 +703,24 @@ namespace NPIC_CARD_APP
                 "មានប្រសិទ្ធភាពភ្លាមៗ។");
             A("Primary colour of buttons, tabs and highlights, now {0}. Pick a preset or any colour, with a live preview.",
                 "ពណ៌ប៊ូតុង ផ្ទាំង និងការរំលេច ឥឡូវជា {0}។ ជ្រើសពណ៌ណាមួយ ដោយមើលផ្ទាល់។");
+            A("Auto Load Data on Start", "ផ្ទុកទិន្នន័យដោយស្វ័យប្រវត្តិពេលបើក");
+            A("Load the student list used last again when Card Studio opens: the same CSV or Excel file(s), web API, " +
+              "SQL Server or Google Sheet. Turn it off to start with an empty list.",
+                "ផ្ទុកបញ្ជីនិស្សិតដែលបានប្រើចុងក្រោយម្ដងទៀត ពេលបើក Card Studio៖ ឯកសារ CSV ឬ Excel ដដែល, web API, " +
+                "SQL Server ឬ Google Sheet។ បិទវា ដើម្បីចាប់ផ្ដើមដោយបញ្ជីទទេ។");
+            A("Missing student file: {0} was not found, so no students were loaded",
+                "បាត់ឯកសារនិស្សិត៖ រកមិនឃើញ {0} ដូច្នេះមិនបានផ្ទុកនិស្សិតទេ");
+            A("Missing student files: none of the files loaded last were found",
+                "បាត់ឯកសារនិស្សិត៖ រកមិនឃើញឯកសារណាមួយដែលបានផ្ទុកចុងក្រោយទេ");
+            A("Missing student files: loaded {0} of the {1} files loaded last ({2} not found)",
+                "បាត់ឯកសារនិស្សិត៖ បានផ្ទុក {0} ក្នុងចំណោម {1} ឯកសារដែលបានផ្ទុកចុងក្រោយ (រកមិនឃើញ {2})");
+            A("Missing SQL password: the students of {0} were not loaded. Connect SQL Server… to load them, " +
+              "or tick Remember password there to load them at every start",
+                "បាត់ពាក្យសម្ងាត់ SQL៖ មិនបានផ្ទុកនិស្សិតពី {0} ទេ។ ចុច Connect SQL Server… ដើម្បីផ្ទុក " +
+                "ឬធីក Remember password នៅទីនោះ ដើម្បីផ្ទុករាល់ពេលបើក");
+            A("Could not load the students from SQL Server {0}: {1}", "មិនអាចផ្ទុកនិស្សិតពី SQL Server {0}៖ {1}");
+            A("Loading the students from {0}…", "កំពុងផ្ទុកនិស្សិតពី {0}…");
+            A("Could not load the students from {0}: {1}", "មិនអាចផ្ទុកនិស្សិតពី {0}៖ {1}");
             A("All Settings…", "ការកំណត់ទាំងអស់…");
             A("Every setting of the app and this PC: printer, tray, files, API, card text, fonts. Export, import or back them up.",
                 "រាល់ការកំណត់៖ ម៉ាស៊ីនបោះពុម្ព ថាស ឯកសារ API អត្ថបទកាត។ នាំចេញ នាំចូល ឬបម្រុងទុក។");

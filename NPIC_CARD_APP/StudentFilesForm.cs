@@ -955,6 +955,11 @@ namespace NPIC_CARD_APP
                 _settings.LastCsvPath = target;   // keep reloading the same list at the next start
                 SettingsChanged = true;
             }
+            if (_settings.LastFilePaths != null)   // part of the last Load All Students: reload it under its new name
+            {
+                int i = _settings.LastFilePaths.FindIndex(p => SamePath(p, x.Path));
+                if (i >= 0) { _settings.LastFilePaths[i] = target; SettingsChanged = true; }
+            }
             Reload(target);
         }
 

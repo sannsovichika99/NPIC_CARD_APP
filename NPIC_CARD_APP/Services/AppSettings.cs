@@ -73,6 +73,36 @@ namespace NPIC_CARD_APP.Services
         public string LastCsvPath { get; set; }
 
         /// <summary>
+        /// Load the last student list again when Card Studio starts (Settings &amp; Help → Auto Load Data on Start).
+        /// Missing in older settings files = on, as before the option existed.
+        /// </summary>
+        public bool AutoLoadOnStartup { get; set; }
+
+        /// <summary>
+        /// Where the student list loaded last came from, for <see cref="AutoLoadOnStartup"/>: "File" (or empty, older
+        /// settings) = <see cref="LastCsvPath"/>, "Files" = <see cref="LastFilePaths"/>, "Api" = <see cref="ApiUrl"/>,
+        /// "Sql" = the SQL Server connection, "GoogleSheet" = <see cref="GoogleSheetUrl"/>.
+        /// </summary>
+        public string LastSource { get; set; }
+
+        /// <summary>The CSV / Excel files of the last Load All Students, in order (when <see cref="LastSource"/> is "Files").</summary>
+        [XmlArray("LastFilePaths"), XmlArrayItem("Path")]
+        public System.Collections.Generic.List<string> LastFilePaths { get; set; }
+
+        public const string SourceFile = "File", SourceFiles = "Files", SourceApi = "Api", SourceSql = "Sql",
+            SourceGoogleSheet = "GoogleSheet";
+
+        /// <summary>Remembers where the list loaded now came from (single file: also set <see cref="LastCsvPath"/>).</summary>
+        public void SetLastSource(string source, System.Collections.Generic.IEnumerable<string> files = null)
+        {
+            LastSource = source;
+            LastFilePaths = files == null
+                ? new System.Collections.Generic.List<string>()
+                : new System.Collections.Generic.List<string>(files);
+            if (source != SourceFile) LastCsvPath = "";   // so the next start doesn't reload an older file over this list
+        }
+
+        /// <summary>
         /// Data › SQL Data Filter…: the SQL condition (WHERE … ORDER BY …, see <see cref="StudentSqlFilter"/>) that narrows the
         /// loaded student list for the whole app. Kept when the filter is turned off, so it can be turned on again.
         /// </summary>
@@ -460,6 +490,9 @@ namespace NPIC_CARD_APP.Services
             PhotoFolder = DefaultPhotoFolder;
             SignaturePath = "";
             LastCsvPath = "";
+            AutoLoadOnStartup = true;
+            LastSource = "";
+            LastFilePaths = new System.Collections.Generic.List<string>();
             DataFilterSql = "";
             DataFilterOn = false;
             CsvFolder = DefaultCsvFolder;

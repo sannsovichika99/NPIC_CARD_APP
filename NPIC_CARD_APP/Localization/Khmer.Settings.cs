@@ -169,6 +169,11 @@ namespace NPIC_CARD_APP
             A("Dim behind popups", "ស្រអាប់ពីក្រោយផ្ទាំង");
             A("Switch with Settings & Help… → Dim Behind Popups (applies right away).",
                 "ប្ដូរនៅ ការកំណត់ និងជំនួយ… → ធ្វើឲ្យស្រអាប់ពីក្រោយផ្ទាំង (មានប្រសិទ្ធភាពភ្លាមៗ)។");
+            A("Auto load data on start", "ផ្ទុកទិន្នន័យដោយស្វ័យប្រវត្តិពេលបើក");
+            A("Switch with Settings & Help… → Auto Load Data on Start. When on, the list loaded last is loaded again " +
+              "when the app starts.",
+                "ប្ដូរនៅ ការកំណត់ និងជំនួយ… → ផ្ទុកទិន្នន័យដោយស្វ័យប្រវត្តិពេលបើក។ ពេលបើក បញ្ជីដែលបានផ្ទុកចុងក្រោយ " +
+                "នឹងត្រូវផ្ទុកម្ដងទៀតពេលកម្មវិធីចាប់ផ្ដើម។");
             A("Dark", "ងងឹត");
             A("Light", "ភ្លឺ");
             A("Switch with Settings & Help… → Dark Mode / Light Mode in the sidebar (restarts the app). Printed cards are not affected.",
