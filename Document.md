@@ -19,13 +19,15 @@ This version adds Scan & Send Photo, so a student can send their photo from any 
 * Student List: search by ID, name, faculty, degree, generation or tag (Ctrl+F), filter by faculty, generation and tag, and sort by any column. Counts show the students, those with a photo, with a printed card and with a tag
 * Student List: double-click a student, or press Enter, to see their card. Esc goes back to the cards. F5 reads the photo folder, print history and tags again
 * Student List: Export saves the students shown as an Excel workbook (Ctrl+S) with a filter on every column, as a CSV file, or copies them to paste in Excel, Google Sheets or Word
-* Student Tags (Data menu, Ctrl+Shift+J): status labels for students after their card is printed. It starts with Card given, Paid, Reprint and Lost card, and new tags can be added
+* Student Tags (Data menu, Ctrl+Shift+J): status labels for students after their card is printed. It starts with no tag: type a tag and click Add Tag to make one
 * Student Tags: show the printed students (newest first), the loaded students or the tagged students. Select students, then click a tag, or press 1–9, to add it. Click again to remove it. Clear Tags (Del) removes every tag
 * Student Tags: right-click a tag to choose its colour or remove it from the list. Double-click a student to select them in the main window. Export saves the tags as a file
 * Tag the printed cards: right after printing, Card Studio offers to tag the students whose cards were printed, once per student and session. Untick "Ask after every print" to stop it, or turn it on again in Student Tags
 * The Student card in the main window shows the student's tags. Click them to open Student Tags on that student
 * Student Gallery: search also finds tags, Show → With a tag / Without a tag, and the student details show the tags
 * The tags are kept in student-tags.csv in the workspace data folder, with the date and who changed them, so every PC that shares the workspace sees the same tags. They are in its backups
+* Tag List (Student Tags › Tag List…): every tag with its ID, name, description, colour, order and whether it is offered, with how many students carry it and who created and changed it. Type a description, tick or untick Active, choose a colour, or move a tag up or down. Right-click a tag in Student Tags › Edit description… also sets it, and the description shows when the mouse is over the tag
+* The tag list is kept in student-tag-list.csv in the workspace data folder (tag_id, tag_name, tag_description, tag_color, sort_order, is_active, created_at, created_by, updated_at, updated_by). It is made from the tag list and colours of earlier versions the first time a tag is changed
 * Auto Load Data on Start (Settings & Help, on by default): the student list loaded last is loaded again when Card Studio opens, from the same place: a CSV or Excel file, the files of Load All Students, the web API, SQL Server or a Google Sheet. Turn it off to start with an empty list
 * Auto Load: a list from the web API, SQL Server or a Google Sheet is loaded after the window opens, and a problem is shown only in the status bar. Files that are missing are named there
 * RFID Cards: a Scan box. Tap a card on the reader to show its row and the student it belongs to

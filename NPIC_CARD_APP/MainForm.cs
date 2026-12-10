@@ -343,7 +343,7 @@ namespace NPIC_CARD_APP
             AddCommand(data, "RFID Cards", Theme.IcoList, ShowRfidList, "Ctrl+Shift+R",
                 "Card numbers saved for printed cards, and loaded data who have no card yet (Ctrl+Shift+R)");
             AddCommand(data, "Student Tags", Theme.IcoTag, () => ShowStudentTags(), "Ctrl+Shift+J",
-                "Status labels for students after their card is printed: Card given, Paid, Reprint… (Ctrl+Shift+J)");
+                "Status labels for students after their card is printed (Ctrl+Shift+J)");
             AddCommand(data, "Print Queue", Theme.IcoPrint, ShowPrintQueue, null, "See or cancel jobs waiting in Windows");
 
             ToolStripMenuItem card = TopMenu("Card");
@@ -3721,10 +3721,20 @@ namespace NPIC_CARD_APP
 
             LoadStudentTags();
             List<string> tagList;
-            try { tagList = StudentTags.LoadTagList(); }
-            catch (Exception) { tagList = StudentTags.DefaultTags.ToList(); }
+            Dictionary<string, string> descriptions;
+            try
+            {
+                List<TagDefinition> definitions = StudentTags.LoadDefinitions();
+                tagList = StudentTags.ActiveNames(definitions);
+                descriptions = StudentTags.DescriptionsOf(definitions);
+            }
+            catch (Exception)
+            {
+                tagList = new List<string>();
+                descriptions = null;
+            }
 
-            using (var dlg = new PrintedTagsPrompt(fresh, _studentTags, tagList, _studentTagColors))
+            using (var dlg = new PrintedTagsPrompt(fresh, _studentTags, tagList, _studentTagColors, descriptions))
             {
                 DialogResult answer = dlg.ShowDialog(this);
                 if (!dlg.KeepAsking)

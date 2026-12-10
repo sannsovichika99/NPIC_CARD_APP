@@ -254,6 +254,10 @@
     <Compile Include="StudentTagsForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="GridHeader.cs" />
+    <Compile Include="TagListForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="StudentGroupsForm.Students.cs">
       <DependentUpon>StudentGroupsForm.cs</DependentUpon>
       <SubType>Form</SubType>

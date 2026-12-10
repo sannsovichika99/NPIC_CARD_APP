@@ -34,32 +34,83 @@ namespace NPIC_CARD_APP.Services
         public string StudentId, NameKh, NameEn;
     }
 
+    /// <summary>One tag of the tag list (a row of student-tag-list.csv).</summary>
+    public class TagDefinition
+    {
+        /// <summary>Number of the tag, never reused: the first free one above the highest when a tag is added.</summary>
+        public int TagId { get; set; }
+        /// <summary>The tag as students carry it in student-tags.csv (<see cref="StudentTags.Clean"/>).</summary>
+        public string TagName { get; set; }
+        /// <summary>What the tag means; "" = none.</summary>
+        public string TagDescription { get; set; }
+        /// <summary>Null = drawn in the app's accent colour.</summary>
+        public Color? TagColor { get; set; }
+        /// <summary>Position of its button, from 1.</summary>
+        public int SortOrder { get; set; }
+        /// <summary>
+        /// True = offered as a tag button. False = taken out of the list: the row stays so its ID, description and colour are
+        /// kept for the students that still carry it, and for when it is added again.
+        /// </summary>
+        public bool IsActive { get; set; }
+        public DateTime? CreatedAt { get; set; }
+        public string CreatedBy { get; set; }
+        public DateTime? UpdatedAt { get; set; }
+        public string UpdatedBy { get; set; }
+
+        public TagDefinition()
+        {
+            TagDescription = "";
+            IsActive = true;
+        }
+
+        public bool Is(string tag)
+        {
+            return string.Equals(TagName, tag, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Stamps the change with now and the Windows user.</summary>
+        public void Touch()
+        {
+            UpdatedAt = DateTime.Now;
+            UpdatedBy = Environment.UserName ?? "";
+            if (!CreatedAt.HasValue) { CreatedAt = UpdatedAt; CreatedBy = UpdatedBy; }
+        }
+    }
+
     /// <summary>
-    /// Status labels ("Card given", "Paid", "Reprint"…) added to students after their card is printed. Kept in the data folder
+    /// Status labels (such as "Paid" or "Card given") added to students after their card is printed; there is no built-in tag,
+    /// every tag is added by the user. Kept in the data folder
     /// of the workspace in use, so every PC that shares it sees the same tags:
     ///   student-tags.csv     — <c>StudentId, NameKh, NameEn, Tags, UpdatedAt, UpdatedBy</c>; Tags = "Paid; Card given".
     ///                          UTF-8 with BOM (Excel shows the Khmer names); locked while it is changed.
-    ///   student-tag-list.txt — the tags offered as buttons, one per line, in their order (<see cref="DefaultTags"/> when missing).
-    ///   student-tag-colors.txt — the colour chosen for a tag, "#RRGGBB&lt;Tab&gt;Tag" per line (<see cref="LoadColors"/>).
+    ///   student-tag-list.csv — the tag list (<see cref="TagDefinition"/>): <c>tag_id, tag_name, tag_description, tag_color,
+    ///                          sort_order, is_active, created_at, created_by, updated_at, updated_by</c>; tag_color = "#RRGGBB"
+    ///                          or empty, is_active = 1 / 0. Same encoding and lock. When missing it is made from the files of
+    ///                          earlier versions (student-tag-list.txt and student-tag-colors.txt), else empty.
     /// </summary>
     public static class StudentTags
     {
-        public const string FileName = "student-tags.csv", ListFileName = "student-tag-list.txt", ColorFileName = "student-tag-colors.txt";
-        public const int MaxTagLength = 40;
+        public const string FileName = "student-tags.csv", DefinitionFileName = "student-tag-list.csv";
+        /// <summary>Tag list and colours of earlier versions: read once, to make <see cref="DefinitionFileName"/>.</summary>
+        public const string LegacyListFileName = "student-tag-list.txt", LegacyColorFileName = "student-tag-colors.txt";
+        public const int MaxTagLength = 40, MaxDescriptionLength = 200;
         private const string DateFormat = "yyyy-MM-dd HH:mm:ss";
         private const string Separator = "; ";
         private const int LockRetries = 15;   // × 200 ms
         private const int SharingViolation = 32, LockViolation = 33;
 
         private static readonly string[] Columns = { "StudentId", "NameKh", "NameEn", "Tags", "UpdatedAt", "UpdatedBy" };
+        private static readonly string[] DefinitionColumns =
+        {
+            "tag_id", "tag_name", "tag_description", "tag_color", "sort_order", "is_active",
+            "created_at", "created_by", "updated_at", "updated_by"
+        };
         private static readonly Encoding Utf8Bom = new UTF8Encoding(true);
 
-        /// <summary>The tags offered before any is added or removed.</summary>
-        public static readonly string[] DefaultTags = { "Card given", "Paid", "Reprint", "Lost card" };
-
         public static string FilePath { get { return Path.Combine(DataWorkspace.DataFolder, FileName); } }
-        public static string ListPath { get { return Path.Combine(DataWorkspace.DataFolder, ListFileName); } }
-        public static string ColorPath { get { return Path.Combine(DataWorkspace.DataFolder, ColorFileName); } }
+        public static string DefinitionPath { get { return Path.Combine(DataWorkspace.DataFolder, DefinitionFileName); } }
+        private static string LegacyListPath { get { return Path.Combine(DataWorkspace.DataFolder, LegacyListFileName); } }
+        private static string LegacyColorPath { get { return Path.Combine(DataWorkspace.DataFolder, LegacyColorFileName); } }
 
         /// <summary>
         /// A typed tag → its stored form: spaces trimmed and collapsed, ';' and ',' (the separators of the file) removed.
@@ -72,19 +123,318 @@ namespace NPIC_CARD_APP.Services
             return t.Length == 0 ? null : t;
         }
 
-        // ===================== Tag list =====================
-
-        /// <summary>The tags offered, in order; <see cref="DefaultTags"/> when the list was never saved.</summary>
-        public static List<string> LoadTagList()
+        /// <summary>A typed description → its stored form: one line, spaces collapsed, at most <see cref="MaxDescriptionLength"/>.</summary>
+        public static string CleanDescription(string text)
         {
-            if (!File.Exists(ListPath)) return DefaultTags.ToList();
-            return Distinct(File.ReadAllLines(ListPath, Encoding.UTF8).Select(Clean));
+            string t = Regex.Replace(text ?? "", @"\s+", " ").Trim();
+            return t.Length > MaxDescriptionLength ? t.Substring(0, MaxDescriptionLength).Trim() : t;
         }
 
-        public static void SaveTagList(IEnumerable<string> tags)
+        // ===================== Tag list (student-tag-list.csv) =====================
+
+        /// <summary>
+        /// Every tag of the list, active or not, by <see cref="TagDefinition.SortOrder"/>. Not saved when the file is missing:
+        /// made from the files of earlier versions or the default tags (<see cref="DefinitionFileName"/>). Reads while Excel has it open.
+        /// </summary>
+        public static List<TagDefinition> LoadDefinitions()
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(ListPath));
-            File.WriteAllLines(ListPath, Distinct(tags.Select(Clean)), Utf8Bom);
+            if (!File.Exists(DefinitionPath)) return Normalize(LegacyDefinitions());
+            string text;
+            using (var stream = new FileStream(DefinitionPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(stream, Encoding.UTF8, true))
+                text = reader.ReadToEnd();
+            return Normalize(ParseDefinitions(text));
+        }
+
+        /// <summary>
+        /// Locked read → change → write of the tag list, so a change made meanwhile on another PC is kept. <paramref name="change"/>
+        /// returns true when the file must be rewritten. Returns the tag list after the change.
+        /// </summary>
+        public static List<TagDefinition> UpdateDefinitions(Func<List<TagDefinition>, bool> change)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(DefinitionPath));
+            using (FileStream file = OpenLocked(DefinitionPath))
+            {
+                string text;
+                using (var reader = new StreamReader(file, Encoding.UTF8, true, 4096, true))
+                    text = reader.ReadToEnd();
+                bool created = string.IsNullOrWhiteSpace(text);
+                List<TagDefinition> list = Normalize(created ? LegacyDefinitions() : ParseDefinitions(text));
+
+                if (!change(list) && !created) return list;
+
+                // The order of the list is the new order (a tag moved or added): number it before Normalize sorts by it.
+                for (int i = 0; i < list.Count; i++) list[i].SortOrder = i + 1;
+                list = Normalize(list);
+                for (int i = 0; i < list.Count; i++) list[i].SortOrder = i + 1;
+                byte[] bom = Utf8Bom.GetPreamble();
+                byte[] data = Utf8Bom.GetBytes(SerializeDefinitions(list));
+                file.SetLength(0);
+                file.Write(bom, 0, bom.Length);
+                file.Write(data, 0, data.Length);
+                file.Flush(true);
+                return list;
+            }
+        }
+
+        /// <summary>The tags offered as buttons (the active ones), in order.</summary>
+        public static List<string> LoadTagList()
+        {
+            return ActiveNames(LoadDefinitions());
+        }
+
+        public static List<string> ActiveNames(IEnumerable<TagDefinition> definitions)
+        {
+            return definitions.Where(d => d.IsActive).Select(d => d.TagName).ToList();
+        }
+
+        /// <summary>
+        /// Makes <paramref name="tags"/> the tags offered, in this order: a tag already known keeps its ID, description and colour;
+        /// a new one is added; the others stay in the file, no longer active.
+        /// </summary>
+        public static List<TagDefinition> SaveTagList(IEnumerable<string> tags)
+        {
+            List<string> wanted = Distinct(tags.Select(Clean));
+            return UpdateDefinitions(list =>
+            {
+                bool changed = false;
+                var ordered = new List<TagDefinition>();
+                foreach (string tag in wanted)
+                {
+                    TagDefinition d = list.FirstOrDefault(x => x.Is(tag));
+                    if (d == null)
+                    {
+                        d = new TagDefinition { TagId = NextId(list.Concat(ordered)), TagName = tag };
+                        d.Touch();
+                        changed = true;
+                    }
+                    else if (!d.IsActive)
+                    {
+                        d.IsActive = true;
+                        d.Touch();
+                        changed = true;
+                    }
+                    ordered.Add(d);
+                }
+                foreach (TagDefinition d in list.Where(x => !ordered.Contains(x)))
+                {
+                    if (d.IsActive) { d.IsActive = false; d.Touch(); changed = true; }
+                    ordered.Add(d);
+                }
+                changed |= !ordered.SequenceEqual(list);
+                list.Clear();
+                list.AddRange(ordered);
+                return changed;
+            });
+        }
+
+        /// <summary>Sets the tag's description ("" = none). A tag only found on students joins the file, not active.</summary>
+        public static List<TagDefinition> SaveDescription(string tag, string description)
+        {
+            string text = CleanDescription(description);
+            return Edit(tag, d =>
+            {
+                if (d.TagDescription == text) return false;
+                d.TagDescription = text;
+                return true;
+            });
+        }
+
+        /// <summary>Offers the tag as a button (true), or takes it out of the list (false); it keeps its place, ID and colour.</summary>
+        public static List<TagDefinition> SetActive(string tag, bool active)
+        {
+            return Edit(tag, d =>
+            {
+                if (d.IsActive == active) return false;
+                d.IsActive = active;
+                return true;
+            });
+        }
+
+        /// <summary>
+        /// Changes the tag's definition; adds the tag (not active) when it is not in the list yet. <paramref name="change"/>
+        /// returns true when it changed something.
+        /// </summary>
+        private static List<TagDefinition> Edit(string tag, Func<TagDefinition, bool> change)
+        {
+            tag = Clean(tag);
+            if (tag == null) return LoadDefinitions();
+            return UpdateDefinitions(list =>
+            {
+                TagDefinition d = list.FirstOrDefault(x => x.Is(tag));
+                bool added = d == null;
+                if (added)
+                {
+                    d = new TagDefinition { TagId = NextId(list), TagName = tag, IsActive = false };
+                    list.Add(d);
+                }
+                if (!change(d) && !added) return false;
+                d.Touch();
+                return true;
+            });
+        }
+
+        /// <summary>Moves the tag one place up (-1) or down (+1) among the active tags.</summary>
+        public static List<TagDefinition> Move(string tag, int step)
+        {
+            return UpdateDefinitions(list =>
+            {
+                List<TagDefinition> active = list.Where(d => d.IsActive).ToList();
+                int i = active.FindIndex(d => d.Is(tag)), j = i + Math.Sign(step);
+                if (i < 0 || j < 0 || j >= active.Count) return false;
+                int a = list.IndexOf(active[i]), b = list.IndexOf(active[j]);
+                TagDefinition t = list[a];
+                list[a] = list[b];
+                list[b] = t;
+                return true;
+            });
+        }
+
+        private static int NextId(IEnumerable<TagDefinition> list)
+        {
+            return list.Select(d => d.TagId).DefaultIfEmpty(0).Max() + 1;
+        }
+
+        /// <summary>
+        /// Valid and unique: rows without a name are dropped, a name seen twice keeps its first row (in file order), a missing or
+        /// repeated ID gets a new one. Ordered by sort_order (rows without one at the end, in file order).
+        /// </summary>
+        private static List<TagDefinition> Normalize(IEnumerable<TagDefinition> rows)
+        {
+            var list = new List<TagDefinition>();
+            foreach (TagDefinition d in rows)
+            {
+                d.TagName = Clean(d.TagName);
+                if (d.TagName == null || list.Any(x => x.Is(d.TagName))) continue;
+                d.TagDescription = CleanDescription(d.TagDescription);
+                list.Add(d);
+            }
+            var ids = new HashSet<int>();
+            foreach (TagDefinition d in list)
+                if (d.TagId <= 0 || !ids.Add(d.TagId)) d.TagId = 0;
+            foreach (TagDefinition d in list.Where(x => x.TagId == 0))
+            {
+                d.TagId = NextId(list);
+                ids.Add(d.TagId);
+            }
+            return list.Select((d, i) => new { d, i })
+                .OrderBy(x => x.d.SortOrder > 0 ? x.d.SortOrder : int.MaxValue).ThenBy(x => x.i).Select(x => x.d).ToList();
+        }
+
+        /// <summary>
+        /// The tag list before student-tag-list.csv: student-tag-list.txt (one tag per line) and student-tag-colors.txt
+        /// ("#RRGGBB&lt;Tab&gt;Tag"). Empty when there was none: the tag list starts with no tag.
+        /// </summary>
+        private static List<TagDefinition> LegacyDefinitions()
+        {
+            var list = new List<TagDefinition>();
+            DateTime now = DateTime.Now;
+            string user = Environment.UserName ?? "";
+            Func<string, bool, TagDefinition> make = (name, active) =>
+            {
+                var d = new TagDefinition
+                {
+                    TagId = list.Count + 1, TagName = name,
+                    SortOrder = list.Count + 1, IsActive = active, CreatedAt = now, CreatedBy = user, UpdatedAt = now, UpdatedBy = user
+                };
+                list.Add(d);
+                return d;
+            };
+
+            if (File.Exists(LegacyListPath))
+                foreach (string name in Distinct(File.ReadAllLines(LegacyListPath, Encoding.UTF8).Select(Clean))) make(name, true);
+
+            if (File.Exists(LegacyColorPath))
+            {
+                foreach (string line in File.ReadAllLines(LegacyColorPath, Encoding.UTF8))
+                {
+                    int tab = line.IndexOf('\t');
+                    if (tab < 0) continue;
+                    Color color;
+                    string tag = Clean(line.Substring(tab + 1));
+                    if (tag == null || !TryParseHex(line.Substring(0, tab), out color)) continue;
+                    TagDefinition d = list.FirstOrDefault(x => x.Is(tag)) ?? make(tag, false);
+                    d.TagColor = color;
+                }
+            }
+            return list;
+        }
+
+        private static List<TagDefinition> ParseDefinitions(string text)
+        {
+            var list = new List<TagDefinition>();
+            Dictionary<string, int> map = null;
+            foreach (string line in (text ?? "").Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.None))
+            {
+                if (string.IsNullOrWhiteSpace(line)) continue;
+                List<string> cells = CsvStudentLoader.ParseLine(line);
+                if (map == null)
+                {
+                    map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                    for (int i = 0; i < cells.Count; i++)
+                    {
+                        string name = cells[i].Trim().TrimStart('﻿');
+                        if (name.Length > 0 && !map.ContainsKey(name)) map[name] = i;
+                    }
+                    if (!map.ContainsKey("tag_name"))
+                        throw new InvalidDataException("This file is not a tag list (it needs the column tag_name):\n" + DefinitionPath);
+                    continue;
+                }
+
+                int id, order;
+                Color color;
+                list.Add(new TagDefinition
+                {
+                    TagId = int.TryParse(Get(cells, map, "tag_id"), NumberStyles.Integer, CultureInfo.InvariantCulture, out id) ? id : 0,
+                    TagName = Get(cells, map, "tag_name"),
+                    TagDescription = Get(cells, map, "tag_description"),
+                    TagColor = TryParseHex(Get(cells, map, "tag_color"), out color) ? color : (Color?)null,
+                    SortOrder = int.TryParse(Get(cells, map, "sort_order"), NumberStyles.Integer, CultureInfo.InvariantCulture, out order) ? order : 0,
+                    IsActive = ParseBool(Get(cells, map, "is_active")),
+                    CreatedAt = ParseDate(Get(cells, map, "created_at")),
+                    CreatedBy = Get(cells, map, "created_by"),
+                    UpdatedAt = ParseDate(Get(cells, map, "updated_at")),
+                    UpdatedBy = Get(cells, map, "updated_by")
+                });
+            }
+            return list;
+        }
+
+        private static string SerializeDefinitions(IEnumerable<TagDefinition> list)
+        {
+            var sb = new StringBuilder(string.Join(",", DefinitionColumns)).Append("\r\n");
+            foreach (TagDefinition d in list)
+            {
+                string[] cells =
+                {
+                    d.TagId.ToString(CultureInfo.InvariantCulture), d.TagName, d.TagDescription,
+                    d.TagColor.HasValue ? ToHex(d.TagColor.Value) : "", d.SortOrder.ToString(CultureInfo.InvariantCulture),
+                    d.IsActive ? "1" : "0", FormatDate(d.CreatedAt), d.CreatedBy, FormatDate(d.UpdatedAt), d.UpdatedBy
+                };
+                sb.Append(string.Join(",", cells.Select(Escape))).Append("\r\n");
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Empty = true (a row typed in Excel without is_active is a tag to offer).</summary>
+        private static bool ParseBool(string text)
+        {
+            string t = (text ?? "").Trim().ToLowerInvariant();
+            return !(t == "0" || t == "false" || t == "no" || t == "n");
+        }
+
+        private static DateTime? ParseDate(string text)
+        {
+            DateTime at;
+            if (DateTime.TryParseExact(text, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out at) ||
+                DateTime.TryParse(text, CultureInfo.CurrentCulture, DateTimeStyles.None, out at))
+                return at;
+            return null;
+        }
+
+        private static string FormatDate(DateTime? at)
+        {
+            return at.HasValue ? at.Value.ToString(DateFormat, CultureInfo.InvariantCulture) : "";
         }
 
         // ===================== Tag colours =====================
@@ -104,37 +454,43 @@ namespace NPIC_CARD_APP.Services
             new KeyValuePair<string, Color>("Grey", Color.FromArgb(0x64, 0x74, 0x8B)),
         };
 
-        /// <summary>
-        /// The colour of each tag that has one (tag → colour, case ignored). Empty when none was chosen.
-        /// student-tag-colors.txt: one "#RRGGBB&lt;Tab&gt;Tag" per line (a tag never holds a tab: <see cref="Clean"/>).
-        /// </summary>
+        /// <summary>The colour of each tag that has one (tag → colour, case ignored), from the tag list. Empty when none was chosen.</summary>
         public static Dictionary<string, Color> LoadColors()
         {
+            return ColorsOf(LoadDefinitions());
+        }
+
+        public static Dictionary<string, Color> ColorsOf(IEnumerable<TagDefinition> definitions)
+        {
             var map = new Dictionary<string, Color>(StringComparer.OrdinalIgnoreCase);
-            if (!File.Exists(ColorPath)) return map;
-            foreach (string line in File.ReadAllLines(ColorPath, Encoding.UTF8))
-            {
-                int tab = line.IndexOf('\t');
-                if (tab < 0) continue;
-                Color color;
-                string tag = Clean(line.Substring(tab + 1));
-                if (tag != null && TryParseHex(line.Substring(0, tab), out color)) map[tag] = color;
-            }
+            foreach (TagDefinition d in definitions)
+                if (d.TagColor.HasValue) map[d.TagName] = d.TagColor.Value;
             return map;
         }
 
-        /// <summary>Sets the tag's colour; null = back to the default colour. Returns every tag colour after the change.</summary>
+        /// <summary>The description of each tag that has one (tag → description, case ignored).</summary>
+        public static Dictionary<string, string> DescriptionsOf(IEnumerable<TagDefinition> definitions)
+        {
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (TagDefinition d in definitions)
+                if (!string.IsNullOrEmpty(d.TagDescription)) map[d.TagName] = d.TagDescription;
+            return map;
+        }
+
+        /// <summary>
+        /// Sets the tag's colour; null = back to the default colour. A tag only found on students joins the tag list, not active.
+        /// Returns every tag colour after the change.
+        /// </summary>
         public static Dictionary<string, Color> SaveColor(string tag, Color? color)
         {
-            tag = Clean(tag);
-            Dictionary<string, Color> map = LoadColors();
-            if (tag == null) return map;
-            if (color.HasValue) map[tag] = Color.FromArgb(color.Value.R, color.Value.G, color.Value.B);
-            else map.Remove(tag);
-            Directory.CreateDirectory(Path.GetDirectoryName(ColorPath));
-            File.WriteAllLines(ColorPath, map.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
-                .Select(p => ToHex(p.Value) + "\t" + p.Key), Utf8Bom);
-            return map;
+            Color? value = color.HasValue ? Color.FromArgb(color.Value.R, color.Value.G, color.Value.B) : (Color?)null;
+            return ColorsOf(Edit(tag, d =>
+            {
+                if (d.TagColor.HasValue == value.HasValue && (!value.HasValue || d.TagColor.Value.ToArgb() == value.Value.ToArgb()))
+                    return false;
+                d.TagColor = value;
+                return true;
+            }));
         }
 
         public static string ToHex(Color c)
@@ -266,7 +622,9 @@ namespace NPIC_CARD_APP.Services
                 {
                     if (attempt >= LockRetries)
                         throw new InvalidOperationException(
-                            "The student tags file is open in another program (Excel?), so it cannot be changed.\n\n" +
+                            (path == DefinitionPath
+                                ? "The tag list file is open in another program (Excel?), so it cannot be changed.\n\n"
+                                : "The student tags file is open in another program (Excel?), so it cannot be changed.\n\n") +
                             "Close the file, then try again.\n\n" + path, ex);
                     Thread.Sleep(200);
                 }

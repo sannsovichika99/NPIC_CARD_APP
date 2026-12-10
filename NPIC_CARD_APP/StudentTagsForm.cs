@@ -13,7 +13,7 @@ using NPIC_CARD_APP.Services;
 namespace NPIC_CARD_APP
 {
     /// <summary>
-    /// "Student Tags" page: status labels ("Card given", "Paid", "Reprint"…) added to students after their card is printed
+    /// "Student Tags" page: status labels (such as "Paid" or "Card given") added to students after their card is printed
     /// (see <see cref="StudentTags"/>).
     ///   Views: printed students (print history, newest first), loaded students, or every tagged student.
     ///   Select students, then click a tag button to add it (click again when all have it to remove it), or press 1–9.
@@ -33,6 +33,7 @@ namespace NPIC_CARD_APP
         private List<string> _tagList = new List<string>();
         private Dictionary<string, StudentTagEntry> _tags = new Dictionary<string, StudentTagEntry>(StringComparer.OrdinalIgnoreCase);
         private Dictionary<string, Color> _colors = new Dictionary<string, Color>(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, string> _descriptions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private List<PrintRecord> _history = new List<PrintRecord>();
         private bool _filling;
 
@@ -156,6 +157,9 @@ namespace NPIC_CARD_APP
             _btnExport = ModalUi.ToolButton("Export CSV…", (s, e) => ExportCsv());
             toolbar.Controls.Add(_btnExport);
             toolbar.Controls.Add(ModalUi.ToolButton("Open in Excel", (s, e) => OpenFile()));
+            PillButton btnTagList = ModalUi.ToolButton("Tag List…", (s, e) => ShowTagList());
+            toolbar.Controls.Add(btnTagList);
+            _tip.SetTip(btnTagList, "Every tag with its ID, description, color and order (student-tag-list.csv)");
             if (settings != null)
             {
                 var offer = new CheckBox
@@ -175,46 +179,45 @@ namespace NPIC_CARD_APP
                 AllowUserToResizeRows = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = true,
                 BackgroundColor = Theme.Surface, BorderStyle = BorderStyle.None,
                 CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal, GridColor = Theme.GridLine,
-                RowHeadersVisible = false, EnableHeadersVisualStyles = false,
-                ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None,
-                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
-                ColumnHeadersHeight = 32, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None
+                RowHeadersVisible = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None
             };
-            _grid.RowTemplate.Height = 30;
-            _grid.ColumnHeadersDefaultCellStyle.BackColor = Theme.SurfaceAlt;
-            _grid.ColumnHeadersDefaultCellStyle.ForeColor = Theme.TextSoft;
-            _grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Theme.SurfaceAlt;
-            _grid.ColumnHeadersDefaultCellStyle.Font = new Font(CardFonts.UI, 9f, FontStyle.Bold);
-            _grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(4, 0, 4, 0);
+            _grid.RowTemplate.Height = 32;
             _grid.DefaultCellStyle.BackColor = Theme.Surface;
             _grid.DefaultCellStyle.ForeColor = Theme.TextMain;
             _grid.DefaultCellStyle.SelectionBackColor = Theme.AccentSoft;
-            _grid.DefaultCellStyle.SelectionForeColor = Theme.Accent;
-            _grid.DefaultCellStyle.Padding = new Padding(4, 0, 4, 0);
+            _grid.DefaultCellStyle.SelectionForeColor = Theme.TextMain;
+            // Cell text starts where the header names do, so every column reads as one straight line.
+            _grid.DefaultCellStyle.Padding = new Padding(GridHeader.Pad - 2, 0, 6, 0);
             _grid.AlternatingRowsDefaultCellStyle.BackColor = Theme.SurfaceAlt;
             _grid.SelectionChanged += (s, e) => UpdateButtons();
             _grid.CellDoubleClick += (s, e) => { if (e.RowIndex >= 0) ShowStudent(e.RowIndex); };
-            AddColumn("Student ID", 100);
-            AddColumn("Name (KH)", 170);
-            AddColumn("Name (EN)", 160);
-            AddColumn("Gen.", 50);
-            AddColumn("Faculty", 150);
-            AddColumn("Printed", 120, typeof(DateTime));
-            _colTags = AddColumn("Tags", 220);
+            // Fixed columns keep their width; the names, faculty and tags share the rest, so the table fits the window
+            // (until it gets narrower than their minimum widths).
+            AddColumn("Student ID", 104).DefaultCellStyle.Font = Theme.UiFont(9f, true);
+            AddColumn("Name (KH)", 130, fill: 18);
+            AddColumn("Name (EN)", 120, fill: 17);
+            AddColumn("Gen.", 60, centre: true);
+            AddColumn("Faculty", 110, fill: 16);
+            AddColumn("Printed", 124, typeof(DateTime));
+            _colTags = AddColumn("Tags", 180, fill: 26);
             _colTags.DefaultCellStyle.ForeColor = Theme.Accent;
             _grid.CellPainting += PaintTagsCell;
-            AddColumn("Tagged", 120, typeof(DateTime));
+            AddColumn("Tagged", 124, typeof(DateTime));
             AddColumn("By", 90);
+            GridHeader.Attach(_grid);
 
             _lblEmpty = new Label
             {
-                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.TextSoft,
+                TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.TextSoft,
                 BackColor = Theme.Surface, Visible = false, UseMnemonic = false
             };
             var gridHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Surface };
             gridHost.Controls.Add(_grid);
             gridHost.Controls.Add(_lblEmpty);
             _lblEmpty.BringToFront();
+            // Nothing to show: the line sits under the column headers, which stay in view.
+            gridHost.Resize += (s, e) => _lblEmpty.Bounds = new Rectangle(0, GridHeader.Height, gridHost.ClientSize.Width,
+                Math.Max(0, gridHost.ClientSize.Height - GridHeader.Height));
 
             _lblSummary = new Label { Dock = DockStyle.Bottom, Height = 56, Padding = new Padding(10, 6, 10, 4), UseMnemonic = false };
             ModalUi.StyleStatus(_lblSummary);
@@ -314,7 +317,6 @@ namespace NPIC_CARD_APP
             }
             try
             {
-                _tagList = StudentTags.LoadTagList();
                 _tags = StudentTags.Load();
             }
             catch (Exception ex)
@@ -325,14 +327,26 @@ namespace NPIC_CARD_APP
             }
             try
             {
-                _colors = StudentTags.LoadColors();
+                UseDefinitions(StudentTags.LoadDefinitions());
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                _tagList = new List<string>();
                 _colors = new Dictionary<string, Color>(StringComparer.OrdinalIgnoreCase);   // unreadable: default colours
+                _descriptions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                AppDialog.Show(this, Lang.T("Could not read the tag list:") + "\n\n" + ex.Message, Text,
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             FillTags();
             ShowRows();
+        }
+
+        /// <summary>The tag buttons, colours and descriptions of the tag list (student-tag-list.csv).</summary>
+        private void UseDefinitions(List<TagDefinition> definitions)
+        {
+            _tagList = StudentTags.ActiveNames(definitions);
+            _colors = StudentTags.ColorsOf(definitions);
+            _descriptions = StudentTags.DescriptionsOf(definitions);
         }
 
         /// <summary>Every tag: those of the list in their order, then tags only found on students (typed in Excel).</summary>
@@ -366,7 +380,8 @@ namespace NPIC_CARD_APP
                 chip.Click += (s, e) => ToggleTag(tag);
                 chip.ContextMenuStrip = ChipMenu(tag);
                 bool listed = _tagList.Contains(tag, StringComparer.OrdinalIgnoreCase);
-                _tip.SetToolTip(chip, Lang.F("Add “{0}” to the selected students; click again to remove it", tag) +
+                string description;
+                _tip.SetToolTip(chip, (_descriptions.TryGetValue(tag, out description) ? description + "\n\n" : "") + Lang.F("Add “{0}” to the selected students; click again to remove it", tag) +
                                       (i < 9 ? "  (" + (i + 1) + ")" : "") +
                                       (listed ? "" : "\n" + Lang.T("Only found on students: right-click to add it to the list.")) +
                                       "\n" + Lang.T("Right-click to choose its color."));
@@ -400,6 +415,7 @@ namespace NPIC_CARD_APP
                 menu.Items.Add(Lang.F("Remove “{0}” from the tag list…", tag), null, (s, e) => RemoveFromList(tag));
             else
                 menu.Items.Add(Lang.F("Add “{0}” to the tag list", tag), null, (s, e) => AddToList(tag));
+            menu.Items.Add(Lang.T("Edit description…"), null, (s, e) => EditDescription(tag));
             menu.Items.Add(new ToolStripSeparator());
             ToolStripMenuItem color = ColorMenu(tag);
             color.Text = Lang.T("Color");
@@ -409,32 +425,9 @@ namespace NPIC_CARD_APP
 
         // ===================== Tag colours =====================
 
-        /// <summary>The colours of the tag: the presets, Custom color… and Default color; the tag's own one is checked.</summary>
         private ToolStripMenuItem ColorMenu(string tag)
         {
-            Color current = TagColors.Chosen(_colors, tag);
-            var root = new ToolStripMenuItem(tag) { Image = TagColors.Swatch(TagColors.Of(_colors, tag)) };
-            bool preset = false;
-            foreach (KeyValuePair<string, Color> p in StudentTags.Palette)
-            {
-                Color c = p.Value;
-                bool on = !current.IsEmpty && current.ToArgb() == c.ToArgb();
-                preset |= on;
-                var item = new ToolStripMenuItem(Lang.T(p.Key), TagColors.Swatch(c)) { Checked = on };
-                item.Click += (s, e) => SetColor(tag, c);
-                root.DropDownItems.Add(item);
-            }
-            root.DropDownItems.Add(new ToolStripSeparator());
-            var custom = new ToolStripMenuItem(Lang.T("Custom color…"), current.IsEmpty || preset ? null : TagColors.Swatch(current))
-            {
-                Checked = !current.IsEmpty && !preset
-            };
-            custom.Click += (s, e) => PickCustomColor(tag);
-            root.DropDownItems.Add(custom);
-            var reset = new ToolStripMenuItem(Lang.T("Default color"), TagColors.Swatch(Theme.Accent)) { Checked = current.IsEmpty };
-            reset.Click += (s, e) => SetColor(tag, null);
-            root.DropDownItems.Add(reset);
-            return root;
+            return TagColors.Menu(this, _colors, tag, c => SetColor(tag, c));
         }
 
         /// <summary>Tag Color: one entry per tag, each opening its colours.</summary>
@@ -451,15 +444,6 @@ namespace NPIC_CARD_APP
                 menu.Items.Add(new ToolStripMenuItem(Lang.T("No tag yet: type one, then Add Tag.")) { Enabled = false });
             menu.Closed += (s, e) => BeginInvoke(new Action(menu.Dispose));
             menu.Show(_btnColor, new Point(0, _btnColor.Height));
-        }
-
-        private void PickCustomColor(string tag)
-        {
-            using (var dlg = new ColorDialog { FullOpen = true, AnyColor = true, Color = TagColors.Of(_colors, tag) })
-            {
-                dlg.CustomColors = StudentTags.Palette.Select(p => ColorTranslator.ToWin32(p.Value)).ToArray();
-                if (dlg.ShowDialog(this) == DialogResult.OK) SetColor(tag, dlg.Color);
-            }
         }
 
         /// <summary>Saves the tag's colour (null = the default colour) for every PC, then shows it.</summary>
@@ -498,7 +482,7 @@ namespace NPIC_CARD_APP
             const int height = 20, gap = 4;
             Font font = e.CellStyle.Font ?? _grid.Font;
             Func<string, int> width = t => TextRenderer.MeasureText(g, t, font, Size.Empty, TextFormatFlags.NoPadding).Width + 14;
-            int x = cell.X + 5, y = cell.Y + (cell.Height - height) / 2, right = cell.Right - 4;
+            int x = cell.X + e.CellStyle.Padding.Left, y = cell.Y + (cell.Height - height) / 2, right = cell.Right - 4;
             List<string> tags = row.Entry.Tags;
             for (int i = 0; i < tags.Count; i++)
             {
@@ -691,8 +675,7 @@ namespace NPIC_CARD_APP
         {
             try
             {
-                StudentTags.SaveTagList(_tagList.Concat(new[] { tag }));
-                _tagList = StudentTags.LoadTagList();
+                UseDefinitions(StudentTags.SaveTagList(_tagList.Concat(new[] { tag })));
             }
             catch (Exception ex)
             {
@@ -739,6 +722,32 @@ namespace NPIC_CARD_APP
             {
                 UseWaitCursor = false;
             }
+            LoadData();
+        }
+
+        private void EditDescription(string tag)
+        {
+            string current;
+            _descriptions.TryGetValue(tag, out current);
+            string text = TagDescriptionPrompt.Ask(this, tag, current);
+            if (text == null) return;
+            try
+            {
+                UseDefinitions(StudentTags.SaveDescription(tag, text));
+            }
+            catch (Exception ex)
+            {
+                AppDialog.Show(this, Lang.T("Could not save the tag list:") + "\n\n" + ex.Message, Text,
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            FillTags();   // the tooltips
+        }
+
+        /// <summary>Tag List: the whole tag list, to change; shows its changes here when it closes.</summary>
+        private void ShowTagList()
+        {
+            using (var form = new TagListForm()) form.ShowDialog(this);
             LoadData();
         }
 
@@ -867,12 +876,25 @@ namespace NPIC_CARD_APP
 
         // ===================== Helpers =====================
 
-        private DataGridViewColumn AddColumn(string title, int width, Type type = null)
+        /// <param name="fill">0 = fixed width; else the column's share of the room left (<paramref name="width"/> = its minimum).</param>
+        /// <param name="centre">Header name and cells centred.</param>
+        private DataGridViewColumn AddColumn(string title, int width, Type type = null, int fill = 0, bool centre = false)
         {
             var col = new DataGridViewTextBoxColumn
             {
                 HeaderText = title, Width = width, ValueType = type ?? typeof(string), SortMode = DataGridViewColumnSortMode.Automatic
             };
+            if (fill > 0)
+            {
+                col.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                col.FillWeight = fill;
+                col.MinimumWidth = width;
+            }
+            if (centre)
+            {
+                col.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                col.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            }
             if (type == typeof(DateTime)) col.DefaultCellStyle.Format = DateTimeFormat;
             _grid.Columns.Add(col);
             return col;
@@ -915,12 +937,16 @@ namespace NPIC_CARD_APP
         public bool KeepAsking { get { return _chkAsk.Checked; } }
 
         private readonly Dictionary<string, Color> _colors;
+        private readonly Dictionary<string, string> _descriptions;
+        private readonly ToolTip _tip = new ToolTip();
 
-        /// <param name="colors">The tag colours (<see cref="StudentTags.LoadColors"/>); null = the default colour.</param>
+        /// <param name="colors">The tag colours (<see cref="StudentTags.ColorsOf"/>); null = the default colour.</param>
+        /// <param name="descriptions">The tag descriptions (<see cref="StudentTags.DescriptionsOf"/>), shown as tooltips; may be null.</param>
         public PrintedTagsPrompt(IList<Student> printed, Dictionary<string, StudentTagEntry> tags, List<string> tagList,
-            Dictionary<string, Color> colors = null)
+            Dictionary<string, Color> colors = null, Dictionary<string, string> descriptions = null)
         {
             _colors = colors;
+            _descriptions = descriptions;
             Add = new List<string>();
             Remove = new List<string>();
             NewTags = new List<string>();
@@ -989,8 +1015,7 @@ namespace NPIC_CARD_APP
             Controls.Add(body);
             Controls.Add(footer);
 
-            var tip = new ToolTip();
-            tip.SetTip(_chkAsk, "Turned off: no tags are offered after printing. Turn it on again in Data › Student Tags.");
+            _tip.SetTip(_chkAsk, "Turned off: no tags are offered after printing. Turn it on again in Data › Student Tags.");
             ClientSize = new Size(BodyWidth + 44, HeaderHeight + BodyHeight(body) + ModalUi.FooterHeight);
         }
 
@@ -1012,6 +1037,8 @@ namespace NPIC_CARD_APP
             };
             using (Lang.Suspend()) chip.Text = tag;   // a tag is data: shown as typed
             chip.Click += (s, e) => chip.Checked = !chip.Checked;
+            string description;
+            if (_descriptions != null && _descriptions.TryGetValue(tag, out description)) _tip.SetToolTip(chip, description);
             _chips.Controls.Add(chip);
             _buttons.Add(chip);
         }
@@ -1101,6 +1128,44 @@ namespace NPIC_CARD_APP
         public static Color Ink(Color c)
         {
             return Theme.ReadableInk(c);
+        }
+
+        /// <summary>
+        /// The colours of the tag: the presets, Custom color… and Default color; the tag's own one is checked. A click calls
+        /// <paramref name="set"/> with the colour (null = the default colour).
+        /// </summary>
+        public static ToolStripMenuItem Menu(IWin32Window owner, IDictionary<string, Color> colors, string tag, Action<Color?> set)
+        {
+            Color current = Chosen(colors, tag);
+            var root = new ToolStripMenuItem(tag) { Image = Swatch(Of(colors, tag)) };
+            bool preset = false;
+            foreach (KeyValuePair<string, Color> p in StudentTags.Palette)
+            {
+                Color c = p.Value;
+                bool on = !current.IsEmpty && current.ToArgb() == c.ToArgb();
+                preset |= on;
+                var item = new ToolStripMenuItem(Lang.T(p.Key), Swatch(c)) { Checked = on };
+                item.Click += (s, e) => set(c);
+                root.DropDownItems.Add(item);
+            }
+            root.DropDownItems.Add(new ToolStripSeparator());
+            var custom = new ToolStripMenuItem(Lang.T("Custom color…"), current.IsEmpty || preset ? null : Swatch(current))
+            {
+                Checked = !current.IsEmpty && !preset
+            };
+            custom.Click += (s, e) =>
+            {
+                using (var dlg = new ColorDialog { FullOpen = true, AnyColor = true, Color = Of(colors, tag) })
+                {
+                    dlg.CustomColors = StudentTags.Palette.Select(p => ColorTranslator.ToWin32(p.Value)).ToArray();
+                    if (dlg.ShowDialog(owner) == DialogResult.OK) set(dlg.Color);
+                }
+            };
+            root.DropDownItems.Add(custom);
+            var reset = new ToolStripMenuItem(Lang.T("Default color"), Swatch(Theme.Accent)) { Checked = current.IsEmpty };
+            reset.Click += (s, e) => set(null);
+            root.DropDownItems.Add(reset);
+            return root;
         }
 
         /// <summary>Round swatch for menus; shared, never disposed (a handful of colours).</summary>

@@ -168,18 +168,12 @@ namespace NPIC_CARD_APP
             _grid.MultiSelect = false;
             _grid.RowTemplate.Height = RowHeight;
             _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
-            // Cell text starts where the header text does (HeaderPad), so every column reads as one straight line.
-            _grid.DefaultCellStyle.Padding = new Padding(HeaderPad - 2, 0, 6, 0);
-            // The header is drawn here (PaintHeader): a rounded band, quiet labels, the sorted column in the accent colour.
-            _grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            _grid.ColumnHeadersHeight = HeaderHeight;
-            _grid.CellMouseEnter += (s, e) =>
-            {
-                if (e.RowIndex == -1) SetHeaderHover(e.ColumnIndex);
-                else SetHoverRow(e.RowIndex);
-            };
-            _grid.CellMouseLeave += (s, e) => { if (e.RowIndex == -1) SetHeaderHover(-1); };
-            _grid.MouseLeave += (s, e) => { SetHeaderHover(-1); SetHoverRow(-1); };
+            // Cell text starts where the header text does (GridHeader.Pad), so every column reads as one straight line.
+            _grid.DefaultCellStyle.Padding = new Padding(GridHeader.Pad - 2, 0, 6, 0);
+            // The header (GridHeader): a rounded band, quiet labels, the sorted column (_sortCol) in the accent colour.
+            GridHeader.Attach(_grid, () => (int)_sortCol, () => _sortDesc);
+            _grid.CellMouseEnter += (s, e) => { if (e.RowIndex >= 0) SetHoverRow(e.RowIndex); };
+            _grid.MouseLeave += (s, e) => SetHoverRow(-1);
             // The row under the mouse turns a shade darker; the selected one is a soft accent with a bar at its left.
             _grid.DefaultCellStyle.SelectionBackColor = Theme.AccentSoft;
             _grid.DefaultCellStyle.SelectionForeColor = Theme.TextMain;
@@ -734,7 +728,6 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void GridPainting(object sender, DataGridViewCellPaintingEventArgs e)
         {
-            if (e.RowIndex == -1 && e.ColumnIndex >= 0) { PaintHeader(e); return; }
             if (e.RowIndex < 0 || e.RowIndex >= _shown.Count || e.ColumnIndex < 0) return;
             var col = (Col)e.ColumnIndex;
             // The selected row: a short accent bar at the left of its first cell.
@@ -772,13 +765,13 @@ namespace NPIC_CARD_APP
                 {
                     if (!string.IsNullOrWhiteSpace(r.Fee))
                     {
-                        float x = cell.X + HeaderPad;
+                        float x = cell.X + GridHeader.Pad;
                         DrawChip(g, r.Fee.Trim(), r.Paid ? DashboardColors.Good : DashboardColors.Warn, ref x, cell);
                     }
                 }
                 else
                 {
-                    float x = cell.X + HeaderPad;
+                    float x = cell.X + GridHeader.Pad;
                     for (int i = 0; i < r.Tags.Count; i++)
                     {
                         string more = "+" + (r.Tags.Count - i).ToString(CultureInfo.InvariantCulture);
@@ -796,106 +789,6 @@ namespace NPIC_CARD_APP
             // The grid lines and the focus frame as the grid draws them.
             e.Paint(e.CellBounds, DataGridViewPaintParts.Border | DataGridViewPaintParts.Focus);
             e.Handled = true;
-        }
-
-        // ---------- Header ----------
-        private const int HeaderHeight = 44, HeaderPad = 12, HeaderRadius = 10;
-        private const string IcoArrowUp = "", IcoArrowDown = "";   // Up / Down (Segoe Fluent Icons / MDL2 Assets)
-        private static readonly Font HeaderFont = Theme.UiFont(Lang.Khmer ? 8.5f : 8.25f, true);
-        private int _hoverHeader = -1;
-
-        /// <summary>
-        /// One header cell: a piece of one soft band that runs under every column (rounded at both ends), the column name in
-        /// small semibold muted text, and an arrow: the sorted column in the accent colour with ↑ / ↓, the column under the
-        /// mouse a little darker with a faint ↑ (a click sorts by it).
-        /// </summary>
-        private void PaintHeader(DataGridViewCellPaintingEventArgs e)
-        {
-            Graphics g = e.Graphics;
-            Rectangle cell = e.CellBounds;
-            DataGridViewColumn column = _grid.Columns[e.ColumnIndex];
-            bool first = column == _grid.Columns.GetFirstColumn(DataGridViewElementStates.Visible);
-            bool last = column == _grid.Columns.GetLastColumn(DataGridViewElementStates.Visible, DataGridViewElementStates.None);
-            bool sorted = e.ColumnIndex == (int)_sortCol, hover = e.ColumnIndex == _hoverHeader;
-
-            System.Drawing.Drawing2D.GraphicsState state = g.Save();
-            try
-            {
-                using (var back = new SolidBrush(Theme.Surface)) g.FillRectangle(back, cell);
-                g.SetClip(cell);
-                Theme.HighQuality(g);
-                // Straight sides run 1 px past the cell, so the pieces of the band meet without an anti-aliased seam.
-                var band = new RectangleF(first ? cell.X + 0.5f : cell.X - 1, cell.Y + 4,
-                                          cell.Width + (first ? -0.5f : 1) + (last ? -1.5f : 1), cell.Height - 10);
-                using (System.Drawing.Drawing2D.GraphicsPath p = BandPath(band, first, last, HeaderRadius))
-                using (var fill = new SolidBrush(Theme.SurfaceAlt))
-                    g.FillPath(fill, p);
-                // The sorted column and the one under the mouse: a pill of accent tint inside the band.
-                if (hover || sorted)
-                {
-                    var pill = new RectangleF(cell.X + 4, band.Y + 4, cell.Width - 8, band.Height - 8);
-                    if (pill.Width > 8 && pill.Height > 8)
-                        using (System.Drawing.Drawing2D.GraphicsPath p = Theme.RoundRect(pill, Math.Min(8, pill.Height / 2)))
-                        using (var tint = new SolidBrush(Color.FromArgb(Theme.Dark ? 48 : sorted ? 26 : 16, Theme.Accent)))
-                            g.FillPath(tint, p);
-                }
-
-                Color ink = sorted ? Theme.Accent : hover ? Theme.TextMain : Theme.TextMuted;
-                string text = column.HeaderText ?? "";
-                bool arrow = sorted || hover;
-                const int arrowW = 14;
-                int textW = TextRenderer.MeasureText(g, text, HeaderFont, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
-                int room = Math.Max(0, cell.Width - HeaderPad - 6 - (arrow ? arrowW : 0));
-                textW = Math.Min(textW, room);
-                bool centre = column.HeaderCell.Style.Alignment == DataGridViewContentAlignment.MiddleCenter;
-                int x = centre ? cell.X + (cell.Width - textW - (arrow ? arrowW : 0)) / 2 : cell.X + HeaderPad;
-                var textBox = new Rectangle(x, (int)band.Y, textW + 1, (int)band.Height);
-                TextRenderer.DrawText(g, text, HeaderFont, textBox, ink,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding |
-                    TextFormatFlags.EndEllipsis);
-                if (arrow)
-                {
-                    string glyph = sorted && _sortDesc ? IcoArrowDown : IcoArrowUp;
-                    Color tone = sorted ? Theme.Accent : Color.FromArgb(150, Theme.TextMuted);
-                    Theme.DrawIcon(g, glyph, 8f, tone, new RectangleF(textBox.Right + 3, band.Y, arrowW - 3, band.Height));
-                }
-            }
-            finally { g.Restore(state); }
-            e.Handled = true;
-        }
-
-        /// <summary>A rectangle with rounded corners only on the chosen ends (the first and the last column of the band).</summary>
-        private static System.Drawing.Drawing2D.GraphicsPath BandPath(RectangleF r, bool roundLeft, bool roundRight, float radius)
-        {
-            var p = new System.Drawing.Drawing2D.GraphicsPath();
-            float d = Math.Min(radius * 2, Math.Min(r.Width, r.Height));
-            if (roundLeft) p.AddArc(r.X, r.Y, d, d, 180, 90);
-            else p.AddLine(r.X, r.Y, r.X + 1, r.Y);
-            if (roundRight)
-            {
-                p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-                p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-            }
-            else
-            {
-                p.AddLine(r.Right - 1, r.Y, r.Right, r.Y);
-                p.AddLine(r.Right, r.Bottom, r.Right - 1, r.Bottom);
-            }
-            if (roundLeft) p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-            else p.AddLine(r.X + 1, r.Bottom, r.X, r.Bottom);
-            p.CloseFigure();
-            return p;
-        }
-
-        /// <summary>The header cell under the mouse (−1: none) is drawn highlighted, with a hand cursor: a click sorts.</summary>
-        private void SetHeaderHover(int column)
-        {
-            if (column == _hoverHeader) return;
-            int old = _hoverHeader;
-            _hoverHeader = column;
-            if (old >= 0 && old < _grid.ColumnCount) _grid.InvalidateCell(old, -1);
-            if (column >= 0) _grid.InvalidateCell(column, -1);
-            _grid.Cursor = column >= 0 ? Cursors.Hand : Cursors.Default;
         }
 
         private const int ChipHeight = 22, ChipPad = 9;

@@ -235,8 +235,8 @@ namespace NPIC_CARD_APP
             A("With a tag", "មានស្លាក");
             A("Search ID, name, faculty or tag…  (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ មហាវិទ្យាល័យ ឬស្លាក…  (Ctrl+F)");
             A("Click to add or remove tags (Student Tags, Ctrl+Shift+J)", "ចុចដើម្បីបន្ថែម ឬដកស្លាក (ស្លាកនិស្សិត, Ctrl+Shift+J)");
-            A("Status labels for students after their card is printed: Card given, Paid, Reprint… (Ctrl+Shift+J)",
-                "ស្លាកស្ថានភាពសម្រាប់និស្សិត ក្រោយបោះពុម្ពកាត៖ បានប្រគល់កាត បានបង់ប្រាក់ បោះពុម្ពឡើងវិញ… (Ctrl+Shift+J)");
+            A("Status labels for students after their card is printed (Ctrl+Shift+J)",
+                "ស្លាកស្ថានភាពសម្រាប់និស្សិត ក្រោយបោះពុម្ពកាត (Ctrl+Shift+J)");
             A("Status labels for students whose card is printed  ·  {0}", "ស្លាកស្ថានភាពសម្រាប់និស្សិតដែលបានបោះពុម្ពកាត  ·  {0}");
             A("Search ID, name, tag… (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ ស្លាក… (Ctrl+F)");
             A("Show", "បង្ហាញ");
@@ -309,6 +309,37 @@ namespace NPIC_CARD_APP
             A("Click Reload (F5) here after editing it.", "ចុច ផ្ទុកឡើងវិញ (F5) នៅទីនេះ ក្រោយកែវា។");
             A("The student tags file is open in another program (Excel?), so it cannot be changed.",
                 "ឯកសារស្លាកនិស្សិតកំពុងបើកក្នុងកម្មវិធីផ្សេង (Excel?) ដូច្នេះមិនអាចផ្លាស់ប្ដូរបានទេ។");
+
+            // ---- Tag List (student-tag-list.csv) ----
+            A("Tag List", "បញ្ជីស្លាក");
+            A("Tag List…", "បញ្ជីស្លាក…");
+            A("Every tag with its ID, description, color and order (student-tag-list.csv)",
+                "ស្លាកទាំងអស់ ជាមួយលេខសម្គាល់ ការពិពណ៌នា ពណ៌ និងលំដាប់ (student-tag-list.csv)");
+            A("Could not read the tag list:", "មិនអាចអានបញ្ជីស្លាកបានទេ៖");
+            A("Edit description…", "កែការពិពណ៌នា…");
+            A("Tag description", "ការពិពណ៌នាស្លាក");
+            A("What the tag means (shown when the mouse is over it)", "អត្ថន័យនៃស្លាក (បង្ហាញពេលដាក់កណ្ដុរលើវា)");
+            A("Description", "ការពិពណ៌នា");
+            A("Order", "លំដាប់");
+            A("Created", "បានបង្កើត");
+            A("Updated", "បានកែប្រែ");
+            A("Move Up", "រំកិលឡើង");
+            A("Move Down", "រំកិលចុះ");
+            A("Type a new tag, then Add Tag (Enter): it is added at the end of the list",
+                "វាយស្លាកថ្មី រួចចុច បន្ថែមស្លាក (Enter)៖ វាត្រូវបានបន្ថែមនៅចុងបញ្ជី");
+            A("Choose the color of the selected tag (or double-click its Color)", "ជ្រើសពណ៌នៃស្លាកដែលបានជ្រើស (ឬចុចពីរដងលើពណ៌របស់វា)");
+            A("Move the selected tag one place to the left among the tag buttons (Alt+Up)",
+                "រំកិលស្លាកដែលបានជ្រើសទៅឆ្វេងមួយកន្លែងក្នុងចំណោមប៊ូតុងស្លាក (Alt+Up)");
+            A("Move the selected tag one place to the right among the tag buttons (Alt+Down)",
+                "រំកិលស្លាកដែលបានជ្រើសទៅស្ដាំមួយកន្លែងក្នុងចំណោមប៊ូតុងស្លាក (Alt+Down)");
+            A("{0} tag(s): {1} active, {2} not in the list (kept for the students who carry them).",
+                "ស្លាក {0}៖ សកម្ម {1}, មិននៅក្នុងបញ្ជី {2} (រក្សាទុកសម្រាប់និស្សិតដែលមានវា)។");
+            A("Type in Description to change it. Untick Active to take a tag out of the tag buttons.",
+                "វាយក្នុង ការពិពណ៌នា ដើម្បីកែវា។ ដកធីក សកម្ម ដើម្បីដកស្លាកចេញពីប៊ូតុងស្លាក។");
+            A("Close the file in Excel before changing tags here — Excel locks it.",
+                "បិទឯកសារក្នុង Excel មុនផ្លាស់ប្ដូរស្លាកនៅទីនេះ — Excel ចាក់សោវា។");
+            A("The tag list file is open in another program (Excel?), so it cannot be changed.",
+                "ឯកសារបញ្ជីស្លាកកំពុងបើកក្នុងកម្មវិធីផ្សេង (Excel?) ដូច្នេះមិនអាចផ្លាស់ប្ដូរបានទេ។");
 
             // ---- Date range calendar ----
             A("Go to today", "ទៅថ្ងៃនេះ");
