@@ -17,7 +17,7 @@ namespace NPIC_CARD_APP
     /// Student list: every student the main window works with (the loaded list after the SQL data filter) as one table,
     /// shown in the main window in place of the card preview, like the Student Dashboard (Cards | Students | Dashboard in
     /// the greeting row, or All Students in the top bar).
-    ///   Search:  NPIC-ID, Khmer or English name, faculty, degree or generation (Ctrl+F; Esc clears it).
+    ///   Search:  NPIC-ID, Khmer or English name, faculty, degree, generation, tag or RFID card number (Ctrl+F; Esc clears it).
     ///   Filters: one faculty and / or one generation.
     ///   Columns: details of the student, fee status (when the list has a fee_status column), photo in the photo folder
     ///            and card printed (the front side is in the print history). A click on a column header sorts by it.
@@ -109,10 +109,10 @@ namespace NPIC_CARD_APP
                 Width = 300, Height = 38, Margin = new Padding(0, 0, 10, 0), Chip = "Ctrl+F", Clearable = true, FocusFill = true
             };
             _txtSearch = _search.Box;
-            _txtSearch.HandleCreated += (s, e) => Lang.SetCueBanner(_txtSearch, "Search ID, name, faculty, tag…");
+            _txtSearch.HandleCreated += (s, e) => Lang.SetCueBanner(_txtSearch, "Search ID, name, faculty, tag, RFID…");
             _txtSearch.TextChanged += (s, e) => { _searchDelay.Stop(); _searchDelay.Start(); };
             _searchDelay.Tick += (s, e) => { _searchDelay.Stop(); ShowRows(); };
-            tip.SetTip(_txtSearch, "Find students by NPIC-ID, Khmer or English name, faculty, degree, generation or tag (Esc clears it)");
+            tip.SetTip(_txtSearch, "Find students by NPIC-ID, Khmer or English name, faculty, degree, generation, tag or RFID card number (Esc clears it)");
 
             // The first choice of each box names it ("All faculties"…), so the boxes need no labels; a filter in use turns violet.
             _cboFaculty = FilterBox(Theme.IcoGroup, "Faculty", 190);
@@ -539,10 +539,12 @@ namespace NPIC_CARD_APP
             Student keep = CurrentStudent();
             string faculty = FilterValue(_cboFaculty), generation = FilterValue(_cboGeneration), tag = TagFilter();
             string[] words = _txtSearch.Text.ToLowerInvariant().Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            IReadOnlyDictionary<string, string> cards = words.Length == 0 ? null : RfidSearch.Cards(_settings);
+            string card = words.Length == 0 ? null : RfidSearch.QueryKey(_txtSearch.Text);
             _shown = _rows.Where(r => (faculty == null || string.Equals(r.Faculty, faculty, StringComparison.OrdinalIgnoreCase)) &&
                                       (generation == null || string.Equals(r.Generation, generation, StringComparison.OrdinalIgnoreCase)) &&
                                       MatchesTag(r, tag) &&
-                                      words.All(w => r.Search.Contains(w)))
+                                      (words.All(w => r.Search.Contains(w)) || RfidSearch.Matches(cards, r.Student.StudentId, card)))
                           .ToList();
             Sort();
 

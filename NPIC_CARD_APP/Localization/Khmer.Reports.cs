@@ -29,7 +29,7 @@
             A("By Faculty", "តាមមហាវិទ្យាល័យ");
             A("All Files: every Excel file as one list  ·  By File: one line per Excel file  ·  By Faculty: one line per faculty",
                 "ឯកសារទាំងអស់៖ ឯកសារ Excel ទាំងអស់ជាបញ្ជីតែមួយ  ·  តាមឯកសារ៖ មួយជួរក្នុងមួយឯកសារ  ·  តាមមហាវិទ្យាល័យ៖ មួយជួរក្នុងមួយមហាវិទ្យាល័យ");
-            A("Search ID, name, faculty or file…  (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ មហាវិទ្យាល័យ ឬឯកសារ…  (Ctrl+F)");
+            A("Search ID, name, faculty, file or RFID…  (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ មហាវិទ្យាល័យ ឯកសារ ឬ RFID…  (Ctrl+F)");
             A("All fully paid", "បានបង់ពេញទាំងអស់");
             A("With photo", "មានរូបថត");
             A("Without photo", "គ្មានរូបថត");
@@ -383,15 +383,15 @@
             // ---- Student List (StudentListView) ----
             A("Student List", "បញ្ជីនិស្សិត");
             A("Search ID, name, tag…  (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ ស្លាក…  (Ctrl+F)");
-            A("Find students by NPIC-ID, Khmer or English name, faculty, degree, generation or tag (Esc clears it)",
-                "ស្វែងរកនិស្សិតតាមអត្តលេខ ឈ្មោះខ្មែរ ឬឡាតាំង មហាវិទ្យាល័យ កម្រិត ជំនាន់ ឬស្លាក (Esc ដើម្បីសម្អាត)");
+            A("Find students by NPIC-ID, Khmer or English name, faculty, degree, generation, tag or RFID card number (Esc clears it)",
+                "ស្វែងរកនិស្សិតតាមអត្តលេខ ឈ្មោះខ្មែរ ឬឡាតាំង មហាវិទ្យាល័យ កម្រិត ជំនាន់ ស្លាក ឬលេខកាត RFID (Esc ដើម្បីសម្អាត)");
             A("Clear the search and the faculty, generation and tag filters", "សម្អាតការស្វែងរក និងតម្រងមហាវិទ្យាល័យ ជំនាន់ និងស្លាក");
             A("Read the photo folder, the print history and the tags again (F5)", "អានថតរូបថត ប្រវត្តិបោះពុម្ព និងស្លាកម្តងទៀត (F5)");
             A("Show only the students with this tag, or the ones with no tag yet", "បង្ហាញតែនិស្សិតដែលមានស្លាកនេះ ឬអ្នកដែលមិនទាន់មានស្លាក");
             A("All tags", "ស្លាកទាំងអស់");
             A("(No tag)", "(គ្មានស្លាក)");
             A("tag “{0}”", "ស្លាក “{0}”");
-            A("Search ID, name, faculty, tag…", "ស្វែងរកអត្តលេខ ឈ្មោះ ស្លាក…");
+            A("Search ID, name, faculty, tag, RFID…", "ស្វែងរកអត្តលេខ ឈ្មោះ មហាវិទ្យាល័យ ស្លាក RFID…");
             A("{0} found", "រកឃើញ {0}");
             A("Tagged", "មានស្លាក");
             A("Last read at {0}", "អានចុងក្រោយនៅម៉ោង {0}");

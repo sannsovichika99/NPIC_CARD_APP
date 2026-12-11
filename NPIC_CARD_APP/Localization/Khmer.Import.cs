@@ -430,7 +430,7 @@ namespace NPIC_CARD_APP
                 "កែព័ត៌មាន ឬរូបថតរបស់និស្សិតក្នុងបញ្ជី និស្សិតផ្សេងៗ (Ctrl+E)");
             A("Stop editing and enroll a new student", "ឈប់កែ ហើយចុះឈ្មោះនិស្សិតថ្មី");
             A("Choose the student of Other Students to change", "ជ្រើសនិស្សិតក្នុងបញ្ជី និស្សិតផ្សេងៗ ដែលត្រូវកែ");
-            A("Search NPIC-ID or name…", "ស្វែងរកអត្តលេខ ឬឈ្មោះ…");
+            A("Search NPIC-ID, name or RFID…", "ស្វែងរកអត្តលេខ ឈ្មោះ ឬ RFID…");
             A("There are no students in Other Students yet: enroll one first.",
                 "មិនទាន់មាននិស្សិតក្នុងបញ្ជី និស្សិតផ្សេងៗ នៅឡើយទេ៖ សូមចុះឈ្មោះម្នាក់ជាមុនសិន។");
             A("Editing {0}: change the details, then click Save Changes.", "កំពុងកែ {0}៖ សូមកែព័ត៌មាន រួចចុច រក្សាទុកការកែ។");

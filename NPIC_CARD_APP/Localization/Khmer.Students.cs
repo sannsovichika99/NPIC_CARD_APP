@@ -57,7 +57,7 @@ namespace NPIC_CARD_APP
 
             // ---- Print History ----
             A("Every card side sent to the printer", "រាល់ផ្នែកកាតដែលបានផ្ញើទៅម៉ាស៊ីនបោះពុម្ព");
-            A("Search ID, name, faculty… (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ មហាវិទ្យាល័យ… (Ctrl+F)");
+            A("Search ID, name, faculty, RFID… (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ មហាវិទ្យាល័យ RFID… (Ctrl+F)");
             A("All", "ទាំងអស់");
             A("Every print", "រាល់ការបោះពុម្ព");
             A("Per student", "តាមនិស្សិត");
@@ -233,12 +233,12 @@ namespace NPIC_CARD_APP
             A("Right after printing, offer to tag the students whose cards were printed (once per student and session)",
                 "ភ្លាមៗក្រោយបោះពុម្ព ស្នើដាក់ស្លាកលើនិស្សិតដែលកាតបានបោះពុម្ព (ម្ដងក្នុងមួយនិស្សិត និងមួយវគ្គ)");
             A("With a tag", "មានស្លាក");
-            A("Search ID, name, faculty or tag…  (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ មហាវិទ្យាល័យ ឬស្លាក…  (Ctrl+F)");
+            A("Search ID, name, faculty, tag or RFID…  (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ មហាវិទ្យាល័យ ស្លាក ឬ RFID…  (Ctrl+F)");
             A("Click to add or remove tags (Student Tags, Ctrl+Shift+J)", "ចុចដើម្បីបន្ថែម ឬដកស្លាក (ស្លាកនិស្សិត, Ctrl+Shift+J)");
             A("Status labels for students after their card is printed (Ctrl+Shift+J)",
                 "ស្លាកស្ថានភាពសម្រាប់និស្សិត ក្រោយបោះពុម្ពកាត (Ctrl+Shift+J)");
             A("Status labels for students whose card is printed  ·  {0}", "ស្លាកស្ថានភាពសម្រាប់និស្សិតដែលបានបោះពុម្ពកាត  ·  {0}");
-            A("Search ID, name, tag… (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ ស្លាក… (Ctrl+F)");
+            A("Search ID, name, tag, RFID… (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ ស្លាក RFID… (Ctrl+F)");
             A("Show", "បង្ហាញ");
             A("Printed students", "និស្សិតដែលបានបោះពុម្ព");
             A("Loaded students", "និស្សិតដែលបានផ្ទុក");

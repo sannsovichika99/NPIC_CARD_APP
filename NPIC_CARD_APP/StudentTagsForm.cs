@@ -29,6 +29,7 @@ namespace NPIC_CARD_APP
 
         private readonly IList<Student> _students;
         private readonly Func<string, bool> _showStudent;
+        private readonly AppSettings _settings;   // which RFID file the search finds card numbers in (null = the last one read)
         private readonly string _selectId;   // student selected when the page opens (from the main window's Student card)
         private List<string> _tagList = new List<string>();
         private Dictionary<string, StudentTagEntry> _tags = new Dictionary<string, StudentTagEntry>(StringComparer.OrdinalIgnoreCase);
@@ -78,6 +79,7 @@ namespace NPIC_CARD_APP
         {
             _students = students ?? new List<Student>();
             _showStudent = showStudent;
+            _settings = settings;
             _selectId = string.IsNullOrWhiteSpace(selectId) ? null : selectId.Trim();
 
             Text = "Student Tags";
@@ -91,7 +93,7 @@ namespace NPIC_CARD_APP
 
             // ---- Filters ----
             _txtSearch = new TextBox { Width = 240, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(3, 7, 12, 3) };
-            _txtSearch.HandleCreated += (s, e) => Lang.SetCueBanner(_txtSearch, "Search ID, name, tag… (Ctrl+F)");
+            _txtSearch.HandleCreated += (s, e) => Lang.SetCueBanner(_txtSearch, "Search ID, name, tag, RFID… (Ctrl+F)");
             _txtSearch.TextChanged += (s, e) => ShowRows();
 
             _cboView = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 170, Margin = new Padding(3, 6, 3, 3) };
@@ -569,12 +571,14 @@ namespace NPIC_CARD_APP
         {
             List<TagRow> view = ViewRows();
             string q = _txtSearch.Text.Trim();
+            IReadOnlyDictionary<string, string> cards = q.Length == 0 ? null : RfidSearch.Cards(_settings);
+            string card = RfidSearch.QueryKey(q);
             int tagIndex = _cboTag.SelectedIndex;
             var choice = _cboTag.SelectedItem as TagChoice;
             List<TagRow> shown = view.Where(r =>
                     (tagIndex <= 0 || (tagIndex == 1 ? !r.Tagged : choice != null && r.Has(choice.Tag))) &&
                     (q.Length == 0 || Has(r.Id, q) || Has(r.NameKh, q) || Has(r.NameEn, q) || Has(r.Gen, q) || Has(r.Faculty, q) ||
-                     (r.Entry != null && r.Entry.Tags.Any(t => Has(t, q)))))
+                     (r.Entry != null && r.Entry.Tags.Any(t => Has(t, q))) || RfidSearch.Matches(cards, r.Id, card)))
                 .ToList();
 
             // Keep the selection and the scroll position across a refresh (e.g. after tagging).

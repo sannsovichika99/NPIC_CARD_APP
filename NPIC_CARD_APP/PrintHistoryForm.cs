@@ -34,6 +34,7 @@ namespace NPIC_CARD_APP
         private const string DateTimeFormat = "yyyy-MM-dd HH:mm";
 
         private readonly Func<string, bool> _showStudent;
+        private readonly AppSettings _settings;   // which RFID file the search finds card numbers in (null = the last one read)
         private List<PrintRecord> _all = new List<PrintRecord>();
 
         private readonly TextBox _txtSearch;
@@ -46,9 +47,11 @@ namespace NPIC_CARD_APP
         private bool PerStudent { get { return _cboView.SelectedIndex == 1; } }
 
         /// <param name="showStudent">Selects a student (by ID) in the main list; returns false when not loaded. May be null.</param>
-        public PrintHistoryForm(Func<string, bool> showStudent)
+        /// <param name="settings">For the search by RFID card number: the RFID file in use. May be null.</param>
+        public PrintHistoryForm(Func<string, bool> showStudent, AppSettings settings = null)
         {
             _showStudent = showStudent;
+            _settings = settings;
 
             Text = "Print History";
             Subtitle = "Every card side sent to the printer";
@@ -64,7 +67,7 @@ namespace NPIC_CARD_APP
 
             // ---- Filters ----
             _txtSearch = new TextBox { Width = 230, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(3, 7, 12, 3) };
-            _txtSearch.HandleCreated += (s, e) => SetCueBanner(_txtSearch, "Search ID, name, faculty… (Ctrl+F)");
+            _txtSearch.HandleCreated += (s, e) => SetCueBanner(_txtSearch, "Search ID, name, faculty, RFID… (Ctrl+F)");
             _txtSearch.TextChanged += (s, e) => ShowRecords();
 
             _dtFrom = MakeDatePicker(DateTime.Today.AddDays(-30));
@@ -205,13 +208,16 @@ namespace NPIC_CARD_APP
             DateTime? from = _dtFrom.Checked ? _dtFrom.Value.Date : (DateTime?)null;
             DateTime? toExclusive = _dtTo.Checked ? _dtTo.Value.Date.AddDays(1) : (DateTime?)null;
             int side = _cboSide.SelectedIndex;   // 0 all, 1 front, 2 back
+            IReadOnlyDictionary<string, string> cards = q.Length == 0 ? null : RfidSearch.Cards(_settings);
+            string card = RfidSearch.QueryKey(q);
 
             return _all.Where(r =>
                     (from == null || r.PrintedAt >= from.Value) &&
                     (toExclusive == null || r.PrintedAt < toExclusive.Value) &&
                     (side == 0 || (side == 1 ? r.IsFront : r.IsBack)) &&
                     (q.Length == 0 || Has(r.StudentId, q) || Has(r.NameKh, q) || Has(r.NameEn, q) ||
-                                      Has(r.Faculty, q) || Has(r.Generation, q) || Has(r.User, q)))
+                                      Has(r.Faculty, q) || Has(r.Generation, q) || Has(r.User, q) ||
+                                      RfidSearch.Matches(cards, r.StudentId, card)))
                 .OrderByDescending(r => r.PrintedAt)
                 .ToList();
         }

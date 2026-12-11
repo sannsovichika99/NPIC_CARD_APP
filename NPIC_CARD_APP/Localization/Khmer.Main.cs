@@ -364,7 +364,7 @@ namespace NPIC_CARD_APP
             A("{0} printed today", "បោះពុម្ព {0} ថ្ងៃនេះ");
 
             // ---- Student search (on the card preview) and Student card ----
-            A("Search a student by ID, name or faculty…   (Ctrl+F)", "ស្វែងរកនិស្សិតតាមអត្តលេខ ឈ្មោះ ឬមហាវិទ្យាល័យ…   (Ctrl+F)");
+            A("Search a student by ID, name, faculty or RFID card…   (Ctrl+F)", "ស្វែងរកនិស្សិតតាមអត្តលេខ ឈ្មោះ មហាវិទ្យាល័យ ឬកាត RFID…   (Ctrl+F)");
             A("Previous student (Page Up in the search box)", "និស្សិតមុន (Page Up ក្នុងប្រអប់ស្វែងរក)");
             A("Next student (Page Down in the search box)", "និស្សិតបន្ទាប់ (Page Down ក្នុងប្រអប់ស្វែងរក)");
             A("No students loaded yet. Click Import… to load them (Ctrl+L).",

@@ -133,7 +133,7 @@ namespace NPIC_CARD_APP
 
             // ---- Top bar: search + filter ----
             _txtSearch = new TextBox { Width = 260, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 5, 14, 0) };
-            _txtSearch.HandleCreated += (s, e) => SetCueBanner(_txtSearch, "Search ID, name, faculty or tag…  (Ctrl+F)");
+            _txtSearch.HandleCreated += (s, e) => SetCueBanner(_txtSearch, "Search ID, name, faculty, tag or RFID…  (Ctrl+F)");
             _txtSearch.TextChanged += (s, e) => ShowStudents(CurrentId(), ChosenIds());
             _txtSearch.KeyDown += (s, e) =>
             {
@@ -407,10 +407,11 @@ namespace NPIC_CARD_APP
             }
         }
 
-        private bool Matches(Student s, string q)
+        private bool Matches(Student s, string q, IReadOnlyDictionary<string, string> cards, string card)
         {
             return q.Length == 0 || Has(s.StudentId, q) || Has(s.NameKh, q) || Has(s.NameEn, q) ||
-                   Has(s.Faculty, q) || Has(s.Generation, q) || TagsOf(s).Any(t => Has(t, q));
+                   Has(s.Faculty, q) || Has(s.Generation, q) || TagsOf(s).Any(t => Has(t, q)) ||
+                   RfidSearch.Matches(cards, s.StudentId, card);
         }
 
         /// <summary>
@@ -421,7 +422,9 @@ namespace NPIC_CARD_APP
         private void ShowStudents(string focusId, ICollection<string> chosenIds)
         {
             string q = _txtSearch.Text.Trim();
-            List<Student> shown = _students.Where(s => Matches(s, q) && PassesFilter(s)).ToList();
+            IReadOnlyDictionary<string, string> cards = q.Length == 0 ? null : RfidSearch.Cards(_settings);
+            string card = RfidSearch.QueryKey(q);
+            List<Student> shown = _students.Where(s => Matches(s, q, cards, card) && PassesFilter(s)).ToList();
 
             _list.BeginUpdate();
             _list.Items.Clear();

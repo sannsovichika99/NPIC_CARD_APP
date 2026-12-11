@@ -312,6 +312,7 @@
     <Compile Include="Services\OneDrivePhotoSync.cs" />
     <Compile Include="Services\PrintHistory.cs" />
     <Compile Include="Services\RfidCardWriter.cs" />
+    <Compile Include="Services\RfidSearch.cs" />
     <Compile Include="Services\StudentTags.cs" />
     <Compile Include="Services\MobileLinkServer.cs" />
     <Compile Include="Services\PhoneUploadPage.cs" />

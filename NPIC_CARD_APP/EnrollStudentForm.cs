@@ -529,7 +529,7 @@ namespace NPIC_CARD_APP
             }
 
             Student pick;
-            using (var picker = new StudentPicker(_fileStudents, _editId, false))
+            using (var picker = new StudentPicker(_fileStudents, _editId, false, _settings))
             {
                 if (picker.ShowDialog(this) != DialogResult.OK || picker.Chosen == null) return;
                 pick = picker.Chosen;
@@ -594,7 +594,7 @@ namespace NPIC_CARD_APP
                     ShowStatus("There are no students in Other Students yet: enroll one first.", TextSoft);
                     return;
                 }
-                using (var picker = new StudentPicker(_fileStudents, null, true))
+                using (var picker = new StudentPicker(_fileStudents, null, true, _settings))
                 {
                     if (picker.ShowDialog(this) != DialogResult.OK || picker.Chosen == null) return;
                     victim = picker.Chosen;
@@ -939,6 +939,7 @@ namespace NPIC_CARD_APP
         private sealed class StudentPicker : ModalForm
         {
             private readonly List<Student> _students;
+            private readonly AppSettings _settings;   // which RFID file the search finds card numbers in
             private readonly TextBox _txtSearch;
             private readonly DataGridView _grid;
             private readonly Button _btnOk;
@@ -946,9 +947,10 @@ namespace NPIC_CARD_APP
             public Student Chosen { get; private set; }
 
             /// <param name="forDelete">Pick the student to delete (Delete Student…) instead of the one to change.</param>
-            public StudentPicker(List<Student> students, string current, bool forDelete)
+            public StudentPicker(List<Student> students, string current, bool forDelete, AppSettings settings)
             {
                 _students = students;
+                _settings = settings;
                 Text = forDelete ? "Delete Student" : "Edit Student";
                 Subtitle = forDelete ? "Choose the student to remove from Other Students" : "Choose the student of Other Students to change";
                 Glyph = forDelete ? Theme.IcoDelete : Theme.IcoEdit;
@@ -962,7 +964,7 @@ namespace NPIC_CARD_APP
                 Font = new Font(CardFonts.UI, 9f);
                 BackColor = Surface;
 
-                _txtSearch = MakeText("Search NPIC-ID or name…");
+                _txtSearch = MakeText("Search NPIC-ID, name or RFID…");
                 _txtSearch.Dock = DockStyle.Top;
                 _txtSearch.TextChanged += (s, e) => Fill(null);
                 _txtSearch.KeyDown += (s, e) =>
@@ -1016,11 +1018,13 @@ namespace NPIC_CARD_APP
             private void Fill(string select)
             {
                 string q = _txtSearch.Text.Trim();
+                IReadOnlyDictionary<string, string> cards = q.Length == 0 ? null : RfidSearch.Cards(_settings);
+                string card = RfidSearch.QueryKey(q);
                 _grid.SuspendLayout();
                 _grid.Rows.Clear();
                 foreach (Student s in _students)
                 {
-                    if (q.Length > 0 && !Matches(s, q)) continue;
+                    if (q.Length > 0 && !Matches(s, q) && !RfidSearch.Matches(cards, s.StudentId, card)) continue;
                     int i = _grid.Rows.Add(s.StudentId, s.NameKh, s.NameEn, s.Faculty);
                     _grid.Rows[i].Tag = s;
                 }

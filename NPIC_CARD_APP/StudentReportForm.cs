@@ -122,7 +122,7 @@ namespace NPIC_CARD_APP
             };
 
             _txtSearch = new TextBox { Width = 230, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 5, 14, 0) };
-            _txtSearch.HandleCreated += (s, e) => SetCueBanner(_txtSearch, "Search ID, name, faculty or file…  (Ctrl+F)");
+            _txtSearch.HandleCreated += (s, e) => SetCueBanner(_txtSearch, "Search ID, name, faculty, file or RFID…  (Ctrl+F)");
             _txtSearch.TextChanged += (s, e) => ShowStudents();
 
             _cboShow = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 170, Margin = new Padding(3, 4, 14, 0) };
@@ -523,7 +523,12 @@ namespace NPIC_CARD_APP
             if (_cboShow.SelectedIndex == 1) list = list.Where(e => e.HasPhoto);
             else if (_cboShow.SelectedIndex == 2) list = list.Where(e => !e.HasPhoto);
             string q = _txtSearch.Text.Trim();
-            if (q.Length > 0) list = list.Where(e => Matches(e, q));
+            if (q.Length > 0)
+            {
+                IReadOnlyDictionary<string, string> cards = RfidSearch.Cards(_settings);
+                string card = RfidSearch.QueryKey(q);
+                list = list.Where(e => Matches(e, q) || RfidSearch.Matches(cards, e.Student.StudentId, card));
+            }
             return list.ToList();
         }
 

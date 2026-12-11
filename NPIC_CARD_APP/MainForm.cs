@@ -955,7 +955,7 @@ namespace NPIC_CARD_APP
         {
             _search = new SearchField(UiFont) { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 10) };
             _txtSearch = _search.Box;
-            _txtSearch.HandleCreated += (s, e) => SetCueBanner(_txtSearch, "Search a student by ID, name or faculty…   (Ctrl+F)");
+            _txtSearch.HandleCreated += (s, e) => SetCueBanner(_txtSearch, "Search a student by ID, name, faculty or RFID card…   (Ctrl+F)");
             _txtSearch.TextChanged += (s, e) =>
             {
                 ApplyFilter();
@@ -1742,7 +1742,12 @@ namespace NPIC_CARD_APP
             string q = (_txtSearch.Text ?? "").Trim();
             IEnumerable<Student> view = _students;
             if (_picked != null) view = view.Where(s => _picked.Contains(s.StudentId ?? ""));
-            if (q.Length > 0) view = view.Where(s => Matches(s, q));
+            if (q.Length > 0)
+            {
+                IReadOnlyDictionary<string, string> cards = RfidSearch.Cards(_settings);
+                string card = RfidSearch.QueryKey(q);
+                view = view.Where(s => Matches(s, q) || RfidSearch.Matches(cards, s.StudentId, card));
+            }
             _view = _picked == null && q.Length == 0 ? _students : view.ToList();
             if (_picked != null)
             {
@@ -3782,7 +3787,7 @@ namespace NPIC_CARD_APP
         /// <summary>Shows every card printed so far; double-clicking a row selects that student here.</summary>
         private void ShowPrintHistory()
         {
-            using (var form = new PrintHistoryForm(SelectStudentById))
+            using (var form = new PrintHistoryForm(SelectStudentById, _settings))
             {
                 form.ShowDialog(this);
             }
