@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net.Sockets;
 using System.Windows.Forms;
 using NPIC_CARD_APP.Models;
+using NPIC_CARD_APP.Printing;
 using NPIC_CARD_APP.Rendering;
 using NPIC_CARD_APP.Services;
 
@@ -209,6 +210,93 @@ namespace NPIC_CARD_APP
                 }));
                 return null;
             });
+        }
+
+        string IMobileLinkHost.RequestPrintBackCopies(int copies, string device)
+        {
+            return OnUi(() =>
+            {
+                string problem = MobilePrintProblem();
+                if (problem != null) return problem;
+
+                _mobilePrintRunning = true;
+                BeginInvoke((Action)(() =>   // after the phone has its answer: the tray load question waits at the PC
+                {
+                    try
+                    {
+                        if (IsDisposed) return;
+                        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                        Activate();
+                        PrintBackCopies(copies, string.IsNullOrEmpty(device) ? "the phone" : device);
+                    }
+                    finally
+                    {
+                        _mobilePrintRunning = false;
+                    }
+                }));
+                return null;
+            });
+        }
+
+        /// <summary>
+        /// <paramref name="copies"/> copies of the card back (the same for every student), in one tray load when the slots
+        /// allow it, else fewer per tray load; each tray load confirmed at the PC. The copies belong to no student, so they
+        /// are not recorded in the print history. Cancel at any tray load stops.
+        /// </summary>
+        private void PrintBackCopies(int copies, string requestedBy)
+        {
+            if (!EnsureCardPrinter()) return;
+            SaveSettings(false);
+            var printer = new CardPrinter(_settings);
+            if (!ConfirmPrinterReady(printer)) return;
+
+            const string side = "BACK";
+            string slotReason;
+            int perLoad = Math.Max(1, Math.Min(copies, printer.CardsPerLoad(copies, out slotReason)));
+            int totalLoads = (copies + perLoad - 1) / perLoad;
+            int sent = 0;
+
+            Bitmap back;
+            try { back = RenderSide(null, false); }   // turned for the tray once, reused for every slot
+            catch (Exception ex) { ShowError(ex); return; }
+
+            using (back)
+            {
+                for (int load = 1; sent < copies; load++)
+                {
+                    int count = Math.Min(perLoad, copies - sent);
+                    string message =
+                        (load == 1 ? string.Format("Card back, asked from the mobile app ({0}): {1} card(s) in {2} tray load(s).\n\n",
+                                                   requestedBy, copies, totalLoads) : "") +
+                        (load > 1 ? "Wait until the previous card is finished and the tray is ejected.\n\n" : "") +
+                        (load == 1 && slotReason != null ? "Auto slots: printing 1 card per tray load.\n" + slotReason + "\n\n" : "") +
+                        "Side: " + side + "\n\n" +
+                        string.Concat(Enumerable.Range(1, count).Select(k => "Slot " + k + ": card back\n")) +
+                        "\nClick OK to send the job, then insert the tray when the printer light turns on.";
+
+                    DialogResult answer = AppDialog.Show(this, message,
+                        string.Format("Tray load {0} of {1}", load, totalLoads),
+                        MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
+                    if (answer != DialogResult.OK) break;
+
+                    try
+                    {
+                        printer.Print(Enumerable.Repeat(back, count).ToList(), "Card Studio " + side);
+                        sent += count;
+                        SetStatus(string.Format("Sent tray load {0} of {1} ({2}).", load, totalLoads, side));
+                    }
+                    catch (Exception ex)
+                    {
+                        ShowError(ex);
+                        break;
+                    }
+                }
+            }
+
+            if (sent == copies)
+                SetStatus(string.Format("Done: {0} card back(s) printed.", sent));
+            else
+                SetStatus(sent == 0 ? "Printing cancelled." : string.Format("Printing stopped after {0} of {1} card back(s).", sent, copies));
         }
 
         /// <summary>Runs <paramref name="work"/> on the UI thread and returns its result (throws while the window is closing).</summary>

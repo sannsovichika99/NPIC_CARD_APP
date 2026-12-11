@@ -245,6 +245,14 @@ export const api = {
       { method: 'POST' },
     ),
 
+  /**
+   * Prints the back of every student loaded on the PC, up to 2 per tray load, each recorded in the print history.
+   * `count` is the number of students shown on the phone: the PC refuses (409) when its list changed meanwhile.
+   */
+  /** copies copies of the card back (the same for every student), one tray load when the PC's slots allow it. */
+  printBackCopies: (p: Pairing, copies: number) =>
+    request<{ started: boolean; copies: number; side: string }>(p, `/api/backs/print?copies=${copies}`, { method: 'POST' }),
+
   history: (p: Pairing, limit = 100) => request<HistoryPage>(p, `/api/history?limit=${limit}`),
 
   /** Sends a JPEG to the PC; it becomes {StudentId}.jpg in the photo folder (the old photo is kept in _replaced). */

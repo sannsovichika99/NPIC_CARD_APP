@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CardSide, PrintButtons } from '@/components/PrintButtons';
 import { Badge, Button, Card, ConnectionBanner, EmptyState, StudentPhoto } from '@/components/ui';
 import { api, ApiError, cardSource, PcSelection } from '@/lib/api';
 import { usePairing } from '@/lib/connection';
@@ -13,7 +14,7 @@ import { khmerText, useTheme } from '@/lib/theme';
 /** How often the screen re-reads the PC's selection while it is shown. */
 const POLL_MS = 3000;
 
-type Side = 'front' | 'back';
+type Side = CardSide;
 
 /**
  * Print tab: the student(s) selected in Card Studio on the PC, with their card, and one button that starts
@@ -28,7 +29,7 @@ export default function PrintScreen() {
   const [side, setSide] = useState<Side>('front');
   const [stamp, setStamp] = useState(() => String(Date.now()));
   const [refreshing, setRefreshing] = useState(false);
-  const [printing, setPrinting] = useState(false);
+  const [printing, setPrinting] = useState<Side | null>(null); // the side being sent to the PC
   const shownKey = useRef<string | null>(null); // students shown last: a new selection takes the PC's side
 
   const load = useCallback(async () => {
@@ -60,24 +61,27 @@ export default function PrintScreen() {
   );
 
   const students = sel?.students ?? [];
-  const sideName = side === 'front' ? tr.common.front : tr.common.back_side;
+  const nameOf = (s: Side) => (s === 'front' ? tr.common.front : tr.common.back_side);
+  const sideName = nameOf(side);
 
-  function confirmPrint() {
+  /** Print Front / Print Back: shows that side in the preview, then asks before printing it. */
+  function confirmPrint(printSide: Side) {
     if (students.length === 0) return;
+    setSide(printSide);
     const names = students.map((s) => s.nameEn || s.studentId).join(', ');
-    Alert.alert(tr.printPc.confirmTitle, tr.printPc.confirmText(sideName, names), [
+    Alert.alert(tr.printPc.confirmTitle, tr.printPc.confirmText(nameOf(printSide), names), [
       { text: tr.common.cancel, style: 'cancel' },
-      { text: tr.student.printConfirm, onPress: () => void sendPrint() },
+      { text: tr.student.printConfirm, onPress: () => void sendPrint(printSide) },
     ]);
   }
 
-  async function sendPrint() {
-    setPrinting(true);
+  async function sendPrint(printSide: Side) {
+    setPrinting(printSide);
     try {
       await api.printSelected(
         pairing,
         students.map((s) => s.studentId),
-        side,
+        printSide,
       );
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Alert.alert(tr.student.printSent, tr.printPc.sentText);
@@ -86,7 +90,7 @@ export default function PrintScreen() {
       const err = e as ApiError;
       Alert.alert(tr.student.notPrintedTitle, err.status === 404 ? tr.printPc.updatePc : err.message);
     } finally {
-      setPrinting(false);
+      setPrinting(null);
       void load(); // the selection or the busy state may have changed
     }
   }
@@ -166,13 +170,7 @@ export default function PrintScreen() {
             </View>
           )}
 
-          <Button
-            title={tr.printPc.print(sideName, students.length)}
-            icon="print"
-            onPress={confirmPrint}
-            busy={printing}
-            disabled={!!sel?.busy}
-          />
+          <PrintButtons side={side} printing={printing} disabled={!!sel?.busy} onPrint={confirmPrint} />
         </>
       )}
     </ScrollView>

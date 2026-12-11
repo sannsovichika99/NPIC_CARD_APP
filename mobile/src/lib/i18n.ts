@@ -31,6 +31,7 @@ const en = {
     students: 'Students',
     checkCard: 'Check Card',
     print: 'Print',
+    printBack: 'Print Back',
     printed: 'Printed',
     pc: 'PC',
     student: 'Student',
@@ -208,6 +209,16 @@ const en = {
     cannotLoad: 'Cannot read the selection on the PC',
     updatePc: 'Update Card Studio on the PC to print from this tab.',
   },
+  backPrint: {
+    intro: (n: number) =>
+      `Each tap prints ${n} card backs in one tray load. The back is the same for every student, so it is not saved in the print history.`,
+    cards: (n: number) => `${n} cards`,
+    print: (n: number) => `Print back · ${n} cards`,
+    confirmTitle: 'Print the card back?',
+    confirmText: (n: number) =>
+      `Card Studio will print ${n} card backs. Confirm the tray load on the PC and insert the card tray.`,
+    updatePc: 'Update Card Studio on the PC to print the card back from the phone.',
+  },
   settings: {
     language: 'Language',
     appearance: 'Dark mode',
@@ -262,6 +273,7 @@ const km: Strings = {
     students: 'និស្សិត',
     checkCard: 'ពិនិត្យកាត',
     print: 'បោះពុម្ព',
+    printBack: 'ផ្ទៃក្រោយ',
     printed: 'បានបោះពុម្ព',
     pc: 'កុំព្យូទ័រ',
     student: 'និស្សិត',
@@ -437,6 +449,16 @@ const km: Strings = {
     sentText: 'សូមបញ្ជាក់នៅលើកុំព្យូទ័រ ហើយដាក់ថាសកាតចូល។',
     cannotLoad: 'មិនអាចអានការជ្រើសរើសនៅលើកុំព្យូទ័របានទេ',
     updatePc: 'សូមធ្វើបច្ចុប្បន្នភាព Card Studio នៅលើកុំព្យូទ័រ ដើម្បីបោះពុម្ពពីផ្ទាំងនេះ។',
+  },
+  backPrint: {
+    intro: (n) =>
+      `ចុចម្ដង បោះពុម្ពផ្ទៃក្រោយកាត ${n} សន្លឹកក្នុងមួយថាស។ ផ្ទៃក្រោយដូចគ្នាសម្រាប់និស្សិតទាំងអស់ ដូច្នេះមិនត្រូវបានកត់ត្រាក្នុងប្រវត្តិបោះពុម្ពទេ។`,
+    cards: (n) => `${n} កាត`,
+    print: (n) => `បោះពុម្ពផ្ទៃក្រោយ · ${n} កាត`,
+    confirmTitle: 'បោះពុម្ពផ្ទៃក្រោយកាត?',
+    confirmText: (n) =>
+      `Card Studio នឹងបោះពុម្ពផ្ទៃក្រោយកាតចំនួន ${n} សន្លឹក។ សូមបញ្ជាក់នៅលើកុំព្យូទ័រ ហើយដាក់ថាសកាតចូល។`,
+    updatePc: 'សូមធ្វើបច្ចុប្បន្នភាព Card Studio នៅលើកុំព្យូទ័រ ដើម្បីបោះពុម្ពផ្ទៃក្រោយកាតពីទូរសព្ទ។',
   },
   settings: {
     language: 'ភាសា',

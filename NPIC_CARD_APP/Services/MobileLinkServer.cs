@@ -49,6 +49,12 @@ namespace NPIC_CARD_APP.Services
         /// the person did not see. Returns null when the print was started, or why it cannot start now.
         /// </summary>
         string RequestPrintSelection(IList<string> expectedIds, bool front, string device);
+        /// <summary>
+        /// The phone asked to print <paramref name="copies"/> copies of the card back (Print Back tab), in one tray load
+        /// when the slots allow it, every tray load confirmed at the PC. Not recorded in the print history (no student).
+        /// Returns null when the print was started, or why it cannot start now.
+        /// </summary>
+        string RequestPrintBackCopies(int copies, string device);
     }
 
     /// <summary>What is selected in Card Studio, for the phone's Print tab.</summary>
@@ -88,6 +94,7 @@ namespace NPIC_CARD_APP.Services
     /// <item><term>POST /api/students/{id}/print?side=front|back</term><description>Starts Print Selected for that card side on the PC</description></item>
     /// <item><term>GET /api/selected</term><description>The students selected on the PC and the side shown there</description></item>
     /// <item><term>POST /api/selected/print?side=front|back&amp;ids=A,B</term><description>Prints the PC's selection, if it is still A,B</description></item>
+    /// <item><term>POST /api/backs/print?copies=N</term><description>Prints N copies of the card back (1 … 4), one tray load when the slots allow</description></item>
     /// <item><term>GET /api/lookup?code=</term><description>Student from a scanned card QR / ID</description></item>
     /// <item><term>GET /api/history?limit=</term><description>Latest printed card sides</description></item>
     /// <item><term>GET /upload#t=CODE&amp;id=</term><description>Web page to send a photo from any phone browser (Scan &amp; Send Photo)</description></item>
@@ -582,6 +589,9 @@ namespace NPIC_CARD_APP.Services
                     if (parts.Length == 1 && get) return Json(Selected());
                     if (parts.Length == 2 && parts[1] == "print" && req.Method == "POST") return Json(PrintSelection(req));
                     break;
+                case "backs":
+                    if (parts.Length == 2 && parts[1] == "print" && req.Method == "POST") return Json(PrintBackCopies(req));
+                    break;
                 case "lookup":
                     if (get && parts.Length == 1) return Json(Lookup(req));
                     break;
@@ -900,6 +910,31 @@ namespace NPIC_CARD_APP.Services
                 { "started", true },
                 { "studentIds", ids },
                 { "side", side }
+            };
+        }
+
+        /// <summary>
+        /// Print Back tab: copies= copies of the card back (the same for every student), not recorded in the history.
+        /// An older phone app sends count= (the back of all students) and is told to update.
+        /// </summary>
+        private Dictionary<string, object> PrintBackCopies(Request req)
+        {
+            int copies = req.QInt("copies", 0, 0, AppSettings.MaxSlots);
+            if (copies < 1)
+                throw new HttpError(400, "Update the NPIC Card app on the phone to print the card back from this PC.");
+
+            string problem = _host.RequestPrintBackCopies(copies, req.Device);
+            if (problem != null)
+            {
+                Log(req.Device, "Print refused for " + copies + " card back(s): " + problem, true);
+                throw new HttpError(409, problem);
+            }
+            Log(req.Device, "Print requested for " + copies + " card back(s)", false);
+            return new Dictionary<string, object>
+            {
+                { "started", true },
+                { "copies", copies },
+                { "side", "BACK" }
             };
         }
 
