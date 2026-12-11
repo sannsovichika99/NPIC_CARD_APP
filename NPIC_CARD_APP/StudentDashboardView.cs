@@ -27,6 +27,8 @@ namespace NPIC_CARD_APP
     ///            age, card validity. Follow-up and Excel files show what Report → Student Groups by File keeps
     ///            (<see cref="StudentGroupsForm"/>): phone, Contacted / Photo ready / Complete (student-contacts.csv) and
     ///            the RFID file; the Excel files chart needs the All Excel files source.
+    ///   Find:    the RFID card number a reader types when a card is tapped (rfid-cards.csv), or an NPIC-ID, then Enter
+    ///            (Ctrl+F): the student is shown under the heading with every check of the dashboard; Esc clears it.
     /// Export to Excel… saves every chart as a table (the table view of the dashboard).
     /// </summary>
     internal sealed class StudentDashboardView : UserControl
@@ -71,9 +73,12 @@ namespace NPIC_CARD_APP
         private readonly Panel _body;
         private readonly DashboardChart _chFaculty, _chGender, _chProgress, _chFollowUp, _chFiles, _chFee, _chDegree, _chGeneration, _chAge, _chValidity;
         private readonly DashboardChart[] _charts;
-        private readonly Label _lblHeading, _lblStatus;
+        private readonly Label _lblHeading, _lblStatus, _lblFound;
         private readonly Button _btnExport;
+        private readonly TextBox _txtFind;
         private bool _laying;
+        private string _findQuery;                // the card number / NPIC-ID searched; null = no search
+        private InputLanguage _inputBeforeFind;   // the keyboard language before the Find box switched it to English
 
         public StudentDashboardView(AppSettings settings)
         {
@@ -116,6 +121,14 @@ namespace NPIC_CARD_APP
                 Dock = DockStyle.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false,
                 BackColor = Color.Transparent, Padding = new Padding(0, 2, 0, 0)
             };
+            // ---- Find by RFID card (or NPIC-ID) ----
+            _txtFind = new TextBox { Width = 210, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 10, 6, 0) };
+            _txtFind.HandleCreated += (s, e) => Lang.SetCueBanner(_txtFind, "Find RFID card or NPIC-ID…  (Ctrl+F)");
+            _txtFind.TextChanged += (s, e) => { if (_txtFind.TextLength == 0 && _findQuery != null) ClearFind(); };
+            // The reader types like a keyboard: with a Khmer layout active the card number would come out as Khmer letters.
+            _txtFind.Enter += (s, e) => SwitchToEnglishInput();
+            _txtFind.Leave += (s, e) => RestoreInputLanguage();
+            actions.Controls.Add(_txtFind);
             actions.Controls.Add(_btnExport);
 
             var toolbar = new Panel { Dock = DockStyle.Top, Height = 46, BackColor = Color.Transparent };
@@ -125,6 +138,8 @@ namespace NPIC_CARD_APP
             var tip = new ToolTip();
             tip.SetTip(_segSource, "Loaded list: the students loaded in the main window  ·  All Excel files: every Excel file of the Excel folder as one list");
             tip.SetTip(_btnExport, "Save the numbers of every chart as an Excel workbook, one sheet per chart (Ctrl+S)");
+            tip.SetTip(_txtFind, "Tap a student's RFID card on the reader (or type an NPIC-ID), then press Enter: " +
+                                 "the student is shown with every check of the dashboard");
 
             // ---- What is shown: source, filters ----
             _lblHeading = Lang.Keep(new Label
@@ -133,6 +148,16 @@ namespace NPIC_CARD_APP
                 ForeColor = Theme.TextSoft, BackColor = Color.Transparent, Padding = new Padding(Theme.ShadowPad + 2, 0, 0, 0),
                 TextAlign = ContentAlignment.MiddleLeft
             });
+
+            // ---- The student found by RFID card (hidden while there is no search; a click clears it) ----
+            _lblFound = Lang.Keep(new Label
+            {
+                Dock = DockStyle.Top, Height = 50, Visible = false, AutoEllipsis = true, UseMnemonic = false,
+                ForeColor = Theme.TextMain, BackColor = Theme.AccentSoft, Padding = new Padding(Theme.ShadowPad + 8, 4, 8, 4),
+                TextAlign = ContentAlignment.MiddleLeft, Cursor = Cursors.Hand
+            });
+            _lblFound.Click += (s, e) => _txtFind.Clear();
+            tip.SetTip(_lblFound, "Click (or Esc) to close");
 
             // ---- Stat tiles ----
             _statStudents = new StatCard("Students", Theme.IcoPeople, Theme.VioletA, Theme.VioletB);
@@ -185,6 +210,7 @@ namespace NPIC_CARD_APP
             // Docking runs in reverse add order: the fill control first, the edges last.
             Controls.Add(_body);
             Controls.Add(stats);
+            Controls.Add(_lblFound);
             Controls.Add(_lblHeading);
             Controls.Add(toolbar);
             Controls.Add(_lblStatus);
@@ -209,21 +235,57 @@ namespace NPIC_CARD_APP
             Reload();
         }
 
-        /// <summary>Main window keys while the dashboard is shown: Ctrl+S exports, F5 reads everything again.</summary>
+        /// <summary>
+        /// Main window keys while the dashboard is shown: Ctrl+S exports, F5 reads everything again, Ctrl+F goes to Find,
+        /// Enter there finds the card, Esc clears the search (and when there is none, the main window goes back to the cards).
+        /// </summary>
         public bool HandleKey(Keys keyData)
         {
             switch (keyData)
             {
                 case Keys.Control | Keys.S: ExportExcel(); return true;
                 case Keys.F5: Reload(); return true;
+                case Keys.Control | Keys.F: _txtFind.Focus(); _txtFind.SelectAll(); return true;
+                case Keys.Enter:
+                    // An RFID reader types the card number and then Enter, like a keyboard.
+                    if (!_txtFind.Focused) return false;
+                    FindStudent(_txtFind.Text.Trim(), false);
+                    _txtFind.SelectAll();   // the next card tapped replaces it
+                    return true;
+                case Keys.Escape:
+                    if (_txtFind.TextLength > 0) { _txtFind.Clear(); return true; }
+                    return false;
+            }
+            // A card tapped while the focus is elsewhere on the dashboard (a filter box, a button…): the reader's first key
+            // moves the focus to Find and is typed there, the rest of the card number and its Enter follow it.
+            char c = CardChar(keyData);
+            if (c != '\0' && !_txtFind.Focused && ContainsFocus)
+            {
+                _txtFind.Focus();
+                _txtFind.SelectAll();
+                _txtFind.SelectedText = c.ToString();
+                return true;
             }
             return false;
+        }
+
+        /// <summary>The digit or letter of a key a card reader types (0–9, A–Z, without Ctrl / Alt), else '\0'.</summary>
+        private static char CardChar(Keys keyData)
+        {
+            if ((keyData & (Keys.Control | Keys.Alt)) != 0) return '\0';
+            Keys key = keyData & Keys.KeyCode;
+            if (key >= Keys.D0 && key <= Keys.D9 && (keyData & Keys.Shift) == 0) return (char)('0' + (key - Keys.D0));
+            if (key >= Keys.NumPad0 && key <= Keys.NumPad9) return (char)('0' + (key - Keys.NumPad0));
+            if (key >= Keys.A && key <= Keys.Z) return (char)('A' + (key - Keys.A));
+            return '\0';
         }
 
         protected override void OnVisibleChanged(EventArgs e)
         {
             base.OnVisibleChanged(e);
             if (!Visible) return;
+            // Ready for a card at once, like the RFID tab: the reader types into the control that has the focus.
+            if (IsHandleCreated) BeginInvoke(new Action(() => { if (Visible && !IsDisposed) _txtFind.Focus(); }));
             if ((_contactsStale || _rfidStale) && IsHandleCreated) RefreshFollowUp();   // ShowDashboard lays the charts out too
             else LayoutCharts();
         }
@@ -522,6 +584,7 @@ namespace NPIC_CARD_APP
             LayoutCharts();
             UpdateStatus();
             _btnExport.Enabled = _shown.Count > 0;
+            if (_findQuery != null) FindStudent(_findQuery, true);   // the found student as the files are now
         }
 
         private void UpdateStats()
@@ -833,6 +896,121 @@ namespace NPIC_CARD_APP
             }
             finally { _laying = false; }
             foreach (DashboardChart c in _charts) c.Invalidate();
+        }
+
+        // ===================== Find by RFID card =====================
+        /// <summary>
+        /// The student whose saved RFID card number (the RFID file) is <paramref name="q"/> or, when no card is, whose NPIC-ID
+        /// it is: shown under the heading with the checks the dashboard counts. <paramref name="quiet"/> = no beep (a refresh).
+        /// </summary>
+        private void FindStudent(string q, bool quiet)
+        {
+            if (string.IsNullOrEmpty(q)) { ClearFind(); return; }
+            _findQuery = q;
+
+            string card = CardKey(q), error = null;
+            RfidRecord rfid = null;
+            if (card.Length > 0)
+            {
+                try
+                {
+                    rfid = RfidCardWriter.Load(RfidCardWriter.FilePath(_settings))
+                                         .FirstOrDefault(r => !string.IsNullOrWhiteSpace(r.StudentId) && CardKey(r.RfidUid) == card);
+                }
+                catch (Exception ex) when (IsReadError(ex)) { error = Lang.F("Cannot read the RFID file: {0}", FirstLine(ex.Message)); }
+            }
+            string id = rfid != null ? rfid.StudentId.Trim() : q;
+            Row row = _rows.FirstOrDefault(r => string.Equals((r.Student.StudentId ?? "").Trim(), id, StringComparison.OrdinalIgnoreCase));
+
+            string text;
+            if (row != null)
+            {
+                Student s = row.Student;
+                string who = JoinParts("  ", id, s.NameKh, s.NameEn);
+                string gen = row.Generation == Lang.T(NoGeneration) ? row.Generation : Lang.F("Generation {0}", row.Generation);
+                string where = JoinParts("  ·  ", row.Faculty, row.Degree, gen, row.File);
+                if (!_shown.Contains(row)) where += "  ·  " + Lang.T("not in the faculty / generation shown");
+                string checks = string.Join("    ", new[]
+                {
+                    Check(row.Paid, "Fully paid"), Check(row.HasPhoto, "With photo"), Check(row.Printed, "Card printed"),
+                    Check(row.HasPhone, "With phone"), Check(row.Contacted, "Contacted"), Check(row.PhotoReady, "Photo ready"),
+                    Check(row.HasRfid, "RFID card saved"), Check(row.Complete, "Complete")
+                });
+                text = who + "  ·  " + where + "\n" + checks;
+            }
+            else
+            {
+                if (!quiet) System.Media.SystemSounds.Beep.Play();
+                if (rfid != null)
+                    text = Lang.F("RFID card {0} belongs to {1}, who is not in this list.", q, JoinParts("  ", id, rfid.NameKh, rfid.NameEn)) +
+                           (_source == Source.Loaded ? "\n" + Lang.T("Choose All Excel files to look in every Excel file.") : "");
+                else
+                    text = Lang.F("No student found with RFID card or NPIC-ID “{0}”.", q) + (error == null ? "" : "\n" + error);
+            }
+            _lblFound.Text = text;
+            _lblFound.Visible = true;
+        }
+
+        private void ClearFind()
+        {
+            _findQuery = null;
+            _lblFound.Visible = false;
+            _lblFound.Text = "";
+        }
+
+        /// <summary>"✔ Fully paid" or "✘ Fully paid".</summary>
+        private static string Check(bool done, string label)
+        {
+            return (done ? "✔ " : "✘ ") + Lang.T(label);
+        }
+
+        private static string JoinParts(string separator, params string[] parts)
+        {
+            return string.Join(separator, parts.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()));
+        }
+
+        /// <summary>A card number to compare: letters and digits only, upper case ("04:a1 B2" → "04A1B2").</summary>
+        private static string CardKey(string uid)
+        {
+            return new string((uid ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+        }
+
+        /// <summary>English keyboard while the Find box has the focus, so an RFID reader types the card number in Latin letters.</summary>
+        private void SwitchToEnglishInput()
+        {
+            try
+            {
+                InputLanguage current = InputLanguage.CurrentInputLanguage;
+                if (current != null && current.Culture.TwoLetterISOLanguageName == "en") return;
+                InputLanguage english = null;
+                foreach (InputLanguage lang in InputLanguage.InstalledInputLanguages)
+                {
+                    if (lang.Culture.TwoLetterISOLanguageName != "en") continue;
+                    if (english == null || lang.Culture.Name == "en-US") english = lang;
+                }
+                if (english == null) return;
+                if (_inputBeforeFind == null) _inputBeforeFind = current;
+                InputLanguage.CurrentInputLanguage = english;
+            }
+            catch (Exception)
+            {
+                _inputBeforeFind = null;   // only a convenience: never let it break the Find box
+            }
+        }
+
+        /// <summary>Puts the keyboard language back once the focus has left the Find box.</summary>
+        private void RestoreInputLanguage()
+        {
+            if (!IsHandleCreated) return;
+            BeginInvoke((Action)(() =>
+            {
+                if (IsDisposed || _txtFind.Focused) return;
+                InputLanguage previous = _inputBeforeFind;
+                _inputBeforeFind = null;
+                if (previous == null) return;
+                try { InputLanguage.CurrentInputLanguage = previous; }
+                catch (Exception) { }
+            }));
         }
 
         // ===================== Export =====================

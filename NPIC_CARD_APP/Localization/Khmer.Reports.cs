@@ -500,6 +500,13 @@
             A("Students by Excel file", "និស្សិតតាមឯកសារ Excel");
             A("How far each file is: complete, contacted, not contacted yet", "ដំណាក់កាលនៃឯកសារនីមួយៗ៖ បានបញ្ចប់ បានទាក់ទង មិនទាន់ទាក់ទង");
             A("Choose All Excel files to see each file", "ជ្រើស ឯកសារ Excel ទាំងអស់ ដើម្បីមើលឯកសារនីមួយៗ");
+            // Dashboard: find by RFID card
+            A("Tap a student's RFID card on the reader (or type an NPIC-ID), then press Enter: the student is shown with every check of the dashboard",
+                "ប៉ះកាត RFID របស់និស្សិតលើឧបករណ៍អាន (ឬវាយអត្តលេខ) រួចចុច Enter៖ និស្សិតត្រូវបានបង្ហាញជាមួយការត្រួតពិនិត្យទាំងអស់នៃផ្ទាំងគ្រប់គ្រង");
+            A("Click (or Esc) to close", "ចុច (ឬ Esc) ដើម្បីបិទ");
+            A("not in the faculty / generation shown", "មិននៅក្នុងមហាវិទ្យាល័យ / ជំនាន់ដែលបង្ហាញ");
+            A("RFID card {0} belongs to {1}, who is not in this list.", "កាត RFID {0} ជារបស់ {1} ដែលមិននៅក្នុងបញ្ជីនេះទេ។");
+            A("Choose All Excel files to look in every Excel file.", "ជ្រើស ឯកសារ Excel ទាំងអស់ ដើម្បីស្វែងរកក្នុងឯកសារ Excel ទាំងអស់។");
             A("Contacted, not complete", "បានទាក់ទង តែមិនទាន់បញ្ចប់");
             A("Other ({0} files)", "ផ្សេងៗ ({0} ឯកសារ)");
             A("With phone {0}  ·  photo ready {1}  ·  RFID card {2}", "មានលេខទូរស័ព្ទ {0}  ·  រូបថតរួចរាល់ {1}  ·  កាត RFID {2}");

@@ -334,12 +334,18 @@ namespace NPIC_CARD_APP
                 "រំកិលស្លាកដែលបានជ្រើសទៅស្ដាំមួយកន្លែងក្នុងចំណោមប៊ូតុងស្លាក (Alt+Down)");
             A("{0} tag(s): {1} active, {2} not in the list (kept for the students who carry them).",
                 "ស្លាក {0}៖ សកម្ម {1}, មិននៅក្នុងបញ្ជី {2} (រក្សាទុកសម្រាប់និស្សិតដែលមានវា)។");
-            A("Type in Description to change it. Untick Active to take a tag out of the tag buttons.",
-                "វាយក្នុង ការពិពណ៌នា ដើម្បីកែវា។ ដកធីក សកម្ម ដើម្បីដកស្លាកចេញពីប៊ូតុងស្លាក។");
+            A("Double-click a Description (or F2) to change it. Untick Active to take a tag out of the tag buttons.",
+                "ចុចពីរដងលើ ការពិពណ៌នា (ឬ F2) ដើម្បីកែវា។ ដកធីក សកម្ម ដើម្បីដកស្លាកចេញពីប៊ូតុងស្លាក។");
             A("Close the file in Excel before changing tags here — Excel locks it.",
                 "បិទឯកសារក្នុង Excel មុនផ្លាស់ប្ដូរស្លាកនៅទីនេះ — Excel ចាក់សោវា។");
             A("The tag list file is open in another program (Excel?), so it cannot be changed.",
                 "ឯកសារបញ្ជីស្លាកកំពុងបើកក្នុងកម្មវិធីផ្សេង (Excel?) ដូច្នេះមិនអាចផ្លាស់ប្ដូរបានទេ។");
+            A("Find RFID card or NPIC-ID…  (Ctrl+F)", "ស្វែងរកកាត RFID ឬអត្តលេខ…  (Ctrl+F)");
+            A("Tap a student's RFID card on the reader (or type an NPIC-ID), then press Enter: the tags the student carries are marked in the list",
+                "ប៉ះកាត RFID របស់និស្សិតលើឧបករណ៍អាន (ឬវាយអត្តលេខ) រួចចុច Enter៖ ស្លាកដែលនិស្សិតមាន ត្រូវបានសម្គាល់ក្នុងបញ្ជី");
+            A("No student found with RFID card or NPIC-ID “{0}”.", "រកមិនឃើញនិស្សិតដែលមានកាត RFID ឬអត្តលេខ “{0}” ទេ។");
+            A("{0} — no tag.", "{0} — គ្មានស្លាកទេ។");
+            A("{0} — {1} tag(s), marked in the list: {2}", "{0} — ស្លាក {1}, បានសម្គាល់ក្នុងបញ្ជី៖ {2}");
 
             // ---- Date range calendar ----
             A("Go to today", "ទៅថ្ងៃនេះ");
