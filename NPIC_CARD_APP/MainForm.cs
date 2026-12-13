@@ -4233,6 +4233,8 @@ namespace NPIC_CARD_APP
             if (view == MainView.Dashboard && _dashView == null)
             {
                 _dashView = new StudentDashboardView(_settings) { Dock = DockStyle.Fill, Visible = false };
+                _dashView.SettingsChanged += (s, e) => SaveSettings(false);   // the auto-tag choice
+                _dashView.TagsChanged += (s, e) => { LoadStudentTags(); UpdateStudentInfo(); };   // a scanned student was tagged
                 _bodyHost.Controls.Add(_dashView);
             }
             if (view == MainView.Students && _listView == null)

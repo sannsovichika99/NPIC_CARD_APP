@@ -510,6 +510,15 @@
             A("Contacted, not complete", "បានទាក់ទង តែមិនទាន់បញ្ចប់");
             A("Other ({0} files)", "ផ្សេងៗ ({0} ឯកសារ)");
             A("With phone {0}  ·  photo ready {1}  ·  RFID card {2}", "មានលេខទូរស័ព្ទ {0}  ·  រូបថតរួចរាល់ {1}  ·  កាត RFID {2}");
+            // Dashboard: tag each scanned student
+            A("Add tag", "បន្ថែមស្លាក");
+            A("Add the chosen tag to every student found by a card scan (or an NPIC-ID typed in Find)",
+                "បន្ថែមស្លាកដែលបានជ្រើសទៅនិស្សិតគ្រប់រូបដែលរកឃើញដោយការស្កេនកាត (ឬអត្តលេខដែលវាយក្នុងប្រអប់ស្វែងរក)");
+            A("The tag each scanned student gets (the active tags of the Tag List)",
+                "ស្លាកដែលនិស្សិតដែលបានស្កេននីមួយៗទទួលបាន (ស្លាកសកម្មនៃបញ្ជីស្លាក)");
+            A("Tag “{0}” added.", "បានបន្ថែមស្លាក “{0}”។");
+            A("Already has the tag “{0}”.", "មានស្លាក “{0}” រួចហើយ។");
+            A("The tag “{0}” could not be saved: {1}", "មិនអាចរក្សាទុកស្លាក “{0}” បានទេ៖ {1}");
         }
     }
 }

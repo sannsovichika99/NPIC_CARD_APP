@@ -29,6 +29,9 @@ namespace NPIC_CARD_APP
     ///            the RFID file; the Excel files chart needs the All Excel files source.
     ///   Find:    the RFID card number a reader types when a card is tapped (rfid-cards.csv), or an NPIC-ID, then Enter
     ///            (Ctrl+F): the student is shown under the heading with every check of the dashboard; Esc clears it.
+    ///            The box is emptied after each scan, ready for the next card (the student found stays shown).
+    ///   Auto tag: with "Add tag" ticked, each student found by a scan gets the chosen tag of the Tag List at once
+    ///            (student-tags.csv, as in Student Tags); the line under the heading says whether it was added.
     /// Export to Excel… saves every chart as a table (the table view of the dashboard).
     /// </summary>
     internal sealed class StudentDashboardView : UserControl
@@ -76,8 +79,18 @@ namespace NPIC_CARD_APP
         private readonly Label _lblHeading, _lblStatus, _lblFound;
         private readonly Button _btnExport;
         private readonly TextBox _txtFind;
+        private readonly CheckBox _chkAutoTag;
+        private readonly ComboBox _cboScanTag;
         private bool _laying;
         private string _findQuery;                // the card number / NPIC-ID searched; null = no search
+        private string _tagNote;                  // what the last scan did with the tag ("Tag “X” added"…); null = nothing
+        private bool _clearingFind;               // the box is being emptied after a scan: the student found stays shown
+
+        /// <summary>The auto-tag choice (<see cref="AppSettings.DashboardAutoTag"/> / <see cref="AppSettings.DashboardScanTag"/>) changed: save the settings.</summary>
+        public event EventHandler SettingsChanged;
+
+        /// <summary>A scan added a tag to a student (student-tags.csv was written).</summary>
+        public event EventHandler TagsChanged;
         private InputLanguage _inputBeforeFind;   // the keyboard language before the Find box switched it to English
 
         public StudentDashboardView(AppSettings settings)
@@ -124,10 +137,36 @@ namespace NPIC_CARD_APP
             // ---- Find by RFID card (or NPIC-ID) ----
             _txtFind = new TextBox { Width = 210, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 10, 6, 0) };
             _txtFind.HandleCreated += (s, e) => Lang.SetCueBanner(_txtFind, "Find RFID card or NPIC-ID…  (Ctrl+F)");
-            _txtFind.TextChanged += (s, e) => { if (_txtFind.TextLength == 0 && _findQuery != null) ClearFind(); };
+            _txtFind.TextChanged += (s, e) => { if (_txtFind.TextLength == 0 && _findQuery != null && !_clearingFind) ClearFind(); };
             // The reader types like a keyboard: with a Khmer layout active the card number would come out as Khmer letters.
             _txtFind.Enter += (s, e) => SwitchToEnglishInput();
             _txtFind.Leave += (s, e) => RestoreInputLanguage();
+
+            // ---- Auto tag: [✓ Add tag] [tag ▾] — each student found by a scan gets the tag ----
+            _chkAutoTag = new CheckBox
+            {
+                Text = "Add tag", AutoSize = true, Checked = _settings.DashboardAutoTag, BackColor = Color.Transparent,
+                ForeColor = Theme.TextSoft, Margin = new Padding(0, 12, 4, 0)
+            };
+            _cboScanTag = Lang.Keep(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150, Margin = new Padding(0, 9, 10, 0) });
+            FillScanTags();
+            _cboScanTag.DropDown += (s, e) => FillScanTags();   // a tag added meanwhile in Student Tags / Tag List
+            _chkAutoTag.CheckedChanged += (s, e) =>
+            {
+                if (_filling) return;
+                if (_chkAutoTag.Checked && _cboScanTag.SelectedIndex < 0 && _cboScanTag.Items.Count > 0) _cboScanTag.SelectedIndex = 0;
+                SaveAutoTag();
+                _txtFind.Focus();   // ready for the next card
+            };
+            _cboScanTag.SelectionChangeCommitted += (s, e) =>
+            {
+                if (!_chkAutoTag.Checked) { _filling = true; try { _chkAutoTag.Checked = true; } finally { _filling = false; } }
+                SaveAutoTag();
+                _txtFind.Focus();
+            };
+            UpdateAutoTagState();
+            actions.Controls.Add(_chkAutoTag);
+            actions.Controls.Add(_cboScanTag);
             actions.Controls.Add(_txtFind);
             actions.Controls.Add(_btnExport);
 
@@ -140,6 +179,8 @@ namespace NPIC_CARD_APP
             tip.SetTip(_btnExport, "Save the numbers of every chart as an Excel workbook, one sheet per chart (Ctrl+S)");
             tip.SetTip(_txtFind, "Tap a student's RFID card on the reader (or type an NPIC-ID), then press Enter: " +
                                  "the student is shown with every check of the dashboard");
+            tip.SetTip(_chkAutoTag, "Add the chosen tag to every student found by a card scan (or an NPIC-ID typed in Find)");
+            tip.SetTip(_cboScanTag, "The tag each scanned student gets (the active tags of the Tag List)");
 
             // ---- What is shown: source, filters ----
             _lblHeading = Lang.Keep(new Label
@@ -156,7 +197,7 @@ namespace NPIC_CARD_APP
                 ForeColor = Theme.TextMain, BackColor = Theme.AccentSoft, Padding = new Padding(Theme.ShadowPad + 8, 4, 8, 4),
                 TextAlign = ContentAlignment.MiddleLeft, Cursor = Cursors.Hand
             });
-            _lblFound.Click += (s, e) => _txtFind.Clear();
+            _lblFound.Click += (s, e) => { _txtFind.Clear(); ClearFind(); };
             tip.SetTip(_lblFound, "Click (or Esc) to close");
 
             // ---- Stat tiles ----
@@ -250,10 +291,14 @@ namespace NPIC_CARD_APP
                     // An RFID reader types the card number and then Enter, like a keyboard.
                     if (!_txtFind.Focused) return false;
                     FindStudent(_txtFind.Text.Trim(), false);
-                    _txtFind.SelectAll();   // the next card tapped replaces it
+                    // Empty for the next card; the student found stays shown until then.
+                    _clearingFind = true;
+                    try { _txtFind.Clear(); }
+                    finally { _clearingFind = false; }
                     return true;
                 case Keys.Escape:
                     if (_txtFind.TextLength > 0) { _txtFind.Clear(); return true; }
+                    if (_findQuery != null) { ClearFind(); return true; }
                     return false;
             }
             // A card tapped while the focus is elsewhere on the dashboard (a filter box, a button…): the reader's first key
@@ -298,6 +343,7 @@ namespace NPIC_CARD_APP
             if (form != null) form.Cursor = Cursors.WaitCursor;
             try { Read(); }
             finally { if (form != null) form.Cursor = Cursors.Default; }
+            FillScanTags();
             FillFilters();
             ShowDashboard();
         }
@@ -907,6 +953,7 @@ namespace NPIC_CARD_APP
         {
             if (string.IsNullOrEmpty(q)) { ClearFind(); return; }
             _findQuery = q;
+            if (!quiet) _tagNote = null;   // a new scan: the last one's tag line goes
 
             string card = CardKey(q), error = null;
             RfidRecord rfid = null;
@@ -936,17 +983,24 @@ namespace NPIC_CARD_APP
                     Check(row.HasPhone, "With phone"), Check(row.Contacted, "Contacted"), Check(row.PhotoReady, "Photo ready"),
                     Check(row.HasRfid, "RFID card saved"), Check(row.Complete, "Complete")
                 });
+                if (!quiet) AutoTag(id, s.NameKh, s.NameEn);
                 text = who + "  ·  " + where + "\n" + checks;
             }
             else
             {
                 if (!quiet) System.Media.SystemSounds.Beep.Play();
                 if (rfid != null)
+                {
+                    // The card is saved for a real student: tag them even though this list does not show them.
+                    if (!quiet) AutoTag(id, rfid.NameKh, rfid.NameEn);
                     text = Lang.F("RFID card {0} belongs to {1}, who is not in this list.", q, JoinParts("  ", id, rfid.NameKh, rfid.NameEn)) +
                            (_source == Source.Loaded ? "\n" + Lang.T("Choose All Excel files to look in every Excel file.") : "");
+                }
                 else
                     text = Lang.F("No student found with RFID card or NPIC-ID “{0}”.", q) + (error == null ? "" : "\n" + error);
             }
+            if (_tagNote != null) text += "\n" + _tagNote;
+            _lblFound.Height = _tagNote != null ? 68 : 50;   // a third line for the tag
             _lblFound.Text = text;
             _lblFound.Visible = true;
         }
@@ -954,8 +1008,90 @@ namespace NPIC_CARD_APP
         private void ClearFind()
         {
             _findQuery = null;
+            _tagNote = null;
             _lblFound.Visible = false;
             _lblFound.Text = "";
+        }
+
+        // ===================== Auto tag =====================
+        /// <summary>The chosen tag when "Add tag" is ticked, else null.</summary>
+        private string ScanTag
+        {
+            get
+            {
+                if (!_chkAutoTag.Checked) return null;
+                string tag = StudentTags.Clean(_cboScanTag.SelectedItem as string);
+                return string.IsNullOrEmpty(tag) ? null : tag;
+            }
+        }
+
+        /// <summary>
+        /// Adds the chosen tag to the student found by a scan (nothing when "Add tag" is off) and keeps what happened for the
+        /// line under the heading: added, already there, or why it could not be saved.
+        /// </summary>
+        private void AutoTag(string id, string nameKh, string nameEn)
+        {
+            string tag = ScanTag;
+            if (tag == null || string.IsNullOrWhiteSpace(id)) return;
+            id = id.Trim();
+            try
+            {
+                StudentTagEntry before;
+                bool had = StudentTags.Load().TryGetValue(id, out before) && before.Has(tag);
+                if (had)
+                {
+                    _tagNote = "• " + Lang.F("Already has the tag “{0}”.", tag);
+                    return;
+                }
+                StudentTags.Apply(new[] { new StudentTagTarget { StudentId = id, NameKh = nameKh, NameEn = nameEn } }, new[] { tag }, null);
+                _tagNote = "✔ " + Lang.F("Tag “{0}” added.", tag);
+                EventHandler changed = TagsChanged;
+                if (changed != null) changed(this, EventArgs.Empty);
+            }
+            catch (Exception ex) when (IsReadError(ex) || ex is InvalidOperationException)
+            {
+                System.Media.SystemSounds.Beep.Play();
+                _tagNote = "⚠ " + Lang.F("The tag “{0}” could not be saved: {1}", tag, FirstLine(ex.Message));
+            }
+        }
+
+        /// <summary>The active tags of the Tag List in the tag box; the chosen one (the settings' at first) stays chosen.</summary>
+        private void FillScanTags()
+        {
+            string keep = _cboScanTag.SelectedItem as string ?? _settings.DashboardScanTag;
+            List<string> tags;
+            try { tags = StudentTags.LoadTagList(); }
+            catch (Exception ex) when (IsReadError(ex) || ex is InvalidOperationException) { tags = new List<string>(); }
+            // A tag taken out of the list meanwhile stays offered while it is the one chosen.
+            if (!string.IsNullOrWhiteSpace(keep) && !tags.Contains(keep, StringComparer.OrdinalIgnoreCase)) tags.Add(keep.Trim());
+
+            bool wasFilling = _filling;
+            _filling = true;
+            try
+            {
+                _cboScanTag.BeginUpdate();
+                _cboScanTag.Items.Clear();
+                foreach (string t in tags) _cboScanTag.Items.Add(t);
+                _cboScanTag.SelectedIndex = string.IsNullOrWhiteSpace(keep) ? -1
+                    : tags.FindIndex(t => string.Equals(t, keep.Trim(), StringComparison.OrdinalIgnoreCase));
+                _cboScanTag.EndUpdate();
+            }
+            finally { _filling = wasFilling; }
+            UpdateAutoTagState();
+        }
+
+        private void UpdateAutoTagState()
+        {
+            _chkAutoTag.Enabled = _cboScanTag.Items.Count > 0;
+            _cboScanTag.Enabled = _cboScanTag.Items.Count > 0;
+        }
+
+        private void SaveAutoTag()
+        {
+            _settings.DashboardAutoTag = _chkAutoTag.Checked;
+            _settings.DashboardScanTag = _cboScanTag.SelectedItem as string ?? "";
+            EventHandler changed = SettingsChanged;
+            if (changed != null) changed(this, EventArgs.Empty);
         }
 
         /// <summary>"✔ Fully paid" or "✘ Fully paid".</summary>

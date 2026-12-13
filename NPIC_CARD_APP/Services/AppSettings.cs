@@ -429,6 +429,12 @@ namespace NPIC_CARD_APP.Services
         /// </summary>
         public bool NoTagsAfterPrint { get; set; }
 
+        /// <summary>Student Dashboard: a card scanned in Find (or an NPIC-ID typed there) gets <see cref="DashboardScanTag"/> at once.</summary>
+        public bool DashboardAutoTag { get; set; }
+
+        /// <summary>The tag the Student Dashboard adds to each student found by a scan ("" = none chosen yet).</summary>
+        public string DashboardScanTag { get; set; }
+
         /// <summary>Card direction in the tray pocket. The PVC tray holds the card upright (vertical).</summary>
         public CardOrientation CardOrientation { get; set; }
 
@@ -522,6 +528,7 @@ namespace NPIC_CARD_APP.Services
             SqlTrustServerCertificate = true;
             SqlQuery = "";
             RfidCsvPath = "";
+            DashboardScanTag = "";
             MobileLinkEnabled = false;
             MobileLinkPort = 8765;
             MobileLinkTokenProtected = "";
