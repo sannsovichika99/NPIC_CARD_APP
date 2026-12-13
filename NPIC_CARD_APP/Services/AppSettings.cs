@@ -435,6 +435,12 @@ namespace NPIC_CARD_APP.Services
         /// <summary>The tag the Student Dashboard adds to each student found by a scan ("" = none chosen yet).</summary>
         public string DashboardScanTag { get; set; }
 
+        /// <summary>
+        /// Export → Student list with RFID: the SQL filter used last (<c>RFID IS NOT NULL AND Female = true</c>), offered again
+        /// next time. "" = none written yet.
+        /// </summary>
+        public string StudentExportFilter { get; set; }
+
         /// <summary>Card direction in the tray pocket. The PVC tray holds the card upright (vertical).</summary>
         public CardOrientation CardOrientation { get; set; }
 
@@ -529,6 +535,7 @@ namespace NPIC_CARD_APP.Services
             SqlQuery = "";
             RfidCsvPath = "";
             DashboardScanTag = "";
+            StudentExportFilter = "";
             MobileLinkEnabled = false;
             MobileLinkPort = 8765;
             MobileLinkTokenProtected = "";

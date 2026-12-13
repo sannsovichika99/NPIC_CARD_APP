@@ -280,6 +280,7 @@
     <Compile Include="StudentListView.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="StudentRfidExport.cs" />
     <Compile Include="HelpForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -311,6 +312,7 @@
     <Compile Include="Services\OneDriveOnline.cs" />
     <Compile Include="Services\OneDrivePhotoSync.cs" />
     <Compile Include="Services\PrintHistory.cs" />
+    <Compile Include="Services\StudentExportHistory.cs" />
     <Compile Include="Services\RfidCardWriter.cs" />
     <Compile Include="Services\RfidSearch.cs" />
     <Compile Include="Services\StudentTags.cs" />

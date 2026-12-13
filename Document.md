@@ -34,6 +34,10 @@ This version adds Scan & Send Photo, so a student can send their photo from any 
 * RFID Cards: to save a new card, choose "Loaded students without a card", select the student and tap the card. Card Studio asks first, and the register row is copied to paste in the sheet
 * RFID Cards: Copy Register Row (Ctrl+Shift+C) copies the register row of the selected cards, one line per card. Students not in the loaded list get only their ID, names and gen_no
 * Print Back…: "Start printing without messages" sends every tray load straight away, with no printer check and no "Tray load n of m" message. The choice is remembered
+* Student Dashboard: Export to Excel… is now an Export menu: Chart numbers (.xlsx)… (Ctrl+S), as before, and Student list with RFID (.xlsx)… (Ctrl+Shift+H)
+* Student List and Student Dashboard: Export → Student list with RFID (.xlsx)… (Ctrl+Shift+H) saves the students shown (after the search and filters) as an Excel workbook with RFID, NPIC-ID, Name (Khmer), Name (English), Gender and DOB, with a filter on every column
+* Student list with RFID: before saving, a SQL filter chooses which students to export, e.g. RFID IS NOT NULL, RFID IS NULL or RFID IS NOT NULL AND Female = true ORDER BY name_en. The columns of the list, RFID, HasRfid, HasPhoto, Paid, Printed, Male and Female can be used, the number of matching students is shown while typing, and the filter is remembered for next time. Export All… exports every student shown
+* Each Student list with RFID export is written to student-export-history.csv in the workspace data folder, with the date, file, number of students and of RFID cards, where it was made, the filters, search and SQL filter, user and PC
 * Khmer translations for all of the above
 
 ## Change

@@ -397,8 +397,8 @@
             A("Last read at {0}", "អានចុងក្រោយនៅម៉ោង {0}");
             // Export button of the student list
             A("Export", "នាំចេញ");
-            A("Save or copy the students shown: Excel workbook (Ctrl+S), CSV file or the clipboard",
-                "រក្សាទុក ឬចម្លងនិស្សិតដែលបានបង្ហាញ៖ ឯកសារ Excel (Ctrl+S) ឯកសារ CSV ឬក្ដារតម្បៀតខ្ទាស់");
+            A("Save or copy the students shown: Excel workbook (Ctrl+S), CSV file, student list with RFID (Ctrl+Shift+H) or the clipboard",
+                "រក្សាទុក ឬចម្លងនិស្សិតដែលបានបង្ហាញ៖ ឯកសារ Excel (Ctrl+S) ឯកសារ CSV បញ្ជីនិស្សិតជាមួយ RFID (Ctrl+Shift+H) ឬក្ដារតម្បៀតខ្ទាស់");
             A("{0} students shown", "បង្ហាញនិស្សិត {0} នាក់");
             A("Excel workbook (.xlsx)…", "ឯកសារ Excel (.xlsx)…");
             A("A formatted workbook with a filter on every column", "ឯកសារដែលមានទម្រង់ និងតម្រងលើគ្រប់ជួរឈរ");
@@ -519,6 +519,38 @@
             A("Tag “{0}” added.", "បានបន្ថែមស្លាក “{0}”។");
             A("Already has the tag “{0}”.", "មានស្លាក “{0}” រួចហើយ។");
             A("The tag “{0}” could not be saved: {1}", "មិនអាចរក្សាទុកស្លាក “{0}” បានទេ៖ {1}");
+            // Dashboard: Export Students… (RFID, NPIC-ID, names, gender, DOB) and its history
+            A("Chart numbers (.xlsx)…", "លេខនៃក្រាហ្វិក (.xlsx)…");
+            A("Student list with RFID (.xlsx)…", "បញ្ជីនិស្សិតជាមួយ RFID (.xlsx)…");
+            A("Save the numbers of every chart (Ctrl+S) or the students shown (Ctrl+Shift+H) as an Excel workbook",
+                "រក្សាទុកលេខនៃក្រាហ្វិកនីមួយៗ (Ctrl+S) ឬនិស្សិតដែលបង្ហាញ (Ctrl+Shift+H) ជាឯកសារ Excel");
+            A("Export students", "នាំចេញនិស្សិត");
+            A("Save the students shown (RFID, NPIC-ID, names, gender, date of birth) as an Excel workbook (Ctrl+Shift+H)",
+                "រក្សាទុកនិស្សិតដែលបង្ហាញ (RFID អត្តលេខ ឈ្មោះ ភេទ ថ្ងៃខែឆ្នាំកំណើត) ជាឯកសារ Excel (Ctrl+Shift+H)");
+            A("{0} students are saved to:\n{1}", "បានរក្សាទុកនិស្សិត {0} នាក់ទៅ៖\n{1}");
+            A("The RFID file could not be read, so the RFID column is empty:\n{0}", "មិនអាចអានឯកសារ RFID បានទេ ដូច្នេះជួរឈរ RFID ទទេ៖\n{0}");
+            A("The export is written in the history:\n{0}", "ការនាំចេញត្រូវបានកត់ត្រាក្នុងប្រវត្តិ៖\n{0}");
+            A("The export history could not be saved:\n{0}", "មិនអាចរក្សាទុកប្រវត្តិនាំចេញបានទេ៖\n{0}");
+            // Export → Student list with RFID: the SQL filter before saving
+            A("Filter the export", "តម្រងការនាំចេញ");
+            A("Choose and sort the students to export with SQL: WHERE … ORDER BY …",
+                "ជ្រើសរើស និងតម្រៀបនិស្សិតដែលត្រូវនាំចេញដោយ SQL៖ WHERE … ORDER BY …");
+            A("Text in 'quotes', dates as '2005-01-31', names with - or spaces in [brackets]. " +
+              "Use = <> < > <= >= AND OR NOT, IN ('a', 'b'), BETWEEN 1 AND 5, IS NULL (empty), " +
+              "LIKE 'A%' (starts with A), '%A' (ends with A), '%A%' (contains A). " +
+              "RFID IS NOT NULL keeps the students with a card number in the RFID file, RFID IS NULL the ones without. " +
+              "It runs on the students shown: nothing is sent to a database. Leave it empty, or click Export All, " +
+              "to export every student shown. Ctrl+Enter exports.",
+                "អក្សរក្នុង 'សញ្ញាសម្រង់' កាលបរិច្ឆេទជា '2005-01-31' ឈ្មោះដែលមាន - ឬដកឃ្លាក្នុង [វង់ក្រចក]។ " +
+                "ប្រើ = <> < > <= >= AND OR NOT, IN ('a', 'b'), BETWEEN 1 AND 5, IS NULL (ទទេ), " +
+                "LIKE 'A%' (ចាប់ផ្តើមដោយ A), '%A' (បញ្ចប់ដោយ A), '%A%' (មាន A)។ " +
+                "RFID IS NOT NULL រក្សាទុកនិស្សិតដែលមានលេខកាតក្នុងឯកសារ RFID ហើយ RFID IS NULL សម្រាប់អ្នកដែលគ្មាន។ " +
+                "វាដំណើរការលើនិស្សិតដែលបង្ហាញ៖ គ្មានអ្វីត្រូវបានផ្ញើទៅមូលដ្ឋានទិន្នន័យទេ។ ទុកវាទទេ ឬចុច នាំចេញទាំងអស់ " +
+                "ដើម្បីនាំចេញនិស្សិតទាំងអស់ដែលបង្ហាញ។ Ctrl+Enter ដើម្បីនាំចេញ។");
+            A("Export All…", "នាំចេញទាំងអស់…");
+            A("No student matches the filter:\n{0}", "គ្មាននិស្សិតណាត្រូវនឹងតម្រងទេ៖\n{0}");
+            A("The RFID card number in the RFID file (IS NULL = no card)", "លេខកាត RFID ក្នុងឯកសារ RFID (IS NULL = គ្មានកាត)");
+            A("The RFID file has a card number for the student", "ឯកសារ RFID មានលេខកាតរបស់និស្សិត");
         }
     }
 }

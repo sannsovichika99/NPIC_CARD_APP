@@ -30,19 +30,23 @@ namespace NPIC_CARD_APP
         private readonly List<string> _examples;
         private readonly Timer _checkTimer = new Timer { Interval = 350 };
 
-        /// <param name="global">The main window's SQL Data Filter (the whole app's student list), not the PDF Designer's data.</param>
-        private PdfSqlFilterForm(string initial, IList<Student> source, IList<SqlFilterColumn> computed, bool global)
+        /// <summary>What the filter is for: the PDF Designer's data, the main window's SQL Data Filter, or an export.</summary>
+        private enum Mode { Pdf, Global, Export }
+
+        private PdfSqlFilterForm(string initial, IList<Student> source, IList<SqlFilterColumn> computed, Mode mode)
         {
+            bool global = mode == Mode.Global, export = mode == Mode.Export;
             _source = source;
             _computed = computed;
             _columns = StudentSqlFilter.DescribeColumns(source, computed);
             _examples = Examples(_columns);
 
-            Text = global ? "SQL Data Filter" : "SQL filter";
+            Text = global ? "SQL Data Filter" : export ? "Filter the export" : "SQL filter";
             Subtitle = global ? "Choose and sort the students the whole app works with: WHERE … ORDER BY …"
+                     : export ? "Choose and sort the students to export with SQL: WHERE … ORDER BY …"
                               : "Choose and sort the records with SQL: WHERE … ORDER BY …";
             Glyph = Theme.IcoDatabase;
-            DimOwner = global;  // the designer behind already dims the main window
+            DimOwner = mode != Mode.Pdf;  // the designer behind already dims the main window
             Size = new Size(920, 600);
             MinimumSize = new Size(700, 460);
             Font = new Font(CardFonts.UI, 9.75f);
@@ -84,6 +88,13 @@ namespace NPIC_CARD_APP
                       "It runs on the loaded student list: nothing is sent to a database. Search, Gallery, previews, PDF, " +
                       "RFID and the phone app then see only these students, also for the next list loaded, until it is turned off. " +
                       "Ctrl+Enter applies."
+                    : export
+                    ? "Text in 'quotes', dates as '2005-01-31', names with - or spaces in [brackets]. " +
+                      "Use = <> < > <= >= AND OR NOT, IN ('a', 'b'), BETWEEN 1 AND 5, IS NULL (empty), " +
+                      "LIKE 'A%' (starts with A), '%A' (ends with A), '%A%' (contains A). " +
+                      "RFID IS NOT NULL keeps the students with a card number in the RFID file, RFID IS NULL the ones without. " +
+                      "It runs on the students shown: nothing is sent to a database. Leave it empty, or click Export All, " +
+                      "to export every student shown. Ctrl+Enter exports."
                     : "Text in 'quotes', dates as '2005-01-31', names with - or spaces in [brackets]. " +
                       "Use = <> < > <= >= AND OR NOT, IN ('a', 'b'), BETWEEN 1 AND 5, IS NULL (empty), " +
                       "LIKE 'A%' (starts with A), '%A' (ends with A), '%A%' (contains A). " +
@@ -165,9 +176,9 @@ namespace NPIC_CARD_APP
 
             // ---- Footer ----
             var footer = ModalUi.Footer();
-            Button apply = ModalUi.Button("Apply filter", PillKind.Primary, (s, e) => ApplyAndClose());
+            Button apply = ModalUi.Button(export ? "Export…" : "Apply filter", PillKind.Primary, (s, e) => ApplyAndClose());
             Button cancel = ModalUi.Button("Cancel", PillKind.Secondary, (s, e) => DialogResult = DialogResult.Cancel);
-            Button clear = ModalUi.Button("Clear filter", PillKind.Secondary, (s, e) =>
+            Button clear = ModalUi.Button(export ? "Export All…" : "Clear filter", PillKind.Secondary, (s, e) =>
             {
                 Result = "";
                 DialogResult = DialogResult.OK;
@@ -195,7 +206,17 @@ namespace NPIC_CARD_APP
         /// </summary>
         public static string Ask(IWin32Window owner, string initial, IList<Student> source, IList<SqlFilterColumn> computed)
         {
-            using (var form = new PdfSqlFilterForm(initial, source, computed, false))
+            using (var form = new PdfSqlFilterForm(initial, source, computed, Mode.Pdf))
+                return form.ShowDialog(owner) == DialogResult.OK ? form.Result : null;
+        }
+
+        /// <summary>
+        /// The same editor before an export (Export → Student list with RFID): chooses the students of
+        /// <paramref name="source"/> to export. Returns the SQL to use, "" to export them all, or null when cancelled.
+        /// </summary>
+        public static string AskExport(IWin32Window owner, string initial, IList<Student> source, IList<SqlFilterColumn> computed)
+        {
+            using (var form = new PdfSqlFilterForm(initial, source, computed, Mode.Export))
                 return form.ShowDialog(owner) == DialogResult.OK ? form.Result : null;
         }
 
@@ -205,7 +226,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         public static string AskGlobal(IWin32Window owner, string initial, IList<Student> loaded, IList<SqlFilterColumn> computed)
         {
-            using (var form = new PdfSqlFilterForm(initial, loaded, computed, true))
+            using (var form = new PdfSqlFilterForm(initial, loaded, computed, Mode.Global))
                 return form.ShowDialog(owner) == DialogResult.OK ? form.Result : null;
         }
 
@@ -526,6 +547,20 @@ namespace NPIC_CARD_APP
                                 gen = col(StudentColumns.Generation), dob = col(StudentColumns.DateOfBirth), fee = col(StudentColumns.FeeStatus),
                                 degree = col(StudentColumns.Degree);
             string sortBy = nameEn != null ? nameEn.SqlName : id != null ? id.SqlName : StudentSqlFilter.RowNo;
+
+            // Export → Student list with RFID offers the RFID card number (RFID) and HasRfid.
+            SqlFilterColumnInfo rfid = col("RFID");
+            if (rfid != null)
+            {
+                list.Add("RFID IS NOT NULL ORDER BY " + sortBy);
+                list.Add("RFID IS NULL");
+                list.Add("RFID IS NOT NULL AND Female = true");
+                if (gen != null)
+                    list.Add("RFID IS NOT NULL AND " + gen.SqlName + " = " +
+                             (gen.Kind == "number" ? gen.Sample : StudentSqlFilter.Literal(gen.Sample)));
+                if (dob != null && dob.Kind == "date") list.Add("RFID IS NOT NULL AND " + dob.SqlName + " >= '2005-01-01' ORDER BY " + dob.SqlName);
+                list.Add("HasRfid = true AND HasPhoto = false");
+            }
 
             if (fee != null) list.Add("Paid = true AND HasPhoto = true ORDER BY " + sortBy);
             list.Add("HasPhoto = true AND Printed = false");

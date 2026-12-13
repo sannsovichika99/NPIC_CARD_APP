@@ -127,8 +127,13 @@ namespace NPIC_CARD_APP
             filters.Controls.Add(ModalUi.ToolButton("Show Everyone", (s, e) => ClearFilters()));
             filters.Controls.Add(ModalUi.ToolButton("Refresh", (s, e) => Reload()));
 
-            _btnExport = ModalUi.Button("Export to Excel…", PillKind.Primary, (s, e) => ExportExcel());
-            _btnExport.Margin = new Padding(8, 2, Theme.ShadowPad, 0);
+            // Export ▾: the chart numbers (Ctrl+S) or the student list (Ctrl+Shift+H), like the Export button of the Student List.
+            var export = ModalUi.Button("Export", PillKind.Primary, (s, e) => ShowExportMenu());
+            export.Glyph = IcoExport;
+            export.DropDown = true;
+            export.MinimumSize = new Size(118, 38);
+            export.Margin = new Padding(8, 2, Theme.ShadowPad, 0);
+            _btnExport = export;
             var actions = new FlowLayoutPanel
             {
                 Dock = DockStyle.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false,
@@ -176,7 +181,7 @@ namespace NPIC_CARD_APP
 
             var tip = new ToolTip();
             tip.SetTip(_segSource, "Loaded list: the students loaded in the main window  ·  All Excel files: every Excel file of the Excel folder as one list");
-            tip.SetTip(_btnExport, "Save the numbers of every chart as an Excel workbook, one sheet per chart (Ctrl+S)");
+            tip.SetTip(_btnExport, "Save the numbers of every chart (Ctrl+S) or the students shown (Ctrl+Shift+H) as an Excel workbook");
             tip.SetTip(_txtFind, "Tap a student's RFID card on the reader (or type an NPIC-ID), then press Enter: " +
                                  "the student is shown with every check of the dashboard");
             tip.SetTip(_chkAutoTag, "Add the chosen tag to every student found by a card scan (or an NPIC-ID typed in Find)");
@@ -285,6 +290,7 @@ namespace NPIC_CARD_APP
             switch (keyData)
             {
                 case Keys.Control | Keys.S: ExportExcel(); return true;
+                case Keys.Control | Keys.Shift | Keys.H: ExportStudents(); return true;
                 case Keys.F5: Reload(); return true;
                 case Keys.Control | Keys.F: _txtFind.Focus(); _txtFind.SelectAll(); return true;
                 case Keys.Enter:
@@ -455,6 +461,7 @@ namespace NPIC_CARD_APP
             {
                 ContactLog.Saved -= OnContactsSaved;
                 RfidCardWriter.Saved -= OnRfidSaved;
+                if (_exportMenu != null) _exportMenu.Dispose();
             }
             base.Dispose(disposing);
         }
@@ -1150,6 +1157,56 @@ namespace NPIC_CARD_APP
         }
 
         // ===================== Export =====================
+        private const string IcoExport = "";   // Export (Segoe Fluent Icons / MDL2 Assets)
+        private ContextMenuStrip _exportMenu;
+        private DateTime _exportClosedAt = DateTime.MinValue;
+
+        /// <summary>The Export ▾ menu: the chart numbers (Ctrl+S) or the student list (Ctrl+Shift+H), both as Excel workbooks.</summary>
+        private void ShowExportMenu()
+        {
+            if (_shown.Count == 0) return;
+            // The mouse-down that closed the menu also clicks the button: let that click just close it.
+            if ((DateTime.Now - _exportClosedAt).TotalMilliseconds < 250) return;
+            if (_exportMenu != null) _exportMenu.Dispose();
+
+            ContextMenuStrip menu = _exportMenu = ThemedMenu.Create();
+            menu.Renderer = ThemedMenu.BarRenderer();
+            menu.ShowImageMargin = true;
+            menu.Padding = new Padding(2, 4, 2, 6);
+            var icons = new List<Image>();
+            menu.Disposed += (s, e) => { foreach (Image i in icons) i.Dispose(); };
+
+            menu.Items.Add(ThemedMenu.Header(Lang.F("{0} students shown", _shown.Count.ToString("N0")).ToUpper()));
+            menu.Items.Add(ExportItem(icons, Theme.IcoChart, "Chart numbers (.xlsx)…", "Ctrl+S",
+                "Save the numbers of every chart as an Excel workbook, one sheet per chart (Ctrl+S)", ExportExcel));
+            menu.Items.Add(ExportItem(icons, StudentFileKind.Excel.Glyph, "Student list with RFID (.xlsx)…", "Ctrl+Shift+H",
+                "Save the students shown (RFID, NPIC-ID, names, gender, date of birth) as an Excel workbook (Ctrl+Shift+H)", ExportStudents));
+            menu.Closed += (s, e) =>
+            {
+                if (e.CloseReason == ToolStripDropDownCloseReason.AppClicked) _exportClosedAt = DateTime.Now;
+            };
+            menu.Show(_btnExport, new Point(_btnExport.Width, _btnExport.Height + 4), ToolStripDropDownDirection.BelowLeft);
+        }
+
+        private ToolStripMenuItem ExportItem(List<Image> icons, string glyph, string text, string shortcut, string tip, Action action)
+        {
+            ToolStripMenuItem item = ThemedMenu.Item(Lang.T(text), action);
+            item.ShortcutKeyDisplayString = shortcut;
+            item.ToolTipText = Lang.T(tip);
+            item.Padding = new Padding(0, 4, 0, 4);
+            if (Theme.IconFamily != null)
+            {
+                int size = (int)Math.Round(16 * DeviceDpi / 96f);
+                var bmp = new Bitmap(size, size);
+                using (Graphics g = Graphics.FromImage(bmp))
+                    Theme.DrawIcon(g, glyph, size * 0.9f, Theme.TextSoft, new RectangleF(0, 0, size, size));
+                icons.Add(bmp);
+                item.Image = bmp;
+                item.ImageScaling = ToolStripItemImageScaling.None;
+            }
+            return item;
+        }
+
         private void ExportExcel()
         {
             if (!_btnExport.Enabled) return;
@@ -1275,6 +1332,22 @@ namespace NPIC_CARD_APP
                 sheet.Add(new object[] { item.Label, (int)item.Total, total <= 0 ? 0.0 : item.Total / total });
             if (chart.Items.Count == 0) sheet.Add(new object[] { chart.EmptyText, 0, 0.0 });
             return sheet;
+        }
+
+        // ===================== Export Students =====================
+        /// <summary>
+        /// Export → Student list with RFID (.xlsx)… (Ctrl+Shift+H): the students shown (source + faculty / generation filters) with
+        /// RFID, NPIC-ID, names, gender and DOB; written to the export history (<see cref="StudentRfidExport"/>).
+        /// </summary>
+        private void ExportStudents()
+        {
+            if (!_btnExport.Enabled || _shown.Count == 0) return;
+            StudentRfidExport.Run(this, _settings, _shown.Select(r => r.Student).ToList(), new StudentExportScope
+            {
+                Source = _source == Source.Loaded ? "Dashboard · Loaded list" : "Dashboard · All Excel files",
+                Faculty = FilterValue(_cboFaculty) ?? "",
+                Generation = FilterValue(_cboGeneration) ?? ""
+            }, Caption);
         }
 
         // ===================== Helpers =====================

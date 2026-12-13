@@ -330,6 +330,7 @@ namespace NPIC_CARD_APP
             {
                 case Keys.Control | Keys.F: _txtSearch.Focus(); _txtSearch.SelectAll(); return true;
                 case Keys.Control | Keys.S: ExportExcel(); return true;
+                case Keys.Control | Keys.Shift | Keys.H: ExportStudents(); return true;
                 case Keys.F5: RefreshByUser(); return true;
                 case Keys.Enter:
                     if (_grid.Focused) { OpenCurrent(); return true; }
@@ -967,7 +968,7 @@ namespace NPIC_CARD_APP
             b.DropDown = true;
             b.MinimumSize = new Size(118, 38);
             b.Margin = new Padding(6, 0, 0, 0);
-            tip.SetTip(b, "Save or copy the students shown: Excel workbook (Ctrl+S), CSV file or the clipboard");
+            tip.SetTip(b, "Save or copy the students shown: Excel workbook (Ctrl+S), CSV file, student list with RFID (Ctrl+Shift+H) or the clipboard");
             _copiedTimer.Tick += (s, e) =>
             {
                 _copiedTimer.Stop();
@@ -997,6 +998,8 @@ namespace NPIC_CARD_APP
                 "A formatted workbook with a filter on every column", ExportExcel));
             menu.Items.Add(ExportItem(icons, Theme.IcoDocument, "CSV file (.csv)…", null,
                 "Plain text with commas, for other programs; Khmer is kept (UTF-8)", ExportCsv));
+            menu.Items.Add(ExportItem(icons, StudentFileKind.Excel.Glyph, "Student list with RFID (.xlsx)…", "Ctrl+Shift+H",
+                "Save the students shown (RFID, NPIC-ID, names, gender, date of birth) as an Excel workbook (Ctrl+Shift+H)", ExportStudents));
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(ExportItem(icons, IcoCopy, "Copy to the clipboard", null,
                 "Paste the table straight into Excel, Google Sheets or Word", CopyRows));
@@ -1066,6 +1069,24 @@ namespace NPIC_CARD_APP
 
             if (SaveFile(path, () => ReportExcelWriter.Write(path, new List<ReportSheet> { sheet })))
                 OfferToOpen(path, "Is Excel, or another program for .xlsx files, installed?");
+        }
+
+        /// <summary>
+        /// Export → Student list with RFID (.xlsx)… (Ctrl+Shift+H): the rows shown, in the sort order, with RFID, NPIC-ID, names, gender
+        /// and DOB; written to the export history (<see cref="StudentRfidExport"/>).
+        /// </summary>
+        private void ExportStudents()
+        {
+            if (_shown.Count == 0) return;
+            string tag = TagFilter();
+            StudentRfidExport.Run(this, _settings, _shown.Select(r => r.Student).ToList(), new StudentExportScope
+            {
+                Source = "Student List",
+                Faculty = FilterValue(_cboFaculty) ?? "",
+                Generation = FilterValue(_cboGeneration) ?? "",
+                Tag = tag == null ? "" : tag.Length == 0 ? NoTag : tag,
+                Search = _txtSearch.Text.Trim()
+            }, Caption);
         }
 
         /// <summary>CSV with a header row, UTF-8 with BOM (Excel then shows the Khmer names), "Yes" / "No" for photo and printed.</summary>
