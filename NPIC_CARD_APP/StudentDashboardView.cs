@@ -1180,7 +1180,7 @@ namespace NPIC_CARD_APP
             menu.Items.Add(ExportItem(icons, Theme.IcoChart, "Chart numbers (.xlsx)…", "Ctrl+S",
                 "Save the numbers of every chart as an Excel workbook, one sheet per chart (Ctrl+S)", ExportExcel));
             menu.Items.Add(ExportItem(icons, StudentFileKind.Excel.Glyph, "Student list with RFID (.xlsx)…", "Ctrl+Shift+H",
-                "Save the students shown (RFID, NPIC-ID, names, gender, date of birth) as an Excel workbook (Ctrl+Shift+H)", ExportStudents));
+                "Save the students shown (RFID, NPIC-ID, names, gender, date of birth, start date, end date) as an Excel workbook (Ctrl+Shift+H)", ExportStudents));
             menu.Closed += (s, e) =>
             {
                 if (e.CloseReason == ToolStripDropDownCloseReason.AppClicked) _exportClosedAt = DateTime.Now;
@@ -1337,7 +1337,7 @@ namespace NPIC_CARD_APP
         // ===================== Export Students =====================
         /// <summary>
         /// Export → Student list with RFID (.xlsx)… (Ctrl+Shift+H): the students shown (source + faculty / generation filters) with
-        /// RFID, NPIC-ID, names, gender and DOB; written to the export history (<see cref="StudentRfidExport"/>).
+        /// RFID, NPIC-ID, names, gender, DOB, start date and end date; written to the export history (<see cref="StudentRfidExport"/>).
         /// </summary>
         private void ExportStudents()
         {

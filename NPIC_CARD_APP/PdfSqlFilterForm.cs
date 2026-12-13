@@ -562,6 +562,16 @@ namespace NPIC_CARD_APP
                 list.Add("HasRfid = true AND HasPhoto = false");
             }
 
+            // StartDate / EndDate (GlobalDataFilter): start_date / end_date as dates.
+            if (col("StartDate") != null && col("EndDate") != null)
+            {
+                string today = DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+                list.Add((rfid != null ? "RFID IS NOT NULL AND " : "") +
+                         "StartDate <= '" + today + "' AND EndDate >= '" + today + "' ORDER BY EndDate");
+                list.Add("EndDate < '" + today + "' ORDER BY EndDate");
+                list.Add("StartDate IS NULL OR EndDate IS NULL");
+            }
+
             if (fee != null) list.Add("Paid = true AND HasPhoto = true ORDER BY " + sortBy);
             list.Add("HasPhoto = true AND Printed = false");
             list.Add("HasPhoto = false ORDER BY " + sortBy);

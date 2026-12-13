@@ -22,10 +22,13 @@ namespace NPIC_CARD_APP
 
     /// <summary>
     /// Export → Student list with RFID (.xlsx)… of the Student List and the Student Dashboard: the students given, in that order,
-    /// as a workbook with RFID, NPIC-ID, Name (Khmer), Name (English), Gender and DOB (header on row 1, a filter on every
+    /// as a workbook (sheet "Students") with RFID, NPIC-ID, Name(Khmer), Name(English), Gender (Male / Female), DOB, StartDate
+    /// and EndDate (sheet name, header and gender in English in any app language; the header on row 1, a filter on every
     /// column, every value as text so card numbers and NPIC-IDs keep their leading zeros). The RFID card number comes from
     /// the RFID file. Before saving, a SQL filter (<see cref="PdfSqlFilterForm.AskExport"/>) chooses which of them to export,
-    /// with the RFID card number (RFID) and HasRfid as extra columns: <c>RFID IS NOT NULL AND Female = true</c>.
+    /// with the RFID card number (RFID) and HasRfid as extra columns besides those of <see cref="GlobalDataFilter.Columns"/>
+    /// (HasPhoto…, StartDate / EndDate):
+    /// <c>RFID IS NOT NULL AND Female = true AND EndDate >= '2026-12-31'</c>.
     /// Each export is written to <see cref="StudentExportHistory"/> (student-export-history.csv), with its filter.
     /// </summary>
     internal static class StudentRfidExport
@@ -56,8 +59,7 @@ namespace NPIC_CARD_APP
             // ---- Filter: a SQL condition on the students given (RFID IS NOT NULL AND Female = true…), "" = all ----
             List<SqlFilterColumn> computed = new GlobalDataFilter(settings).Columns(students);
             computed.Insert(0, new SqlFilterColumn("RFID", typeof(string), "The RFID card number in the RFID file (IS NULL = no card)", s => rfidOfStudent(s)));
-            computed.Insert(1, new SqlFilterColumn("HasRfid", typeof(bool), "The RFID file has a card number for the student", s => rfidOfStudent(s).Length > 0));
-            string filter = PdfSqlFilterForm.AskExport(form, settings.StudentExportFilter, students, computed);
+            computed.Insert(1, new SqlFilterColumn("HasRfid", typeof(bool), "The RFID file has a card number for the student", s => rfidOfStudent(s).Length > 0));            string filter = PdfSqlFilterForm.AskExport(form, settings.StudentExportFilter, students, computed);
             if (filter == null) return;
             filter = filter.Trim();
             if (filter.Length > 0)
@@ -91,15 +93,17 @@ namespace NPIC_CARD_APP
                 path = dlg.FileName;
             }
 
-            var sheet = new ReportSheet { Name = Lang.T("Students"), AutoFilter = true };
-            sheet.Header.AddRange(new[] { "RFID", "NPIC-ID", Lang.T("Name (Khmer)"), Lang.T("Name (English)"), Lang.T("Gender"), "DOB" });
-            sheet.Widths.AddRange(new double[] { 16, 14, 28, 28, 10, 14 });
+            // Sheet name, header and gender always in English (not translated), whatever the app's language.
+            var sheet = new ReportSheet { Name = "Students", AutoFilter = true };
+            sheet.Header.AddRange(new[] { "RFID", "NPIC-ID", "Name(Khmer)", "Name(English)", "Gender", "DOB", "StartDate", "EndDate" });
+            sheet.Widths.AddRange(new double[] { 16, 14, 28, 28, 10, 14, 14, 14 });
             int withRfid = 0;
             foreach (Student s in students)
             {
                 string uid = rfidOfStudent(s);
                 if (uid.Length > 0) withRfid++;
-                sheet.Add(new object[] { uid, (s.StudentId ?? "").Trim(), (s.NameKh ?? "").Trim(), (s.NameEn ?? "").Trim(), GenderText(s), DobText(s) });
+                sheet.Add(new object[] { uid, (s.StudentId ?? "").Trim(), (s.NameKh ?? "").Trim(), (s.NameEn ?? "").Trim(), GenderText(s),
+                    DateText(s.DateOfBirth), DateText(s.StartDate), EndDateText(s) });
             }
 
             Cursor old = owner.Cursor;
@@ -153,20 +157,30 @@ namespace NPIC_CARD_APP
             }
         }
 
-        /// <summary>Male / Female in the app's language (M / Male / ប្រុស, F / Female / ស្រី); any other value as it is in the list.</summary>
+        /// <summary>Male / Female in English in any app language (M / Male / ប្រុស, F / Female / ស្រី); any other value as it is in the list.</summary>
         private static string GenderText(Student s)
         {
             string g = KhmerText.Gender(s.Gender).Trim();
-            if (g == "ប្រុស" || g == "ប") return Lang.T("Male");
-            if (g == "ស្រី" || g == "ស") return Lang.T("Female");
+            if (g == "ប្រុស" || g == "ប") return "Male";
+            if (g == "ស្រី" || g == "ស") return "Female";
             return (s.Gender ?? "").Trim();
         }
 
-        /// <summary>The date of birth as the app shows dates (29-Nov-2026); a value that is not a date, as it is.</summary>
-        private static string DobText(Student s)
+        /// <summary>A date (DOB, start date, end date) as the app shows dates (29-Nov-2026); a value that is not a date, as it is.</summary>
+        private static string DateText(string value)
         {
-            DateTime dob;
-            return KhmerText.TryParseDate(s.DateOfBirth, out dob) ? AppDate.Format(dob) : (s.DateOfBirth ?? "").Trim();
+            DateTime date;
+            return KhmerText.TryParseDate(value, out date) ? AppDate.Format(date) : (value ?? "").Trim();
+        }
+
+        /// <summary>
+        /// end_date as the app shows dates; when it is empty or not a date, start_date + 4 years (bachelor) or + 2 years
+        /// (higher diploma) (<see cref="StudentDates.End"/>); otherwise the value as it is in the list.
+        /// </summary>
+        private static string EndDateText(Student s)
+        {
+            DateTime? end = StudentDates.End(s);
+            return end.HasValue ? AppDate.Format(end.Value) : (s.ValidUntil ?? "").Trim();
         }
 
         private static bool IsFileError(Exception ex)

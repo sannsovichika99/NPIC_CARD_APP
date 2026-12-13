@@ -95,13 +95,14 @@ namespace NPIC_CARD_APP.Services
         }
 
         /// <summary>
-        /// The yes/no columns the filter offers besides the list's own (the same rules as the PDF Designer's Filter menu):
-        /// HasPhoto, Paid, Printed, FrontPrinted, Male, Female.
+        /// The columns the filter offers besides the list's own: the yes/no ones (the same rules as the PDF Designer's Filter
+        /// menu) HasPhoto, Paid, Printed, FrontPrinted, Male, Female, and StartDate / EndDate (start_date / end_date as dates,
+        /// so <c>EndDate &lt; '2026-12-31'</c> compares dates even when some values of the list are not dates).
         /// </summary>
         public List<SqlFilterColumn> Columns(IEnumerable<Student> list)
         {
             bool hasFee = FeeStatus.ListHasColumn(list ?? new Student[0]);
-            return new List<SqlFilterColumn>
+            var columns = new List<SqlFilterColumn>
             {
                 new SqlFilterColumn("HasPhoto", typeof(bool), "The photo is in the photo folder", s => HasPhoto(s)),
                 new SqlFilterColumn("Paid", typeof(bool), "fee_status is fully paid", s => hasFee && FeeStatus.IsPaid(s)),
@@ -109,6 +110,26 @@ namespace NPIC_CARD_APP.Services
                 new SqlFilterColumn("FrontPrinted", typeof(bool), "The front side is in the print history", s => IsPrinted(s, true)),
                 new SqlFilterColumn("Male", typeof(bool), "gender is male (M / ប្រុស)", s => Gender(s) == 1),
                 new SqlFilterColumn("Female", typeof(bool), "gender is female (F / ស្រី)", s => Gender(s) == 2)
+            };
+            columns.AddRange(DateColumns());
+            return columns;
+        }
+
+        /// <summary>
+        /// StartDate and EndDate: start_date / end_date as dates (<see cref="StudentDates"/>), so
+        /// <c>EndDate &lt; '2026-12-31'</c> compares dates even when some values of the list are not dates. An empty end_date
+        /// is start_date + 4 years (បរិញ្ញាបត្រ) or + 2 years (ជាន់ខ្ពស់). Also offered by the PDF Designer's SQL filter, so the
+        /// same filter text works in both.
+        /// </summary>
+        public static List<SqlFilterColumn> DateColumns()
+        {
+            return new List<SqlFilterColumn>
+            {
+                new SqlFilterColumn("StartDate", typeof(DateTime),
+                    "start_date as a date: StartDate >= '2025-01-01' (IS NULL = empty or not a date)", s => StudentDates.Start(s)),
+                new SqlFilterColumn("EndDate", typeof(DateTime),
+                    "end_date as a date; empty = start_date + 4 years (bachelor) or + 2 years (higher diploma): EndDate < '2026-12-31'",
+                    s => StudentDates.End(s))
             };
         }
 

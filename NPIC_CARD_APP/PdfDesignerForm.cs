@@ -2150,11 +2150,14 @@ namespace NPIC_CARD_APP
             return _sqlPool;
         }
 
-        /// <summary>The yes/no columns the SQL filter offers besides the data's own: the same rules as the Filter menu.</summary>
+        /// <summary>
+        /// The columns the SQL filter offers besides the data's own: the yes/no ones (the same rules as the Filter menu) and
+        /// StartDate / EndDate (<see cref="GlobalDataFilter.DateColumns"/>, as in Data › SQL Data Filter…).
+        /// </summary>
         private List<SqlFilterColumn> SqlColumns()
         {
             bool hasFee = FeeStatus.ListHasColumn(SourceRecords);
-            return new List<SqlFilterColumn>
+            var columns = new List<SqlFilterColumn>
             {
                 new SqlFilterColumn("HasPhoto", typeof(bool), "The photo is in the photo folder", s => HasPhoto(s)),
                 new SqlFilterColumn("Paid", typeof(bool), "fee_status is fully paid", s => hasFee && FeeStatus.IsPaid(s)),
@@ -2163,6 +2166,8 @@ namespace NPIC_CARD_APP
                 new SqlFilterColumn("Male", typeof(bool), "gender is male (M / ប្រុស)", s => GenderOf(s) == GenderFilter.Male),
                 new SqlFilterColumn("Female", typeof(bool), "gender is female (F / ស្រី)", s => GenderOf(s) == GenderFilter.Female)
             };
+            columns.AddRange(GlobalDataFilter.DateColumns());
+            return columns;
         }
 
         /// <summary>Data ▾ › SQL filter…: write or change the SQL filter.</summary>

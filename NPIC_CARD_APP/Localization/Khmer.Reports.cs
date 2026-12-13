@@ -525,8 +525,8 @@
             A("Save the numbers of every chart (Ctrl+S) or the students shown (Ctrl+Shift+H) as an Excel workbook",
                 "រក្សាទុកលេខនៃក្រាហ្វិកនីមួយៗ (Ctrl+S) ឬនិស្សិតដែលបង្ហាញ (Ctrl+Shift+H) ជាឯកសារ Excel");
             A("Export students", "នាំចេញនិស្សិត");
-            A("Save the students shown (RFID, NPIC-ID, names, gender, date of birth) as an Excel workbook (Ctrl+Shift+H)",
-                "រក្សាទុកនិស្សិតដែលបង្ហាញ (RFID អត្តលេខ ឈ្មោះ ភេទ ថ្ងៃខែឆ្នាំកំណើត) ជាឯកសារ Excel (Ctrl+Shift+H)");
+            A("Save the students shown (RFID, NPIC-ID, names, gender, date of birth, start date, end date) as an Excel workbook (Ctrl+Shift+H)",
+                "រក្សាទុកនិស្សិតដែលបង្ហាញ (RFID អត្តលេខ ឈ្មោះ ភេទ ថ្ងៃខែឆ្នាំកំណើត ថ្ងៃចាប់ផ្ដើម ថ្ងៃបញ្ចប់) ជាឯកសារ Excel (Ctrl+Shift+H)");
             A("{0} students are saved to:\n{1}", "បានរក្សាទុកនិស្សិត {0} នាក់ទៅ៖\n{1}");
             A("The RFID file could not be read, so the RFID column is empty:\n{0}", "មិនអាចអានឯកសារ RFID បានទេ ដូច្នេះជួរឈរ RFID ទទេ៖\n{0}");
             A("The export is written in the history:\n{0}", "ការនាំចេញត្រូវបានកត់ត្រាក្នុងប្រវត្តិ៖\n{0}");
@@ -551,6 +551,10 @@
             A("No student matches the filter:\n{0}", "គ្មាននិស្សិតណាត្រូវនឹងតម្រងទេ៖\n{0}");
             A("The RFID card number in the RFID file (IS NULL = no card)", "លេខកាត RFID ក្នុងឯកសារ RFID (IS NULL = គ្មានកាត)");
             A("The RFID file has a card number for the student", "ឯកសារ RFID មានលេខកាតរបស់និស្សិត");
+            A("start_date as a date: StartDate >= '2025-01-01' (IS NULL = empty or not a date)",
+                "start_date ជាកាលបរិច្ឆេទ៖ StartDate >= '2025-01-01' (IS NULL = ទទេ ឬមិនមែនជាកាលបរិច្ឆេទ)");
+            A("end_date as a date; empty = start_date + 4 years (bachelor) or + 2 years (higher diploma): EndDate < '2026-12-31'",
+                "end_date ជាកាលបរិច្ឆេទ; ទទេ = start_date + 4 ឆ្នាំ (បរិញ្ញាបត្រ) ឬ + 2 ឆ្នាំ (ជាន់ខ្ពស់)៖ EndDate < '2026-12-31'");
         }
     }
 }

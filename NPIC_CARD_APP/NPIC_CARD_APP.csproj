@@ -293,6 +293,7 @@
     <Compile Include="Services\FeeStatus.cs" />
     <Compile Include="Services\StudentSqlFilter.cs" />
     <Compile Include="Services\GlobalDataFilter.cs" />
+    <Compile Include="Services\StudentDates.cs" />
     <Compile Include="Services\SqlScriptStore.cs" />
     <Compile Include="Services\SqlScriptSamples.cs" />
     <Compile Include="Services\DataWorkspace.cs" />
