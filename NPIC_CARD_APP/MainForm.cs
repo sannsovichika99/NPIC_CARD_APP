@@ -3645,22 +3645,30 @@ namespace NPIC_CARD_APP
 
             string slotReason;
             int perLoadMany = printer.CardsPerLoad(AppSettings.MaxSlots, out slotReason);
-            int copies;
+            int copies, chosenPerLoad;
             bool noPrompt;
             using (var dlg = new PrintBackForm(_settings, Math.Max(1, SelectedStudents().Count), perLoadMany))
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 copies = dlg.Copies;
                 noPrompt = dlg.NoPrompt;
+                chosenPerLoad = dlg.PerLoad;
             }
-            if (_settings.PrintBackNoPrompt != noPrompt)
+            if (_settings.PrintBackNoPrompt != noPrompt || _settings.PrintBackPerLoad != chosenPerLoad)
             {
-                _settings.PrintBackNoPrompt = noPrompt;   // remembered for the next Print Back…
+                _settings.PrintBackNoPrompt = noPrompt;           // both remembered for the next Print Back…
+                _settings.PrintBackPerLoad = chosenPerLoad;
                 SaveSettings(false);
             }
             if (!noPrompt && !ConfirmPrinterReady(printer)) return;   // "Start printing without messages" skips the printer check too
 
-            int perLoad = printer.CardsPerLoad(copies, out slotReason);
+            int perLoad;
+            if (chosenPerLoad > 0)
+            {
+                perLoad = chosenPerLoad;   // "Cards per tray load" in the popup: slots 1 … n only, the others stay empty
+                slotReason = null;
+            }
+            else perLoad = printer.CardsPerLoad(copies, out slotReason);
             int totalLoads = (copies + perLoad - 1) / perLoad;
             const string side = "BACK";
 

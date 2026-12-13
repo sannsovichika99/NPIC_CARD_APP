@@ -423,6 +423,9 @@ namespace NPIC_CARD_APP.Services
         /// <summary>Print Back… sends every tray load straight away: no printer check warning, no "Tray load n of m" message before each load.</summary>
         public bool PrintBackNoPrompt { get; set; }
 
+        /// <summary>Print Back…: cards per tray load (1 … 4), or 0 = as Print setup's Slot mode (Auto: every usable slot).</summary>
+        public int PrintBackPerLoad { get; set; }
+
         /// <summary>
         /// True = no "Tag the printed cards" offer after printing (turned off in that offer, back on in Student Tags).
         /// False (default) = offered once per student and session, right after their card is printed.
