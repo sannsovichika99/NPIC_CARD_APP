@@ -241,6 +241,7 @@ namespace NPIC_CARD_APP
             A("Search ID, name, tag, RFID… (Ctrl+F)", "ស្វែងរកអត្តលេខ ឈ្មោះ ស្លាក RFID… (Ctrl+F)");
             A("Show", "បង្ហាញ");
             A("Printed students", "និស្សិតដែលបានបោះពុម្ព");
+            A("Printed today", "បានបោះពុម្ពថ្ងៃនេះ");
             A("Loaded students", "និស្សិតដែលបានផ្ទុក");
             A("Tagged students", "និស្សិតដែលមានស្លាក");
             A("Tag", "ស្លាក");
@@ -255,9 +256,11 @@ namespace NPIC_CARD_APP
             A("Add Tag", "បន្ថែមស្លាក");
             A("Clear Tags", "សម្អាតស្លាក");
             A("Printed students = every student in the print history, newest first.\n" +
+              "Printed today = the students whose card was printed today, all selected: click a tag, or type a new one.\n" +
               "Loaded students = the student list of the main window.\n" +
               "Tagged students = every student with at least one tag.",
                 "និស្សិតដែលបានបោះពុម្ព = និស្សិតទាំងអស់ក្នុងប្រវត្តិបោះពុម្ព ថ្មីបំផុតមុនគេ។\n" +
+                "បានបោះពុម្ពថ្ងៃនេះ = និស្សិតដែលកាតបានបោះពុម្ពថ្ងៃនេះ ដែលបានជ្រើសទាំងអស់៖ ចុចលើស្លាក ឬវាយស្លាកថ្មី។\n" +
                 "និស្សិតដែលបានផ្ទុក = បញ្ជីនិស្សិតនៃផ្ទាំងមេ។\n" +
                 "និស្សិតដែលមានស្លាក = និស្សិតទាំងអស់ដែលមានស្លាកយ៉ាងហោចណាស់មួយ។");
             A("Show only the students with this tag, or without any tag", "បង្ហាញតែនិស្សិតដែលមានស្លាកនេះ ឬគ្មានស្លាកសោះ");
@@ -279,6 +282,10 @@ namespace NPIC_CARD_APP
                 "និស្សិត {0}{1}  ·  {2}\nជ្រើសនិស្សិត រួចចុចលើស្លាក (ឬចុច 1–9)។ ចុចពីរដងលើជួរ ដើម្បីជ្រើសនិស្សិតក្នុងបញ្ជីមេ។");
             A("No student has a tag yet.", "មិនទាន់មាននិស្សិតណាមានស្លាកទេ។");
             A("No card has been printed yet.", "មិនទាន់បានបោះពុម្ពកាតណាមួយទេ។");
+            A("No card has been printed today.", "ថ្ងៃនេះមិនទាន់បានបោះពុម្ពកាតណាមួយទេ។");
+            A("Tag Today's Prints", "ដាក់ស្លាកកាតបោះពុម្ពថ្ងៃនេះ");
+            A("Student Tags with the students printed today all selected: click a tag, or type a new one",
+                "ស្លាកនិស្សិត ដោយជ្រើសនិស្សិតដែលបានបោះពុម្ពថ្ងៃនេះទាំងអស់៖ ចុចលើស្លាក ឬវាយស្លាកថ្មី");
             A("No students match the search or the tag filter.", "គ្មាននិស្សិតត្រូវនឹងការស្វែងរក ឬតម្រងស្លាកទេ។");
             A("Select the students to tag first (Ctrl+A = all the students shown).",
                 "ជ្រើសនិស្សិតដែលត្រូវដាក់ស្លាកជាមុនសិន (Ctrl+A = និស្សិតទាំងអស់ដែលបានបង្ហាញ)។");

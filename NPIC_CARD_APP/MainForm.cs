@@ -344,6 +344,8 @@ namespace NPIC_CARD_APP
                 "Card numbers saved for printed cards, and loaded data who have no card yet (Ctrl+Shift+R)");
             AddCommand(data, "Student Tags", Theme.IcoTag, () => ShowStudentTags(), "Ctrl+Shift+J",
                 "Status labels for students after their card is printed (Ctrl+Shift+J)");
+            AddCommand(data, "Tag Today's Prints", Theme.IcoTag, () => ShowStudentTags(null, true), null,
+                "Student Tags with the students printed today all selected: click a tag, or type a new one");
             AddCommand(data, "Print Queue", Theme.IcoPrint, ShowPrintQueue, null, "See or cancel jobs waiting in Windows");
 
             ToolStripMenuItem card = TopMenu("Card");
@@ -367,6 +369,9 @@ namespace NPIC_CARD_APP
             card.DropDownItems.Add(new ToolStripSeparator());
             AddCommand(card, "Preview & PDF…", Theme.IcoDocument, ShowDesignPreview, "Ctrl+Shift+V",
                 "Preview the card design on paper at real size and export it as a PDF (Ctrl+Shift+V)");
+            AddCommand(card, "Copy Card Image", Theme.IcoCopy, () => CopyCardImage(PreviewSide.Both), "Ctrl+Alt+C",
+                "Copy the selected student's card, front and back side by side, as a picture to paste into Telegram, Word… " +
+                "(Ctrl+Alt+C). Right-click a preview to copy one side.");
             AddCommand(card, "PDF Designer…", Theme.IcoEdit, ShowPdfDesigner, "Ctrl+Shift+T",
                 "Design your own PDF page: write text anywhere, add tables and pictures, move and clone them (Ctrl+Shift+T)");
 
@@ -986,7 +991,12 @@ namespace NPIC_CARD_APP
                 int tile = i;
                 _tiles[i] = new PreviewTile { Margin = i % 2 == 0 ? new Padding(0, 0, 6, 0) : new Padding(6, 0, 0, 0) };
                 _tiles[i].DoubleClick += (s, e) => OnTileDoubleClick(tile);
-                _tiles[i].Click += (s, e) => OnTileClick(tile);
+                _tiles[i].Click += (s, e) =>
+                {
+                    if (e is MouseEventArgs me && me.Button != MouseButtons.Left) return;   // right-click = copy menu
+                    OnTileClick(tile);
+                };
+                _tiles[i].MouseUp += (s, e) => { if (e.Button == MouseButtons.Right) ShowTileCopyMenu(tile, e.Location); };
             }
             _tiles[1].EmptyText = "Back side";
 
@@ -3243,6 +3253,129 @@ namespace NPIC_CARD_APP
                 : CardPrinter.TrayImage(CardRenderer.RenderBack(_settings), _settings, _settings.RotateBack180);
         }
 
+        // ===================== Copy card image to the clipboard =====================
+
+        /// <summary>
+        /// Copy Card Image: the current student's card — front, back, or both side by side — to the clipboard at print
+        /// resolution, upright as on screen (not turned for the tray), ready to paste into Telegram, Word, Paint…
+        /// The back needs no student. <paramref name="student"/> null = the current student.
+        /// </summary>
+        private void CopyCardImage(PreviewSide side, Student student = null)
+        {
+            Student s = student ?? CurrentStudent();
+            if (s == null && side != PreviewSide.Back)
+            {
+                SetStatus("Select a student first to copy the card image.");
+                return;
+            }
+
+            try
+            {
+                using (Bitmap image = RenderCardImage(s, side))
+                    CopyImageToClipboard(image);
+
+                string what = side == PreviewSide.Front ? "Card front" : side == PreviewSide.Back ? "Card back" : "Card front and back";
+                SetStatus(s == null
+                    ? what + " copied to the clipboard."
+                    : string.Format("{0} of {1} ({2}) copied to the clipboard.", what, s.NameEn, s.StudentId));
+            }
+            catch (ExternalException)
+            {
+                SetStatus("Could not copy the card image: the clipboard is in use by another app. Try again.");
+            }
+            catch (Exception ex)
+            {
+                SetStatus("Could not copy the card image: " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Right-click on a preview tile: copy the side it shows, or front + back. One student: tile 0 = front, 1 = back;
+        /// two or more: each tile is a slot's student on the side that will print.
+        /// </summary>
+        private void ShowTileCopyMenu(int tile, Point at)
+        {
+            Student s;
+            PreviewSide shown;
+            if (_selection.Count > 1)
+            {
+                if (tile >= _selection.Count) return;   // empty slot
+                s = _selection[tile];
+                shown = PrintFront ? PreviewSide.Front : PreviewSide.Back;
+            }
+            else
+            {
+                if (tile > 1) return;
+                s = CurrentStudent();
+                shown = tile == 0 ? PreviewSide.Front : PreviewSide.Back;
+            }
+            if (s == null && shown == PreviewSide.Front) return;   // nothing shown
+
+            ContextMenuStrip menu = ThemedMenu.Create();
+            menu.Items.Add(ThemedMenu.Item(Lang.T(shown == PreviewSide.Front ? "Copy front image" : "Copy back image"),
+                () => CopyCardImage(shown, s)));
+            if (s != null)
+                menu.Items.Add(ThemedMenu.Item(Lang.T("Copy front + back image") + "\tCtrl+Alt+C", () => CopyCardImage(PreviewSide.Both, s)));
+            menu.Closed += (o, e) => BeginInvoke((Action)menu.Dispose);   // after the clicked item has run
+            menu.Show(_tiles[tile], at);
+        }
+
+        /// <summary>One side of the card, or front | back side by side on white with a gap between them. Caller disposes.</summary>
+        private Bitmap RenderCardImage(Student s, PreviewSide side)
+        {
+            if (side == PreviewSide.Front) return CardRenderer.RenderFront(s, _settings);
+            if (side == PreviewSide.Back) return CardRenderer.RenderBack(_settings);
+
+            using (Bitmap front = CardRenderer.RenderFront(s, _settings))
+            using (Bitmap back = CardRenderer.RenderBack(_settings))
+            {
+                int gap = Math.Max(front.Width, back.Width) / 20;   // ~5 % of a card
+                var both = new Bitmap(front.Width + gap + back.Width, Math.Max(front.Height, back.Height));
+                both.SetResolution(front.HorizontalResolution, front.VerticalResolution);
+                using (Graphics g = Graphics.FromImage(both))
+                {
+                    g.Clear(Color.White);
+                    g.DrawImage(front, new Rectangle(0, (both.Height - front.Height) / 2, front.Width, front.Height));
+                    g.DrawImage(back, new Rectangle(front.Width + gap, (both.Height - back.Height) / 2, back.Width, back.Height));
+                }
+                return both;
+            }
+        }
+
+        /// <summary>
+        /// Puts an image on the clipboard twice: as PNG (keeps transparent corners; Word, Telegram, browsers read it) and as a
+        /// plain bitmap flattened on white (Paint and older apps, which would show transparency as black).
+        /// Retries a few times while another app holds the clipboard; throws <see cref="ExternalException"/> if it stays busy.
+        /// </summary>
+        private static void CopyImageToClipboard(Image image)
+        {
+            var data = new DataObject();
+
+            var png = new MemoryStream();   // the clipboard keeps the stream: not disposed here
+            image.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+            png.Position = 0;
+            data.SetData("PNG", false, png);
+
+            var flat = new Bitmap(image.Width, image.Height);
+            flat.SetResolution(image.HorizontalResolution, image.VerticalResolution);
+            using (Graphics g = Graphics.FromImage(flat))
+            {
+                g.Clear(Color.White);
+                g.DrawImage(image, new Rectangle(0, 0, image.Width, image.Height));
+            }
+            data.SetData(DataFormats.Bitmap, true, flat);
+
+            try
+            {
+                Clipboard.SetDataObject(data, true, 5, 100);   // copy = data stays after the app closes
+            }
+            finally
+            {
+                flat.Dispose();   // with copy = true the clipboard has its own copy by now
+                png.Dispose();
+            }
+        }
+
         // ===================== Full-screen preview =====================
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
@@ -3262,6 +3395,7 @@ namespace NPIC_CARD_APP
                 case Keys.F11: ShowFullScreen(PreviewSide.Both); return true;
                 case Keys.Shift | Keys.F11: Show3DPreview(); return true;
                 case Keys.Control | Keys.Shift | Keys.V: ShowDesignPreview(); return true;
+                case Keys.Control | Keys.Alt | Keys.C: CopyCardImage(PreviewSide.Both); return true;
                 case Keys.Control | Keys.Shift | Keys.T: ShowPdfDesigner(); return true;
                 case Keys.Control | Keys.F: _txtSearch.Focus(); _txtSearch.SelectAll(); return true;
                 case Keys.Control | Keys.L: ShowImportPage(); return true;
@@ -4484,11 +4618,12 @@ namespace NPIC_CARD_APP
         /// <summary>
         /// Student Tags page: status labels for printed students; the student chosen there is selected here.
         /// <paramref name="studentId"/> = the student to select there (from the Student card's Tags), or null.
+        /// <paramref name="printedToday"/> = open on the students printed today, all selected (Data › Tag Today's Prints).
         /// </summary>
-        private void ShowStudentTags(string studentId = null)
+        private void ShowStudentTags(string studentId = null, bool printedToday = false)
         {
             bool offer = _settings.NoTagsAfterPrint;
-            using (var form = new StudentTagsForm(_students, SelectStudentById, studentId, _settings))
+            using (var form = new StudentTagsForm(_students, SelectStudentById, studentId, _settings, printedToday))
             {
                 form.ShowDialog(this);
             }

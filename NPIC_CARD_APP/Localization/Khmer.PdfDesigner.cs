@@ -513,6 +513,22 @@ namespace NPIC_CARD_APP
             A("Delete the script \"{0}\"?", "លុបស្គ្រីប \"{0}\" ឬ?");
             A("Could not delete the script:", "មិនអាចលុបស្គ្រីបបានទេ៖");
 
+            // ---- SQL editor › ID list… (IdListForm) ----
+            A("ID list…", "បញ្ជីអត្តលេខ…");
+            A("ID list", "បញ្ជីអត្តលេខ");
+            A("Paste or type the IDs: one per line, or separated by commas or spaces",
+                "បិទភ្ជាប់ ឬវាយអត្តលេខ៖ មួយក្នុងមួយបន្ទាត់ ឬបំបែកដោយសញ្ញាក្បៀស ឬដកឃ្លា");
+            A("Leave these out (NOT IN)", "ដកអត្តលេខទាំងនេះចេញ (NOT IN)");
+            A("IDs — one per line (a column copied from Excel works as it is)",
+                "អត្តលេខ — មួយក្នុងមួយបន្ទាត់ (ជួរឈរដែលចម្លងពី Excel ប្រើបានដូចដើម)");
+            A("Insert", "បញ្ចូល");
+            A("Update list", "ធ្វើបច្ចុប្បន្នភាពបញ្ជី");
+            A("No IDs yet", "មិនទាន់មានអត្តលេខ");
+            A("1 ID", "អត្តលេខ 1");
+            A("{0} IDs", "អត្តលេខ {0}");
+            A("1 repeated one dropped", "បានដកអត្តលេខស្ទួន 1 ចេញ");
+            A("{0} repeated ones dropped", "បានដកអត្តលេខស្ទួន {0} ចេញ");
+
             // ---- Script cards (ScriptGalleryForm) ----
             A("Show as cards…", "បង្ហាញជាកាត…");
             A("SQL script cards…", "កាតស្គ្រីប SQL…");

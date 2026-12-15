@@ -15,7 +15,8 @@ namespace NPIC_CARD_APP
     /// <summary>
     /// "Student Tags" page: status labels (such as "Paid" or "Card given") added to students after their card is printed
     /// (see <see cref="StudentTags"/>).
-    ///   Views: printed students (print history, newest first), loaded students, or every tagged student.
+    ///   Views: printed students (print history, newest first), those printed today (all selected when shown, ready to tag),
+    ///   loaded students, or every tagged student.
     ///   Select students, then click a tag button to add it (click again when all have it to remove it), or press 1–9.
     ///   Type a new tag and Add Tag: it joins the list and is added to the selected students.
     ///   Right-click a tag button to filter by it, choose its colour, or remove it from the list; Tag Color also sets the colours.
@@ -26,6 +27,8 @@ namespace NPIC_CARD_APP
     {
         private const string DateTimeFormat = "yyyy-MM-dd HH:mm";
         private const int FirstTagChoice = 2;   // the tag filter: All tags, Without a tag, then one entry per tag
+        // The entries of the Show list
+        private const int ViewPrinted = 0, ViewToday = 1, ViewLoaded = 2, ViewTagged = 3;
 
         private readonly IList<Student> _students;
         private readonly Func<string, bool> _showStudent;
@@ -74,8 +77,9 @@ namespace NPIC_CARD_APP
         /// <param name="selectId">Student to select when the page opens, ready to tag; null = none.</param>
         /// <param name="settings">For "Offer tags after printing" (<see cref="AppSettings.NoTagsAfterPrint"/>; the caller saves
         /// the settings). Null = the option is not shown.</param>
+        /// <param name="printedToday">Opens on the students printed today, all selected, ready to tag.</param>
         public StudentTagsForm(IList<Student> students, Func<string, bool> showStudent, string selectId = null,
-            AppSettings settings = null)
+            AppSettings settings = null, bool printedToday = false)
         {
             _students = students ?? new List<Student>();
             _showStudent = showStudent;
@@ -97,9 +101,13 @@ namespace NPIC_CARD_APP
             _txtSearch.TextChanged += (s, e) => ShowRows();
 
             _cboView = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 170, Margin = new Padding(3, 6, 3, 3) };
-            _cboView.Items.AddRange(new object[] { "Printed students", "Loaded students", "Tagged students" });
-            _cboView.SelectedIndex = 0;
-            _cboView.SelectedIndexChanged += (s, e) => ShowRows();
+            _cboView.Items.AddRange(new object[] { "Printed students", "Printed today", "Loaded students", "Tagged students" });
+            _cboView.SelectedIndex = printedToday && _selectId == null ? ViewToday : ViewPrinted;
+            _cboView.SelectedIndexChanged += (s, e) =>
+            {
+                ShowRows();
+                if (_cboView.SelectedIndex == ViewToday) SelectAllShown();
+            };
 
             _cboTag = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 170, Margin = new Padding(3, 6, 3, 3) };
             _cboTag.Items.AddRange(new object[] { "All tags", "Without a tag" });
@@ -232,6 +240,7 @@ namespace NPIC_CARD_APP
             Controls.Add(_lblSummary);
 
             _tip.SetTip(_cboView, "Printed students = every student in the print history, newest first.\n" +
+                                  "Printed today = the students whose card was printed today, all selected: click a tag, or type a new one.\n" +
                                   "Loaded students = the student list of the main window.\n" +
                                   "Tagged students = every student with at least one tag.");
             _tip.SetTip(_cboTag, "Show only the students with this tag, or without any tag");
@@ -247,7 +256,17 @@ namespace NPIC_CARD_APP
             base.OnShown(e);
             LoadData();
             if (_selectId != null) SelectStudentRow(_selectId);
+            else if (_cboView.SelectedIndex == ViewToday) SelectAllShown();
             _grid.Focus();
+        }
+
+        /// <summary>Printed today: every student shown is selected, so a tag click (or Add Tag) tags them all.</summary>
+        private void SelectAllShown()
+        {
+            if (_grid.Rows.Count == 0) return;
+            _grid.CurrentCell = _grid.Rows[0].Cells[0];
+            _grid.SelectAll();
+            UpdateButtons();
         }
 
         /// <summary>Selects the student's row; shows the loaded students first when the student was never printed.</summary>
@@ -256,9 +275,9 @@ namespace NPIC_CARD_APP
             Func<DataGridViewRow> find = () => _grid.Rows.Cast<DataGridViewRow>()
                 .FirstOrDefault(r => string.Equals(((TagRow)r.Tag).Id, id, StringComparison.OrdinalIgnoreCase));
             DataGridViewRow row = find();
-            if (row == null && _cboView.SelectedIndex != 1)
+            if (row == null && _cboView.SelectedIndex != ViewLoaded)
             {
-                _cboView.SelectedIndex = 1;   // shows the rows again
+                _cboView.SelectedIndex = ViewLoaded;   // shows the rows again
                 row = find();
             }
             if (row == null) return;
@@ -557,9 +576,13 @@ namespace NPIC_CARD_APP
 
             switch (_cboView.SelectedIndex)
             {
-                case 1:
+                case ViewToday:
+                    // the last print of a student printed today is today (or a later reprint, also today)
+                    return printed.Values.Where(p => p.PrintedAt.Date == DateTime.Today)
+                        .OrderByDescending(p => p.PrintedAt).Select(p => make(p.StudentId.Trim())).ToList();
+                case ViewLoaded:
                     return loaded.Keys.Select(make).ToList();
-                case 2:
+                case ViewTagged:
                     return _tags.Values.Where(e => e.Tags.Count > 0)
                         .OrderByDescending(e => e.UpdatedAt ?? DateTime.MinValue).Select(e => make(e.StudentId)).ToList();
                 default:
@@ -619,8 +642,9 @@ namespace NPIC_CARD_APP
                 view.Count, shown.Count == view.Count ? "" : Lang.F(", {0} shown", shown.Count), string.Join("  ·  ", counts));
 
             _lblEmpty.Text = view.Count == 0
-                ? (_cboView.SelectedIndex == 1 ? Lang.T("No student list is loaded.")
-                    : _cboView.SelectedIndex == 2 ? Lang.T("No student has a tag yet.")
+                ? (_cboView.SelectedIndex == ViewLoaded ? Lang.T("No student list is loaded.")
+                    : _cboView.SelectedIndex == ViewTagged ? Lang.T("No student has a tag yet.")
+                    : _cboView.SelectedIndex == ViewToday ? Lang.T("No card has been printed today.")
                     : Lang.T("No card has been printed yet."))
                 : Lang.T("No students match the search or the tag filter.");
             _lblEmpty.Visible = shown.Count == 0;

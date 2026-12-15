@@ -1,9 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
+using NPIC_CARD_APP.Rendering;
+using NPIC_CARD_APP.Services;
 
 namespace NPIC_CARD_APP
 {
@@ -32,6 +35,8 @@ namespace NPIC_CARD_APP
     /// <para>Only colour, bold and italic are set, never the font face, so Khmer keeps the font Windows picks for it.
     /// RichEdit's own undo would also undo the colouring, so the box keeps its own Undo / Redo (Ctrl+Z, Ctrl+Y) of the text;
     /// Paste inserts plain text, and the RichEdit formatting shortcuts (Ctrl+B, Ctrl+E…) are switched off.</para>
+    /// <para>ID list… (Ctrl+Shift+I, right-click) edits a <c>[NPIC-ID] IN ('…', '…')</c> list in a popup, one ID per line
+    /// (<see cref="IdListForm"/>).</para>
     /// </summary>
     internal sealed class SqlEditorBox : ModernRichTextBox
     {
@@ -75,6 +80,14 @@ namespace NPIC_CARD_APP
             @"|(?<word>[\p{L}_][\p{L}\p{M}\p{N}_]*(?:-[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*)*)" +
             @"|(?<op><>|!=|<=|>=|==|[=<>*%+\-/(),;])",
             RegexOptions.Singleline | RegexOptions.CultureInvariant);
+
+        /// <summary>A list condition: <c>column [NOT] IN ( … )</c>; 'text' in the list may hold brackets and commas.</summary>
+        private static readonly Regex InList = new Regex(
+            @"(?<column>\[[^\]\n]*\]|[\p{L}_][\p{L}\p{M}\p{N}_]*(?:-[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*)*)" +
+            @"\s+(?<not>NOT\s+)?IN\s*\((?<list>(?:'(?:[^']|'')*'|[^()'])*)\)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        private static readonly Regex OrderBy = new Regex(@"\bORDER\s+BY\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         private const int WM_SETREDRAW = 0x000B;
         private const int EM_SETCHARFORMAT = 0x0444, EM_SETEVENTMASK = 0x0445, EM_SETUNDOLIMIT = 0x0452;
@@ -174,6 +187,7 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Shift | Keys.Z: Redo(); return true;
                 case Keys.Control | Keys.V:
                 case Keys.Shift | Keys.Insert: PastePlain(); return true;
+                case Keys.Control | Keys.Shift | Keys.I: EditIdList(); return true;
                 // RichEdit formatting shortcuts (bold, alignment, line spacing…): nothing to format in SQL
                 case Keys.Control | Keys.B:
                 case Keys.Control | Keys.I:
@@ -207,6 +221,83 @@ namespace NPIC_CARD_APP
             items.Add(ThemedMenu.Item(Lang.T("Paste") + "\tCtrl+V", PastePlain, !ReadOnly && Clipboard.ContainsText()));
             items.Add(new ToolStripSeparator());
             items.Add(ThemedMenu.Item(Lang.T("Select all") + "\tCtrl+A", SelectAll, TextLength > 0));
+            items.Add(new ToolStripSeparator());
+            items.Add(ThemedMenu.Item(Lang.T("ID list…") + "\tCtrl+Shift+I", EditIdList, !ReadOnly));
+        }
+
+        // ===================== ID list =====================
+
+        /// <summary>
+        /// ID list… (Ctrl+Shift+I): opens the <c>column IN ( … )</c> list at the cursor in a popup, one value per line, and
+        /// writes it back when the popup closes with OK. With no list at the cursor, selected text (IDs pasted from Excel…)
+        /// becomes the list of a new <c>[NPIC-ID] IN ( … )</c>, put in place of the selection, else at the cursor (before
+        /// ORDER BY, joined with AND to the condition before it).
+        /// </summary>
+        public void EditIdList()
+        {
+            if (ReadOnly || !IsHandleCreated) return;
+            string text = Text;
+            int start = SelectionStart, length = SelectionLength;
+            Match list = null;
+            foreach (Match m in InList.Matches(text))
+            {
+                // the cursor in the condition, or the selection inside it or around it
+                bool inside = start >= m.Index && start + length <= m.Index + m.Length;
+                bool around = length > 0 && start <= m.Index && start + length >= m.Index + m.Length;
+                if (inside || around) { list = m; break; }
+            }
+
+            string column, values;
+            bool exclude;
+            if (list != null)
+            {
+                column = list.Groups["column"].Value;
+                exclude = list.Groups["not"].Success;
+                values = IdListForm.ToLines(list.Groups["list"].Value);
+            }
+            else
+            {
+                column = StudentSqlFilter.QuoteIfNeeded(StudentColumns.StudentId);
+                exclude = false;
+                values = length > 0 ? SelectedText : "";
+            }
+
+            string clause = IdListForm.Ask(FindForm(), column, exclude, values, list != null);
+            if (clause == null) return;
+
+            if (list != null) start = list.Index;
+            else if (length == 0)
+            {
+                // At the end of "gen_no = 15 ORDER BY name_en" the list belongs before ORDER BY
+                Match order = OrderBy.Match(text);
+                if (order.Success && order.Index < start)
+                {
+                    start = order.Index;
+                    while (start > 0 && char.IsWhiteSpace(text[start - 1])) start--;
+                }
+            }
+            if (list != null) length = list.Length;
+            else
+            {
+                string before = text.Substring(0, start).TrimEnd();
+                string after = text.Substring(start + length).TrimStart();
+                Match last = Regex.Match(before, @"[\p{L}_]+$");
+                bool joined = before.Length == 0 || before.EndsWith("(") ||
+                              Regex.IsMatch(last.Value, "^(AND|OR|NOT|WHERE)$", RegexOptions.IgnoreCase);
+                if (!joined) clause = "AND " + clause;
+                if (before.Length > 0 && start > 0 && !char.IsWhiteSpace(text[start - 1])) clause = " " + clause;
+                if (after.Length > 0)
+                {
+                    bool next = Regex.IsMatch(after, @"^(AND|OR|ORDER|\))", RegexOptions.IgnoreCase);
+                    clause += next ? " " : " AND ";
+                }
+            }
+
+            _lastEdit = DateTime.MinValue;   // its own undo step
+            Select(start, length);
+            SelectedText = clause;
+            _lastEdit = DateTime.MinValue;
+            Focus();
         }
 
         /// <summary>Pastes the clipboard as plain text (no fonts or colours from Word, a web page…).</summary>
@@ -373,6 +464,225 @@ namespace NPIC_CARD_APP
                 szFaceName = ""
             };
             SendMessage(Handle, EM_SETCHARFORMAT, (IntPtr)scope, ref cf);
+        }
+    }
+
+    /// <summary>
+    /// ID list… of the SQL editor: the values of a <c>column IN ( … )</c> condition one per line, so a column of IDs can be
+    /// pasted from Excel as it is. Commas, semicolons, spaces and tabs separate values too; 'quotes' are optional (needed only
+    /// for a value with a space or a comma). Repeated values are dropped. OK gives <c>[NPIC-ID] IN ('NPIC26176','NPIC26177')</c>.
+    /// </summary>
+    internal sealed class IdListForm : ModalForm
+    {
+        /// <summary>One value: 'quoted' (quotes doubled inside), "quoted", or a run without separators.</summary>
+        private static readonly Regex Item = new Regex(@"'(?:[^']|'')*'?|""[^""]*""?|[^\s,;'""]+", RegexOptions.CultureInvariant);
+        private static readonly Regex Bare = new Regex(@"^[^\s,;'""]+$", RegexOptions.CultureInvariant);
+
+        private readonly TextBox _txtColumn, _txtIds;
+        private readonly CheckBox _chkExclude;
+        private readonly Label _lblCount;
+        private readonly Button _btnOk;
+
+        private IdListForm(string column, bool exclude, string values, bool editing)
+        {
+            Text = "ID list";
+            Subtitle = "Paste or type the IDs: one per line, or separated by commas or spaces";
+            Glyph = Theme.IcoList;
+            DimOwner = false;   // the SQL editor behind already dims the main window
+            Size = new Size(560, 540);
+            MinimumSize = new Size(440, 380);
+            Font = new Font(CardFonts.UI, 9.75f);
+
+            var lblColumn = new Label
+            {
+                AutoSize = true, Text = "Column", ForeColor = Theme.TextSoft, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 8, 0)
+            };
+            _txtColumn = Lang.Keep(new TextBox
+            {
+                Width = 180, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 10.5f), Text = column ?? "",
+                BackColor = Theme.Surface, ForeColor = Theme.TextMain, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 16, 0)
+            });
+            _chkExclude = new CheckBox
+            {
+                AutoSize = true, Text = "Leave these out (NOT IN)", Checked = exclude, ForeColor = Theme.TextMain,
+                Anchor = AnchorStyles.Left, Margin = new Padding(0)
+            };
+            var top = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false,
+                Margin = new Padding(0, 0, 0, 10), Padding = new Padding(0)
+            };
+            top.Controls.AddRange(new Control[] { lblColumn, _txtColumn, _chkExclude });
+            _txtColumn.TextChanged += (s, e) => { if (_btnOk != null) Count(); };   // NPIC-ID quotes numbers, other columns not
+
+            var lblIds = new Label
+            {
+                AutoSize = true, Text = "IDs — one per line (a column copied from Excel works as it is)", ForeColor = Theme.TextSoft,
+                Margin = new Padding(0, 0, 0, 4)
+            };
+            _txtIds = Lang.Keep(new TextBox
+            {
+                Dock = DockStyle.Fill, Multiline = true, AcceptsReturn = true, ScrollBars = ScrollBars.Vertical, WordWrap = false,
+                BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 11f), Text = ToLines(values),
+                BackColor = Theme.Surface, ForeColor = Theme.TextMain, Margin = new Padding(0, 0, 0, 6)
+            });
+            _txtIds.TextChanged += (s, e) => Count();
+            _txtIds.KeyDown += OnIdsKeyDown;
+            _lblCount = new Label { AutoSize = true, ForeColor = Theme.TextMuted, Margin = new Padding(0) };
+
+            var body = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Padding = new Padding(20, 14, 20, 10), BackColor = Theme.Surface
+            };
+            body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            body.Controls.Add(top, 0, 0);
+            body.Controls.Add(lblIds, 0, 1);
+            body.Controls.Add(_txtIds, 0, 2);
+            body.Controls.Add(_lblCount, 0, 3);
+
+            var footer = ModalUi.Footer();
+            _btnOk = ModalUi.Button(editing ? "Update list" : "Insert", PillKind.Primary, (s, e) => Accept());
+            Button cancel = ModalUi.Button("Cancel", PillKind.Secondary, (s, e) => DialogResult = DialogResult.Cancel);
+            footer.Controls.Add(_btnOk);
+            footer.Controls.Add(cancel);
+
+            Controls.Add(body);
+            Controls.Add(footer);
+            CancelButton = cancel;   // no AcceptButton: Enter makes a new line (Ctrl+Enter is OK)
+            Count();
+        }
+
+        /// <summary>The condition to put in the SQL, set when the popup closes with OK.</summary>
+        private string Result { get; set; }
+
+        /// <summary>
+        /// Shows the popup. <paramref name="values"/> = the IDs to start with, as text. Returns the condition
+        /// (<c>column [NOT] IN ('…','…')</c>), or null when cancelled.
+        /// </summary>
+        public static string Ask(IWin32Window owner, string column, bool exclude, string values, bool editing)
+        {
+            using (var form = new IdListForm(column, exclude, values, editing))
+                return form.ShowDialog(owner) == DialogResult.OK ? form.Result : null;
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            _txtIds.Focus();
+            _txtIds.SelectionStart = _txtIds.TextLength;
+            _txtIds.ScrollToCaret();
+        }
+
+        private void OnIdsKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Control && e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                Accept();
+            }
+            else if (e.Control && e.KeyCode == Keys.A)
+            {
+                e.SuppressKeyPress = true;
+                _txtIds.SelectAll();
+            }
+        }
+
+        private void Accept()
+        {
+            int repeated;
+            List<string> items = Literals(_txtIds.Text, QuoteAll(), out repeated);
+            if (items.Count == 0) return;
+            string column = _txtColumn.Text.Trim();
+            if (column.Length == 0) column = StudentSqlFilter.QuoteIfNeeded(StudentColumns.StudentId);
+            Result = column + (_chkExclude.Checked ? " NOT IN (" : " IN (") + string.Join(",", items) + ")";
+            DialogResult = DialogResult.OK;
+        }
+
+        /// <summary>"6 IDs", "6 IDs · 2 repeated ones dropped", "No IDs yet".</summary>
+        private void Count()
+        {
+            int repeated;
+            int n = Literals(_txtIds.Text, QuoteAll(), out repeated).Count;
+            string text = n == 0 ? Lang.T("No IDs yet") : n == 1 ? Lang.T("1 ID") : Lang.F("{0} IDs", n);
+            if (repeated > 0) text += "  ·  " + (repeated == 1 ? Lang.T("1 repeated one dropped") : Lang.F("{0} repeated ones dropped", repeated));
+            _lblCount.Text = text;
+            _lblCount.ForeColor = n == 0 ? Theme.TextMuted : repeated > 0 ? Theme.Warning : Theme.Success;
+            _btnOk.Enabled = n > 0;
+        }
+
+        /// <summary>The NPIC-ID column is text: 26176 there is '26176'. Other columns keep a bare number a number (gen_no IN (15, 16)).</summary>
+        private bool QuoteAll()
+        {
+            string name = _txtColumn.Text.Trim();
+            if (name.StartsWith("[") && name.EndsWith("]") && name.Length >= 2) name = name.Substring(1, name.Length - 2);
+            return name.Length == 0 || string.Equals(StudentColumns.Find(name) ?? name, StudentColumns.StudentId, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // ===================== Text ↔ list =====================
+
+        /// <summary>
+        /// The values of an IN ( … ) list, or of pasted text (one per line, commas, spaces…), one per line: quotes only where
+        /// a value needs them.
+        /// </summary>
+        public static string ToLines(string list)
+        {
+            var lines = new List<string>();
+            foreach (Match m in Item.Matches(list ?? ""))
+            {
+                string v = m.Value;
+                if (v[0] == '\'')
+                {
+                    string inner = Unquote(v);
+                    if (inner.Length == 0) continue;
+                    // '15' stays quoted: unquoted it would become a number
+                    lines.Add(Bare.IsMatch(inner) && !IsNumber(inner) ? inner : v);
+                }
+                else lines.Add(v);
+            }
+            return string.Join(Environment.NewLine, lines);
+        }
+
+        /// <summary>
+        /// The values of <paramref name="text"/> as SQL literals, in order, each once (<paramref name="repeated"/> = how many
+        /// were dropped). A bare number stays a number unless <paramref name="quoteAll"/>.
+        /// </summary>
+        private static List<string> Literals(string text, bool quoteAll, out int repeated)
+        {
+            var list = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            repeated = 0;
+            foreach (Match m in Item.Matches(text ?? ""))
+            {
+                string v = m.Value, sql;
+                if (v[0] == '\'' || v[0] == '"')
+                {
+                    string inner = v[0] == '\'' ? Unquote(v) : v.Trim('"');
+                    if (inner.Trim().Length == 0) continue;
+                    sql = StudentSqlFilter.Literal(inner);
+                }
+                else sql = !quoteAll && IsNumber(v) ? v : StudentSqlFilter.Literal(v);
+                if (seen.Add(sql)) list.Add(sql);
+                else repeated++;
+            }
+            return list;
+        }
+
+        /// <summary>'O''Neil' → O'Neil (an unclosed 'text works too).</summary>
+        private static string Unquote(string quoted)
+        {
+            string inner = quoted.Substring(1);
+            if (inner.EndsWith("'") && (inner.Length - inner.TrimEnd('\'').Length) % 2 == 1) inner = inner.Substring(0, inner.Length - 1);
+            return inner.Replace("''", "'");
+        }
+
+        private static bool IsNumber(string text)
+        {
+            decimal d;
+            return decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out d);
         }
     }
 }
