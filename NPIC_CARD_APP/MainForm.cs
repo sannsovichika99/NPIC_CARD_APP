@@ -3460,6 +3460,11 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Alt | Keys.C: CopyCardImage(PreviewSide.Both); return true;
                 case Keys.Control | Keys.Shift | Keys.T: ShowPdfDesigner(); return true;
                 case Keys.Control | Keys.F: _txtSearch.Focus(); _txtSearch.SelectAll(); return true;
+                case Keys.OemQuestion:   // "/" (MainForm.QuickSearch.cs); typed as usual in a text box
+                case Keys.Divide:
+                    if (IsTypingInText()) break;
+                    BeginInvoke((Action)ShowQuickSearch);   // after this key press is done, so no "/" lands in the popup
+                    return true;
                 case Keys.Control | Keys.L: ShowImportPage(); return true;
                 case Keys.Control | Keys.O: ImportCsv(); return true;
                 case Keys.Control | Keys.E: ShowStudentFiles(StudentFileKind.Excel); return true;   // From Excel… = the Excel Files page
