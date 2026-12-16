@@ -295,6 +295,24 @@ namespace NPIC_CARD_APP
             A("{0} student(s) have the tag “{1}”.\n\nRemove it from them too?\n\nYes = from the list and from the students.\nNo = from the list only (the students keep it).",
                 "និស្សិត {0} នាក់មានស្លាក “{1}”។\n\nដកវាចេញពីពួកគេផងដែរ?\n\nបាទ/ចាស = ពីបញ្ជី និងពីនិស្សិត។\nទេ = ពីបញ្ជីតែប៉ុណ្ណោះ (និស្សិតនៅរក្សាវា)។");
             A("Could not change the tags:", "មិនអាចផ្លាស់ប្ដូរស្លាកបានទេ៖");
+
+            // ---- Replace Tag ----
+            A("Replace Tag…", "ជំនួសស្លាក…");
+            A("Replace Tag", "ជំនួសស្លាក");
+            A("Replace", "ជំនួស");
+            A("Change one tag into another (e.g. “Paid” → “Card given”) on the selected students or on every student",
+                "ប្ដូរស្លាកមួយទៅជាស្លាកមួយទៀត (ឧ. “Paid” → “Card given”) លើនិស្សិតដែលបានជ្រើស ឬលើនិស្សិតទាំងអស់");
+            A("Replace “{0}” with another tag…", "ជំនួស “{0}” ដោយស្លាកផ្សេង…");
+            A("The students that have one tag get another in its place", "និស្សិតដែលមានស្លាកមួយ ទទួលបានស្លាកមួយទៀតជំនួសវិញ");
+            A("Replace the tag", "ជំនួសស្លាក");
+            A("with the tag (choose one, or type a new one)", "ដោយស្លាក (ជ្រើសមួយ ឬវាយស្លាកថ្មី)");
+            A("On", "លើ");
+            A("The selected students that have it ({0})", "និស្សិតដែលបានជ្រើស ដែលមានវា ({0})");
+            A("Every student that has it ({0})", "និស្សិតទាំងអស់ដែលមានវា ({0})");
+            A("Also remove “{0}” from the tag list (rename the tag)", "ដក “{0}” ចេញពីបញ្ជីស្លាកផងដែរ (ប្ដូរឈ្មោះស្លាក)");
+            A("Choose or type the new tag.", "ជ្រើស ឬវាយស្លាកថ្មី។");
+            A("The new tag is the same as the old one.", "ស្លាកថ្មីដូចគ្នានឹងស្លាកចាស់។");
+            A("Replace “{0}” with “{1}” on {2} student(s)?", "ជំនួស “{0}” ដោយ “{1}” លើនិស្សិត {2} នាក់?");
             A("Tag Color", "ពណ៌ស្លាក");
             A("Choose the color of each tag (or right-click a tag)", "ជ្រើសពណ៌នៃស្លាកនីមួយៗ (ឬចុចកណ្ដុរស្ដាំលើស្លាក)");
             A("Right-click to choose its color.", "ចុចកណ្ដុរស្ដាំ ដើម្បីជ្រើសពណ៌របស់វា។");

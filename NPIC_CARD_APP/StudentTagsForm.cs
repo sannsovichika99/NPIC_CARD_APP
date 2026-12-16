@@ -46,7 +46,7 @@ namespace NPIC_CARD_APP
         private readonly FlowLayoutPanel _tagBar;
         private readonly Label _tagCaption;
         private readonly List<PillButton> _chips = new List<PillButton>();
-        private readonly Button _btnAddTag, _btnClear, _btnExport;
+        private readonly Button _btnAddTag, _btnClear, _btnReplace, _btnExport;
         private readonly PillButton _btnColor;
         private readonly DataGridView _grid;
         private readonly DataGridViewColumn _colTags;
@@ -151,6 +151,8 @@ namespace NPIC_CARD_APP
             _btnAddTag.Margin = new Padding(0, 2, 6, 0);
             _btnClear = ModalUi.ToolButton("Clear Tags", (s, e) => ClearSelectedTags());
             _btnClear.Margin = new Padding(0, 2, 6, 0);
+            _btnReplace = ModalUi.ToolButton("Replace Tag…", (s, e) => ReplaceTag(null));
+            _btnReplace.Margin = new Padding(0, 2, 6, 0);
             _btnColor = ModalUi.ToolButton("Tag Color", null);
             _btnColor.Margin = new Padding(0, 2, 6, 0);
             _btnColor.DropDown = true;
@@ -159,6 +161,7 @@ namespace NPIC_CARD_APP
             _tagBar.Controls.Add(_txtNewTag);
             _tagBar.Controls.Add(_btnAddTag);
             _tagBar.Controls.Add(_btnClear);
+            _tagBar.Controls.Add(_btnReplace);
             _tagBar.Controls.Add(_btnColor);
 
             // ---- Commands ----
@@ -247,6 +250,7 @@ namespace NPIC_CARD_APP
             _tip.SetTip(_txtNewTag, "Type a new tag, then Add Tag (Enter): it joins the tag buttons and is added to the selected students");
             _tip.SetTip(_btnAddTag, "Add this tag to the list of tags and to the selected students (Enter)");
             _tip.SetTip(_btnClear, "Remove every tag from the selected students (Del)");
+            _tip.SetTip(_btnReplace, "Change one tag into another (e.g. “Paid” → “Card given”) on the selected students or on every student");
             _tip.SetTip(_btnColor, "Choose the color of each tag (or right-click a tag)");
             _tip.SetTip(_btnExport, "Save the rows shown now as a CSV file for Excel");
         }
@@ -437,6 +441,7 @@ namespace NPIC_CARD_APP
             else
                 menu.Items.Add(Lang.F("Add “{0}” to the tag list", tag), null, (s, e) => AddToList(tag));
             menu.Items.Add(Lang.T("Edit description…"), null, (s, e) => EditDescription(tag));
+            menu.Items.Add(Lang.F("Replace “{0}” with another tag…", tag), null, (s, e) => ReplaceTag(tag));
             menu.Items.Add(new ToolStripSeparator());
             ToolStripMenuItem color = ColorMenu(tag);
             color.Text = Lang.T("Color");
@@ -779,6 +784,87 @@ namespace NPIC_CARD_APP
             LoadData();
         }
 
+        /// <summary>
+        /// Replace Tag: the students that have tag A get tag B in its place (the selected ones, or every student). B may be
+        /// a new tag: it joins the list. A can leave the tag list too (a rename), passing on its colour and description.
+        /// </summary>
+        /// <param name="from">Tag to replace; null = chosen in the window.</param>
+        private void ReplaceTag(string from)
+        {
+            try { _tags = StudentTags.Load(); } catch { /* keep the tags read before */ }
+            List<string> used = AllTags().Where(t => _tags.Values.Any(e => e.Has(t))).ToList();
+            if (used.Count == 0)
+            {
+                AppDialog.Show(this, Lang.T("No student has a tag yet."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            List<TagRow> rows = SelectedRows();
+            if (from == null)
+            {
+                // The tag filtered by, else the first tag of the selected students, else the first tag in use.
+                var choice = _cboTag.SelectedItem as TagChoice;
+                from = choice != null && used.Contains(choice.Tag, StringComparer.OrdinalIgnoreCase) ? choice.Tag
+                    : used.FirstOrDefault(t => rows.Any(r => r.Has(t))) ?? used[0];
+            }
+
+            var selectedIds = new HashSet<string>(rows.Select(r => r.Id), StringComparer.OrdinalIgnoreCase);
+            Func<string, int> countSelected = t => _tags.Values.Count(e => selectedIds.Contains(e.StudentId) && e.Has(t));
+            Func<string, int> countAll = t => _tags.Values.Count(e => e.Has(t));
+            ReplaceTagPrompt.Choice answer = ReplaceTagPrompt.Ask(this, used, AllTags(), from, countSelected, countAll,
+                t => _tagList.Contains(t, StringComparer.OrdinalIgnoreCase));
+            if (answer == null) return;
+
+            string oldTag = answer.From, newTag = answer.To;
+            string known = AllTags().FirstOrDefault(t => string.Equals(t, newTag, StringComparison.OrdinalIgnoreCase));
+            bool brandNew = known == null;
+            if (known != null && !string.Equals(oldTag, known, StringComparison.OrdinalIgnoreCase)) newTag = known;   // its first spelling
+            int count = answer.OnlySelected ? countSelected(oldTag) : countAll(oldTag);
+            if (AppDialog.Show(this, Lang.F("Replace “{0}” with “{1}” on {2} student(s)?", oldTag, newTag, count), Text,
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1) != DialogResult.Yes)
+                return;
+
+            UseWaitCursor = true;
+            try
+            {
+                int replaced;
+                _tags = StudentTags.Replace(oldTag, newTag, answer.OnlySelected ? selectedIds : null, out replaced);
+
+                // ---- The tag list: the new tag joins it (in the old one's place when that one leaves) ----
+                var list = new List<string>(_tagList);
+                int at = list.FindIndex(t => string.Equals(t, oldTag, StringComparison.OrdinalIgnoreCase));
+                bool listed = list.Contains(newTag, StringComparer.OrdinalIgnoreCase);
+                if (answer.RemoveOld && at >= 0)
+                {
+                    if (listed) list.RemoveAt(at);
+                    else list[at] = newTag;
+                }
+                else if (!listed) list.Add(newTag);
+                if (!list.SequenceEqual(_tagList, StringComparer.Ordinal))
+                {
+                    UseDefinitions(StudentTags.SaveTagList(list));
+                    // A rename to a brand-new tag: it looks and reads as the old one did.
+                    if (answer.RemoveOld && brandNew)
+                    {
+                        Color color;
+                        string description;
+                        if (_colors.TryGetValue(oldTag, out color)) _colors = StudentTags.SaveColor(newTag, color);
+                        if (_descriptions.TryGetValue(oldTag, out description) && description.Length > 0)
+                            StudentTags.SaveDescription(newTag, description);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                AppDialog.Show(this, Lang.T("Could not change the tags:") + "\n\n" + ex.Message, Text,
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                UseWaitCursor = false;
+            }
+            LoadData();
+        }
+
         private void FilterBy(string tag)
         {
             for (int i = FirstTagChoice; i < _cboTag.Items.Count; i++)
@@ -820,6 +906,7 @@ namespace NPIC_CARD_APP
                 chip.Checked = rows.Count > 0 && rows.All(r => r.Has(tag));
             }
             _btnClear.Enabled = rows.Any(r => r.Tagged);
+            _btnReplace.Enabled = _tags.Values.Any(e => e.Tags.Count > 0);
             _btnAddTag.Enabled = StudentTags.Clean(_txtNewTag.Text) != null;
             _btnExport.Enabled = _grid.Rows.Count > 0;
             _tagCaption.Text = rows.Count == 0 ? Lang.T("Select students, then click a tag:")
@@ -1127,6 +1214,187 @@ namespace NPIC_CARD_APP
             base.OnShown(e);
             AcceptButton.NotifyDefault(true);
             ((Control)AcceptButton).Focus();
+        }
+    }
+
+    /// <summary>
+    /// Replace Tag (Student Tags): tag A → tag B, on the selected students or on every student that has A. B is picked from
+    /// the tags or typed new. "Also remove A from the tag list" turns the replacement into a rename.
+    /// </summary>
+    internal sealed class ReplaceTagPrompt : ModalForm
+    {
+        private const int BodyWidth = 440;
+
+        /// <summary>What was chosen.</summary>
+        public sealed class Choice
+        {
+            public string From, To;
+            public bool OnlySelected, RemoveOld;
+        }
+
+        /// <summary>A tag in the From list: an object, so the language never changes the tag's name.</summary>
+        private sealed class Item
+        {
+            public readonly string Tag;
+            public Item(string tag) { Tag = tag; }
+            public override string ToString() { return Tag; }
+        }
+
+        private readonly ComboBox _cboFrom, _cboTo;
+        private readonly RadioButton _rdoSelected, _rdoAll;
+        private readonly CheckBox _chkRemoveOld;
+        private readonly IList<string> _all;
+        private readonly Func<string, int> _countSelected, _countAll;
+        private readonly Func<string, bool> _listed;
+        private Choice _choice;
+
+        private ReplaceTagPrompt(IList<string> used, IList<string> all, string from, Func<string, int> countSelected,
+            Func<string, int> countAll, Func<string, bool> listed)
+        {
+            _all = all;
+            _countSelected = countSelected;
+            _countAll = countAll;
+            _listed = listed;
+
+            Text = "Replace Tag";
+            Subtitle = "The students that have one tag get another in its place";
+            Glyph = Theme.IcoTag;
+            Resizable = false;
+            DimOwner = false;   // the page behind already dims the main window
+            Font = new Font(CardFonts.UI, 9.75f);
+
+            _cboFrom = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = BodyWidth, Margin = new Padding(0, 2, 0, 12) };
+            foreach (string t in used)
+            {
+                int i = _cboFrom.Items.Add(new Item(t));
+                if (string.Equals(t, from, StringComparison.OrdinalIgnoreCase)) _cboFrom.SelectedIndex = i;
+            }
+            if (_cboFrom.SelectedIndex < 0 && _cboFrom.Items.Count > 0) _cboFrom.SelectedIndex = 0;
+
+            _cboTo = Lang.Keep(new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDown, Width = BodyWidth, MaxLength = StudentTags.MaxTagLength,
+                AutoCompleteMode = AutoCompleteMode.SuggestAppend, AutoCompleteSource = AutoCompleteSource.ListItems,
+                Margin = new Padding(0, 2, 0, 12)
+            });
+
+            _rdoSelected = new RadioButton { AutoSize = true, Margin = new Padding(0, 2, 0, 2) };
+            _rdoAll = new RadioButton { AutoSize = true, Margin = new Padding(0, 2, 0, 8) };
+            _chkRemoveOld = new CheckBox { AutoSize = true, Checked = true, Margin = new Padding(0, 2, 0, 0) };
+            _rdoAll.CheckedChanged += (s, e) => UpdateOptions();
+            _cboFrom.SelectedIndexChanged += (s, e) => ShowFrom();
+
+            var body = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false,
+                Padding = new Padding(22, 16, 22, 8), BackColor = Theme.Surface
+            };
+            body.Controls.Add(Caption("Replace the tag"));
+            body.Controls.Add(_cboFrom);
+            body.Controls.Add(Caption("with the tag (choose one, or type a new one)"));
+            body.Controls.Add(_cboTo);
+            body.Controls.Add(Caption("On"));
+            body.Controls.Add(_rdoSelected);
+            body.Controls.Add(_rdoAll);
+            body.Controls.Add(_chkRemoveOld);
+
+            var footer = ModalUi.Footer();
+            PillButton ok = ModalUi.Button("Replace", PillKind.Primary, (s, e) => Finish());
+            PillButton cancel = ModalUi.Button("Cancel", PillKind.Secondary, (s, e) => DialogResult = DialogResult.Cancel);
+            footer.Controls.Add(ok);   // right-to-left flow: Replace rightmost
+            footer.Controls.Add(cancel);
+            AcceptButton = ok;
+            CancelButton = cancel;
+
+            Controls.Add(body);
+            Controls.Add(footer);
+
+            ShowFrom();
+            if (_rdoSelected.Enabled) _rdoSelected.Checked = true; else _rdoAll.Checked = true;
+            UpdateOptions();
+
+            int h = body.Padding.Vertical;
+            foreach (Control c in body.Controls) h += c.GetPreferredSize(new Size(BodyWidth, 0)).Height + c.Margin.Vertical;
+            ClientSize = new Size(BodyWidth + 44, HeaderHeight + h + 20 + ModalUi.FooterHeight);
+        }
+
+        private string From { get { var item = _cboFrom.SelectedItem as Item; return item == null ? null : item.Tag; } }
+
+        /// <summary>The counts and the choices of the chosen From tag.</summary>
+        private void ShowFrom()
+        {
+            string from = From ?? "";
+            string typed = _cboTo.Text;
+            _cboTo.BeginUpdate();
+            _cboTo.Items.Clear();
+            foreach (string t in _all)
+                if (!string.Equals(t, from, StringComparison.OrdinalIgnoreCase)) _cboTo.Items.Add(t);
+            _cboTo.EndUpdate();
+            _cboTo.Text = typed;
+
+            int selected = _countSelected(from);
+            _rdoSelected.Text = Lang.F("The selected students that have it ({0})", selected);
+            _rdoSelected.Enabled = selected > 0;
+            if (!_rdoSelected.Enabled && _rdoSelected.Checked) _rdoAll.Checked = true;
+            _rdoAll.Text = Lang.F("Every student that has it ({0})", _countAll(from));
+            _chkRemoveOld.Text = Lang.F("Also remove “{0}” from the tag list (rename the tag)", from);
+            _chkRemoveOld.Visible = _listed(from);
+            UpdateOptions();
+        }
+
+        private void UpdateOptions()
+        {
+            // Students not chosen may still have the old tag: it stays in the list then.
+            _chkRemoveOld.Enabled = _rdoAll.Checked;
+        }
+
+        private void Finish()
+        {
+            string from = From, to = StudentTags.Clean(_cboTo.Text);
+            if (from == null) return;
+            if (to == null)
+            {
+                AppDialog.Show(this, Lang.T("Choose or type the new tag."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                _cboTo.Focus();
+                return;
+            }
+            if (string.Equals(from, to, StringComparison.Ordinal))
+            {
+                AppDialog.Show(this, Lang.T("The new tag is the same as the old one."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                _cboTo.Focus();
+                return;
+            }
+            _choice = new Choice
+            {
+                From = from, To = to, OnlySelected = _rdoSelected.Checked,
+                RemoveOld = _rdoAll.Checked && _chkRemoveOld.Visible && _chkRemoveOld.Checked
+            };
+            DialogResult = DialogResult.OK;
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            _cboTo.Focus();
+        }
+
+        private static Label Caption(string text)
+        {
+            return new Label { Text = text, AutoSize = true, ForeColor = Theme.TextSoft, Margin = new Padding(0, 0, 0, 2) };
+        }
+
+        /// <param name="used">The tags some student has: the From list.</param>
+        /// <param name="all">Every tag: offered as the new tag.</param>
+        /// <param name="from">The From tag chosen at first.</param>
+        /// <param name="countSelected">How many selected students have the tag.</param>
+        /// <param name="countAll">How many students have the tag.</param>
+        /// <param name="listed">Whether the tag is in the tag list.</param>
+        /// <returns>Null when cancelled.</returns>
+        public static Choice Ask(IWin32Window owner, IList<string> used, IList<string> all, string from,
+            Func<string, int> countSelected, Func<string, int> countAll, Func<string, bool> listed)
+        {
+            using (var form = new ReplaceTagPrompt(used, all, from, countSelected, countAll, listed))
+                return form.ShowDialog(owner) == DialogResult.OK ? form._choice : null;
         }
     }
 }

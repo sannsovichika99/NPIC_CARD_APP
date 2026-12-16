@@ -565,6 +565,45 @@ namespace NPIC_CARD_APP.Services
             });
         }
 
+        /// <summary>
+        /// Replaces the tag <paramref name="from"/> with <paramref name="to"/> on the students of <paramref name="studentIds"/>
+        /// (null = every student) that have it: the new tag takes the old one's place, or the old one just goes when the
+        /// student has both. Students without <paramref name="from"/> are left as they are. The file is read again under a
+        /// lock, so a student tagged meanwhile on another PC is included. <paramref name="replaced"/> = how many students changed.
+        /// </summary>
+        public static Dictionary<string, StudentTagEntry> Replace(string from, string to, IEnumerable<string> studentIds,
+            out int replaced)
+        {
+            string oldTag = Clean(from), newTag = Clean(to);
+            if (oldTag == null || newTag == null) throw new ArgumentException("A tag is empty.");
+            HashSet<string> ids = studentIds == null ? null
+                : new HashSet<string>(studentIds.Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim()),
+                    StringComparer.OrdinalIgnoreCase);
+
+            if (string.Equals(oldTag, newTag, StringComparison.Ordinal)) { replaced = 0; return Load(); }
+            // Same tag spelled otherwise ("paid" → "Paid"): only its spelling changes.
+            bool respell = string.Equals(oldTag, newTag, StringComparison.OrdinalIgnoreCase);
+
+            int count = 0;
+            Dictionary<string, StudentTagEntry> result = Update(entries =>
+            {
+                foreach (StudentTagEntry e in entries.Values)
+                {
+                    if (ids != null && !ids.Contains(e.StudentId)) continue;
+                    int at = e.Tags.FindIndex(x => string.Equals(x, oldTag, StringComparison.OrdinalIgnoreCase));
+                    if (at < 0) continue;
+                    if (!respell && e.Has(newTag)) e.Tags.RemoveAt(at);   // has both: keeps the new one where it is
+                    else e.Tags[at] = newTag;                             // the new tag takes the old one's place
+                    count++;
+                    e.UpdatedAt = DateTime.Now;
+                    e.UpdatedBy = Environment.UserName ?? "";
+                }
+                return count > 0;
+            });
+            replaced = count;
+            return result;
+        }
+
         /// <summary>Removes <paramref name="tag"/> from every student that has it. Returns how many had it.</summary>
         public static int RemoveEverywhere(string tag)
         {
