@@ -1,3 +1,35 @@
+### v1.0.1.9
+
+Release date: not released yet
+
+This version adds Find Student, a search popup that opens with the / key anywhere in the main window, and word suggestions (Ctrl+Space) in every SQL editor. Saved SQL scripts can now be changed and saved again with Ctrl+S, and the SQL Data Filter bar shows the name of the script in use. The Telegram bot folder is removed from Folders…, and popup windows keep their violet top strip when another window is active.
+
+## Feature
+* Find Student (press / in the main window when no text box has the focus): a popup that searches every loaded student by ID, name, faculty or RFID card, as the search above the card does. Each match shows the ID, the English name, then the Khmer name, faculty, level and generation. Students already selected to print are ticked ✓
+* Find Student: ↑ ↓, Page Up and Page Down choose a student, Enter or a double-click shows their card, Esc closes. Up to 200 matches are listed: type more of the ID or name to narrow the list
+* Find Student: the student chosen is shown on the card page and selected to print, also when the Students or Dashboard view was open. A search or a Gallery pick that hides the student is cleared. When every tray slot is taken, the student takes the place of the one shown now
+* Suggest words (Ctrl+Space, or right-click › Suggest words) in the SQL editors of SQL Data Filter…, the PDF Designer's SQL filter, the Student list with RFID filter and SQL Scripts: lists the columns of the data, the keywords (AND, OR, IN, LIKE, BETWEEN, IS NULL, ORDER BY…) and the functions (LEN, UPPER, TRIM, SUBSTRING, ISNULL, IIF…) that fit the word at the cursor, each with a short note on what it does. Inside HasTag('…') it lists the tags
+* Suggest words: ↑ ↓ choose, Enter or Tab puts the word in, Esc closes the list. The list follows what is typed and closes when the cursor leaves the word
+* SQL filters: ORDER BY FIELD(column, 'a', 'b', …) sorts the students in the order of the list, as in MySQL. FIELD(column) alone uses the list of column IN ( … ) in the filter, so [NPIC-ID] IN ('NPIC26177', 'NPIC26176') ORDER BY FIELD([NPIC-ID]) keeps the students in the order of the IDs. Students not in the list come after the others
+* ID list… (Ctrl+Shift+I in the SQL editor): new option "Show the students in the order of this list", which adds ORDER BY FIELD([NPIC-ID])
+* SQL filter window: Save (Ctrl+S) saves the changes to the script being edited, without asking for a name. "Editing: name" above the SQL shows which script that is, with "changed, not saved" after a change. New SQL shows "New script (not saved)", and Save then works as Save as…
+* SQL filter window: before changes would be lost (closing the window or opening another script), Card Studio asks to save the changes to the script, or to save new SQL as a script. Yes saves, No drops the changes, Cancel stays in the window
+* SQL Data Filter bar (under the search in the main window): shows the name of the saved script when the filter is the SQL of a saved script, or the SQL when it is not. The number of students shown and the full SQL are in the tip
+* Khmer translations for all of the above
+
+## Change
+* SQL filter window: Save as… is now Ctrl+Shift+S. Ctrl+S is Save
+* Folders…: the Telegram bot folder row is removed, and Use Default is now for the Photo folder only. The setting is no longer saved, and the TelegramBot folder in the app data folder is no longer created. A TelegramBot folder already there is left as it is
+
+## Fix
+* Popup windows: the violet strip at the top of the header no longer turns into a pale gray band when another window is active. Windows repainted its own title bar over it
+
+## Known issue
+* / opens Find Student only when no text box, editable list or grid cell has the focus. In those, / is typed as usual
+* The user guide (F1) does not explain Find Student, Suggest words, ORDER BY FIELD or Save in the SQL filter window yet
+
+---
+
 ### v1.0.1.8
 
 Release date: not released yet
@@ -16,7 +48,6 @@ This version adds the card start date and end date to the Student list with RFID
 * Scan & Send Photo is removed, with its QR code window and phone web page. The Mobile App link no longer answers /upload or upload-only QR codes. Use the Card Studio phone app (Mobile App…), Upload Photos or drag and drop to add photos
 * Student list with RFID: the header is always in English, whatever the language of Card Studio: RFID, NPIC-ID, Name(Khmer), Name(English), Gender, DOB, StartDate, EndDate
 * Student list with RFID: the sheet is always named Students, and Gender is always Male or Female. A gender that is neither is copied as it is in the list
-* Folders…: the Telegram bot folder row is removed, and Use Default is now for the Photo folder only. The setting is no longer saved, and the TelegramBot folder in the app data folder is no longer created. A TelegramBot folder already there is left as it is
 
 ## Known issue
 * Refresh All Data shows a load error from the web API, Google Sheets or SQL Server in the status bar only. A CSV / Excel file that cannot be read shows a message box
