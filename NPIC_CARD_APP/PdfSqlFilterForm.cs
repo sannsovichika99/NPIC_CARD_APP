@@ -576,6 +576,16 @@ namespace NPIC_CARD_APP
             list.Add("HasPhoto = true AND Printed = false");
             list.Add("HasPhoto = false ORDER BY " + sortBy);
             list.Add("Female = true AND HasPhoto = true");
+
+            // Student tags (StudentTags): HasTag('…') with the first tag of the tag list
+            string tag = FirstTag();
+            if (tag != null)
+            {
+                string has = "HasTag(" + StudentSqlFilter.Literal(tag) + ")";
+                list.Add(has + " ORDER BY " + sortBy);
+                list.Add("NOT " + has + " AND HasPhoto = true");
+                list.Add(StudentSqlFilter.TagsColumn + " IS NULL ORDER BY " + sortBy);
+            }
             if (faculty != null) list.Add(faculty.SqlName + " = " + StudentSqlFilter.Literal(faculty.Sample) + " ORDER BY " + sortBy);
             if (degree != null && faculty != null)
                 list.Add(faculty.SqlName + " = " + StudentSqlFilter.Literal(faculty.Sample) + " AND " + degree.SqlName + " = " +
@@ -591,6 +601,19 @@ namespace NPIC_CARD_APP
             list.Add("SELECT TOP 20 * FROM students WHERE HasPhoto = true ORDER BY " + StudentSqlFilter.RowNo + " DESC");
             list.Add(StudentSqlFilter.RowNo + " BETWEEN 1 AND 50");
             return list;
+        }
+
+        /// <summary>The first tag of the tag list, for the examples; null when there is none or it cannot be read.</summary>
+        private static string FirstTag()
+        {
+            try
+            {
+                return StudentTags.LoadTagList().FirstOrDefault();
+            }
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
     }
 }

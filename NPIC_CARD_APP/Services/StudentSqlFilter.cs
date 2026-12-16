@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -60,13 +61,20 @@ namespace NPIC_CARD_APP.Services
     /// IS [NOT] NULL (also true for empty text), NOT LIKE, NOT IN, UPPER / LOWER (comparisons ignore case anyway), LENGTH,
     /// = 1 / = 0 on yes/no columns, comments. Column names may be written with or without brackets, and the old names
     /// (StudentId, NameKh…) find the student columns.</para>
+    /// <para>Student tags (<see cref="StudentTags"/>): <c>Tags</c> is the student's tags as text ("Paid; Card given", empty =
+    /// none, so <c>Tags IS NULL</c> = no tag), and <c>HasTag('Paid')</c> is true when the student carries that tag: the
+    /// whole tag, case ignored ('Paid' does not find "Unpaid"). The tags file is read only when the query uses them.</para>
     /// </summary>
     public static class StudentSqlFilter
     {
         /// <summary>1-based position of the record in the list, before the filter.</summary>
         public const string RowNo = "RowNo";
 
+        /// <summary>The student's tags as text: "Paid; Card given" ("" = none).</summary>
+        public const string TagsColumn = "Tags";
+
         private const string IndexColumn = "\u0001row";   // hidden: which source record a table row is
+        private const string TagKeyColumn = "\u0001tags"; // hidden: ";Paid;Card given;", what HasTag('…') searches
         private const char Hidden = '\u0001';             // stands in for the characters of literals while searching the text
 
         private const string Operand = @"(?:\[[^\]]*\]|'[^']*'|#[^#]*#|-?\d+(?:\.\d+)?|(?>[\p{L}_][\p{L}\p{M}\p{N}_]*))";
@@ -104,6 +112,11 @@ namespace NPIC_CARD_APP.Services
         private static readonly Regex BoolNumber = new Regex(@"(?<x>" + ColumnRef + @")\s*(?<op>=|<>)\s*(?<v>[01])(?![\d.])",
             RegexOptions.CultureInvariant);
         private static readonly Regex SortPart = new Regex(@"^\s*(?<c>" + ColumnRef + @")\s*(?<dir>ASC|DESC)?\s*$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        /// <summary>HasTag('Paid') or HAS_TAG('Paid'), searched in the masked text (the inside of 'quotes' hidden).</summary>
+        private static readonly Regex HasTagCall = new Regex(@"(?<![\p{L}\p{M}\p{N}_])HAS_?TAG\s*\(\s*(?<t>'[^']*')\s*\)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex HasTagName = new Regex(@"(?<![\p{L}\p{M}\p{N}_])HAS_?TAG\s*\(",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         private static readonly HashSet<string> Keywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -177,6 +190,12 @@ namespace NPIC_CARD_APP.Services
                 {
                     Name = RowNo, Kind = KindOf(typeof(int)), Sample = "", Computed = true,
                     Description = "Position of the record in the list (1, 2, 3…)"
+                });
+            if (!list.Any(c => c.Name.Equals(TagsColumn, StringComparison.OrdinalIgnoreCase)))
+                list.Add(new SqlFilterColumnInfo
+                {
+                    Name = TagsColumn, Kind = KindOf(typeof(string)), Sample = "", Computed = true,
+                    Description = "The student's tags (IS NULL = no tag); HasTag('Paid') = has the tag Paid"
                 });
             foreach (SqlFilterColumn c in computed ?? new SqlFilterColumn[0])
                 if (!list.Any(x => x.Name.Equals(c.Name, StringComparison.OrdinalIgnoreCase)))
@@ -335,7 +354,27 @@ namespace NPIC_CARD_APP.Services
                 if (c == null || c.DataType != typeof(bool)) return m.Value;
                 return part("x") + " " + part("op") + " " + (part("v") == "1" ? "true" : "false");
             });
+            text = Rewrite(text, HasTagCall, (m, part) => HasTagCondition(part("t")));
             return text;
+        }
+
+        /// <summary>
+        /// HasTag('Paid') → <c>([\u0001tags] LIKE '%;Paid;%')</c>: the hidden column holds ";Paid;Card given;", so only a whole
+        /// tag matches. The tag is cleaned as the tags file stores it; LIKE's wildcards in it (* % [ ]) are escaped.
+        /// </summary>
+        private static string HasTagCondition(string quoted)
+        {
+            string inner = quoted.Length >= 2 ? quoted.Substring(1, quoted.Length - 2).Replace("''", "'") : "";
+            string tag = StudentTags.Clean(inner);
+            if (tag == null) throw new SqlFilterException("HasTag needs the name of a tag, e.g.  HasTag('Paid')");
+            var pattern = new StringBuilder();
+            foreach (char ch in tag)
+            {
+                if (ch == '*' || ch == '%' || ch == '[' || ch == ']') pattern.Append('[').Append(ch).Append(']');
+                else if (ch == '\'') pattern.Append("''");
+                else pattern.Append(ch);
+            }
+            return "([" + TagKeyColumn + "] LIKE '%;" + pattern + ";%')";
         }
 
         /// <summary>ORDER BY a, b DESC → the DataView sort "a, [b] DESC" (column names only).</summary>
@@ -371,7 +410,7 @@ namespace NPIC_CARD_APP.Services
         private static string Names(string text, DataTable table)
         {
             IEnumerable<string> special = table.Columns.Cast<DataColumn>().Select(c => c.ColumnName)
-                .Where(n => n != IndexColumn && !PlainName.IsMatch(n)).OrderByDescending(n => n.Length);
+                .Where(n => n != IndexColumn && n != TagKeyColumn && !PlainName.IsMatch(n)).OrderByDescending(n => n.Length);
             foreach (string name in special)
             {
                 var bare = new Regex(@"(?<![\p{L}\p{M}\p{N}_\-])" + Regex.Escape(name) + @"(?![\p{L}\p{M}\p{N}_\-])",
@@ -400,7 +439,9 @@ namespace NPIC_CARD_APP.Services
         private static string Explain(string message)
         {
             string hint = "";
-            if (message.IndexOf("Cannot find column", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (HasTagName.IsMatch(message) || message.IndexOf("undefined function", StringComparison.OrdinalIgnoreCase) >= 0)
+                hint = "HasTag takes one tag in 'quotes', e.g.  HasTag('Paid')  or  NOT HasTag('Paid'). Tags IS NULL = no tag.";
+            else if (message.IndexOf("Cannot find column", StringComparison.OrdinalIgnoreCase) >= 0)
                 hint = "Check the spelling, or double-click a name in the column list. Names with '-' or spaces go in [brackets], text values in 'quotes'.";
             else if (message.IndexOf("System.Boolean", StringComparison.OrdinalIgnoreCase) >= 0)
                 hint = "Yes/no columns (HasPhoto, Paid, Printed…) take true or false, e.g.  HasPhoto = true";
@@ -440,6 +481,11 @@ namespace NPIC_CARD_APP.Services
                 table.Columns.Add(c.Name, c.Type);
                 fields.Add(new Field { Name = c.Name, Type = c.Type, Computed = c });
             }
+            foreach (SqlFilterColumn c in TagColumns(table, queryText))
+            {
+                table.Columns.Add(c.Name, c.Type);
+                fields.Add(new Field { Name = c.Name, Type = c.Type, Computed = c });
+            }
 
             table.BeginLoadData();
             for (int i = 0; i < source.Count; i++)
@@ -457,6 +503,46 @@ namespace NPIC_CARD_APP.Services
             }
             table.EndLoadData();
             return table;
+        }
+
+        /// <summary>
+        /// Tags (when the query names it and the list has no Tags column of its own) and the hidden column HasTag('…') searches
+        /// (when the query calls it), from the tags file of the workspace, read once here. None when the query uses neither.
+        /// </summary>
+        private static List<SqlFilterColumn> TagColumns(DataTable table, string queryText)
+        {
+            var columns = new List<SqlFilterColumn>();
+            bool text = !table.Columns.Contains(TagsColumn) && Mentions(queryText, TagsColumn);
+            bool key = HasTagName.IsMatch(Mask(StripComments(queryText ?? "")));
+            if (!text && !key) return columns;
+
+            Dictionary<string, StudentTagEntry> tags;
+            try
+            {
+                tags = StudentTags.Load();
+            }
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
+            {
+                throw new SqlFilterException("The student tags could not be read: " + ex.Message, ex);
+            }
+            Func<Student, List<string>> of = s =>
+            {
+                StudentTagEntry e;
+                return tags.TryGetValue((s.StudentId ?? "").Trim(), out e) && e.Tags != null ? e.Tags : null;
+            };
+            if (text)
+                columns.Add(new SqlFilterColumn(TagsColumn, typeof(string), "", s =>
+                {
+                    List<string> t = of(s);
+                    return t == null ? "" : string.Join("; ", t);
+                }));
+            if (key)
+                columns.Add(new SqlFilterColumn(TagKeyColumn, typeof(string), "", s =>
+                {
+                    List<string> t = of(s);
+                    return t == null || t.Count == 0 ? "" : ";" + string.Join(";", t) + ";";
+                }));
+            return columns;
         }
 
         /// <summary>The list's columns (as Insert field shows them, then the student columns that have values) and their types.</summary>

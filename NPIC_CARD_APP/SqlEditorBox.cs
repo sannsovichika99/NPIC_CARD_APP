@@ -37,6 +37,9 @@ namespace NPIC_CARD_APP
     /// Paste inserts plain text, and the RichEdit formatting shortcuts (Ctrl+B, Ctrl+E…) are switched off.</para>
     /// <para>ID list… (Ctrl+Shift+I, right-click) edits a <c>[NPIC-ID] IN ('…', '…')</c> list in a popup, one ID per line
     /// (<see cref="IdListForm"/>).</para>
+    /// <para>Tag (Ctrl+Shift+T, right-click) filters by student tag: it lists the tags of the tag list and puts
+    /// <c>HasTag('Paid')</c>, <c>NOT HasTag('Paid')</c>, <c>Tags IS NOT NULL</c> (any tag) or <c>Tags IS NULL</c> (no tag) at
+    /// the cursor, joined with AND; with the cursor in such a condition, it is replaced (<see cref="StudentSqlFilter"/>).</para>
     /// </summary>
     internal sealed class SqlEditorBox : ModernRichTextBox
     {
@@ -62,7 +65,8 @@ namespace NPIC_CARD_APP
 
         private static readonly HashSet<string> Functions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "LEN", "LENGTH", "CHAR_LENGTH", "UPPER", "LOWER", "UCASE", "LCASE", "ISNULL", "IIF", "SUBSTRING", "TRIM", "CONVERT"
+            "LEN", "LENGTH", "CHAR_LENGTH", "UPPER", "LOWER", "UCASE", "LCASE", "ISNULL", "IIF", "SUBSTRING", "TRIM", "CONVERT",
+            "HASTAG", "HAS_TAG"
         };
 
         /// <summary>Words StudentSqlFilter refuses: shown in red so the problem is seen where it is.</summary>
@@ -88,6 +92,12 @@ namespace NPIC_CARD_APP
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         private static readonly Regex OrderBy = new Regex(@"\bORDER\s+BY\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>A tag condition the Tag menu puts in the text: [NOT] HasTag('…'), Tags IS [NOT] NULL.</summary>
+        private static readonly Regex TagCondition = new Regex(
+            @"(?:\bNOT\s+)?(?<![\p{L}\p{M}\p{N}_])HAS_?TAG\s*\(\s*'(?:[^']|'')*'\s*\)" +
+            @"|(?<![\p{L}\p{M}\p{N}_\[])Tags\s+IS\s+(?:NOT\s+)?NULL\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         private const int WM_SETREDRAW = 0x000B;
         private const int EM_SETCHARFORMAT = 0x0444, EM_SETEVENTMASK = 0x0445, EM_SETUNDOLIMIT = 0x0452;
@@ -128,6 +138,7 @@ namespace NPIC_CARD_APP
         private DateTime _lastEdit = DateTime.MinValue;
         private bool _coloring, _restoring;
         private Func<string, bool> _isColumn = name => false;
+        private readonly ContextMenuStrip _tagMenu;   // Ctrl+Shift+T: the Tag menu at the cursor
 
         public SqlEditorBox()
         {
@@ -139,6 +150,8 @@ namespace NPIC_CARD_APP
             ScrollBars = RichTextBoxScrollBars.Vertical;
             ContextMenuStrip = ThemedMenu.Create();
             ContextMenuStrip.Opening += (s, e) => FillContextMenu();
+            _tagMenu = ThemedMenu.Create();
+            _tagMenu.Opening += (s, e) => FillTagItems(_tagMenu.Items);
         }
 
         /// <summary>True for a name that is a column of the data (without [brackets]): it is coloured as a column.</summary>
@@ -155,6 +168,7 @@ namespace NPIC_CARD_APP
         protected override void Dispose(bool disposing)
         {
             if (disposing && ContextMenuStrip != null) ContextMenuStrip.Dispose();
+            if (disposing) _tagMenu.Dispose();
             base.Dispose(disposing);
         }
 
@@ -188,6 +202,7 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.V:
                 case Keys.Shift | Keys.Insert: PastePlain(); return true;
                 case Keys.Control | Keys.Shift | Keys.I: EditIdList(); return true;
+                case Keys.Control | Keys.Shift | Keys.T: ShowTagMenu(); return true;
                 // RichEdit formatting shortcuts (bold, alignment, line spacing…): nothing to format in SQL
                 case Keys.Control | Keys.B:
                 case Keys.Control | Keys.I:
@@ -223,6 +238,95 @@ namespace NPIC_CARD_APP
             items.Add(ThemedMenu.Item(Lang.T("Select all") + "\tCtrl+A", SelectAll, TextLength > 0));
             items.Add(new ToolStripSeparator());
             items.Add(ThemedMenu.Item(Lang.T("ID list…") + "\tCtrl+Shift+I", EditIdList, !ReadOnly));
+
+            // Filled when it opens, after the menu is translated: tag names are the user's own text
+            ToolStripMenuItem tags = ThemedMenu.SubMenu(Lang.T("Tag"), !ReadOnly);
+            tags.ShortcutKeyDisplayString = "Ctrl+Shift+T";
+            tags.DropDownItems.Add(new ToolStripMenuItem("…") { Enabled = false });
+            tags.DropDownOpening += (s, e) => FillTagItems(tags.DropDownItems);
+            items.Add(tags);
+        }
+
+        // ===================== Tags =====================
+
+        /// <summary>Ctrl+Shift+T: the Tag menu just below the cursor.</summary>
+        private void ShowTagMenu()
+        {
+            if (ReadOnly || !IsHandleCreated) return;
+            Point at = GetPositionFromCharIndex(SelectionStart);   // RichEdit also gives the end of the text
+            at.Y += Font.Height + 2;
+            Rectangle client = ClientRectangle;
+            at = new Point(Math.Max(0, Math.Min(at.X, client.Width - 8)), Math.Max(0, Math.Min(at.Y, client.Height - 4)));
+            _tagMenu.Show(this, at);
+        }
+
+        /// <summary>
+        /// The Tag menu: each tag of the tag list (HasTag('…')), Without the tag ▸ (NOT HasTag('…')), Any tag, No tag.
+        /// Tag names are shown as they are, never translated.
+        /// </summary>
+        private void FillTagItems(ToolStripItemCollection items)
+        {
+            items.Clear();
+            bool can = !ReadOnly;
+            List<string> tags = null;
+            try
+            {
+                tags = StudentTags.LoadTagList();
+            }
+            catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is UnauthorizedAccessException)
+            {
+                items.Add(ThemedMenu.Item(Lang.T("The tag list could not be read"), () => { }, false));
+            }
+
+            if (tags != null && tags.Count == 0)
+                items.Add(ThemedMenu.Item(Lang.T("No tags in the tag list yet"), () => { }, false));
+            else if (tags != null)
+            {
+                items.Add(ThemedMenu.Header(Lang.T("HAS THE TAG")));
+                foreach (string tag in tags)
+                {
+                    string t = tag;
+                    items.Add(ThemedMenu.Item(t.Replace("&", "&&"), () => UseTagCondition(HasTag(t, false)), can));
+                }
+                ToolStripMenuItem without = ThemedMenu.SubMenu(Lang.T("Without the tag"), can);
+                foreach (string tag in tags)
+                {
+                    string t = tag;
+                    without.DropDownItems.Add(ThemedMenu.Item(t.Replace("&", "&&"), () => UseTagCondition(HasTag(t, true)), can));
+                }
+                items.Add(new ToolStripSeparator());
+                items.Add(without);
+            }
+            items.Add(new ToolStripSeparator());
+            items.Add(ThemedMenu.Item(Lang.T("Any tag") + "\tTags IS NOT NULL",
+                () => UseTagCondition(StudentSqlFilter.TagsColumn + " IS NOT NULL"), can));
+            items.Add(ThemedMenu.Item(Lang.T("No tag") + "\tTags IS NULL",
+                () => UseTagCondition(StudentSqlFilter.TagsColumn + " IS NULL"), can));
+        }
+
+        /// <summary>HasTag('Paid'), or NOT HasTag('Paid').</summary>
+        private static string HasTag(string tag, bool without)
+        {
+            return (without ? "NOT " : "") + "HasTag(" + StudentSqlFilter.Literal(tag) + ")";
+        }
+
+        /// <summary>
+        /// Puts a tag condition in the text: in place of the tag condition the cursor is in (HasTag('Paid') → HasTag('Card
+        /// given')), else like a new ID list (in place of the selection, else at the cursor before ORDER BY, joined with AND).
+        /// </summary>
+        private void UseTagCondition(string clause)
+        {
+            if (ReadOnly || !IsHandleCreated) return;
+            int start = SelectionStart, length = SelectionLength;
+            foreach (Match m in TagCondition.Matches(Text))
+            {
+                if (start >= m.Index && start + length <= m.Index + m.Length)
+                {
+                    ReplaceRange(m.Index, m.Length, clause);
+                    return;
+                }
+            }
+            InsertCondition(clause, start, length);
         }
 
         // ===================== ID list =====================
@@ -265,10 +369,20 @@ namespace NPIC_CARD_APP
             string clause = IdListForm.Ask(FindForm(), column, exclude, values, list != null);
             if (clause == null) return;
 
-            if (list != null) start = list.Index;
-            else if (length == 0)
+            if (list != null) ReplaceRange(list.Index, list.Length, clause);
+            else InsertCondition(clause, start, length);
+        }
+
+        /// <summary>
+        /// A new condition in place of the selection, else at the cursor (before ORDER BY when the cursor is after it), joined
+        /// with AND to the condition before it and the one after it.
+        /// </summary>
+        private void InsertCondition(string clause, int start, int length)
+        {
+            string text = Text;
+            if (length == 0)
             {
-                // At the end of "gen_no = 15 ORDER BY name_en" the list belongs before ORDER BY
+                // At the end of "gen_no = 15 ORDER BY name_en" the condition belongs before ORDER BY
                 Match order = OrderBy.Match(text);
                 if (order.Success && order.Index < start)
                 {
@@ -276,26 +390,27 @@ namespace NPIC_CARD_APP
                     while (start > 0 && char.IsWhiteSpace(text[start - 1])) start--;
                 }
             }
-            if (list != null) length = list.Length;
-            else
+            string before = text.Substring(0, start).TrimEnd();
+            string after = text.Substring(start + length).TrimStart();
+            Match last = Regex.Match(before, @"[\p{L}_]+$");
+            bool joined = before.Length == 0 || before.EndsWith("(") ||
+                          Regex.IsMatch(last.Value, "^(AND|OR|NOT|WHERE)$", RegexOptions.IgnoreCase);
+            if (!joined) clause = "AND " + clause;
+            if (before.Length > 0 && start > 0 && !char.IsWhiteSpace(text[start - 1])) clause = " " + clause;
+            if (after.Length > 0)
             {
-                string before = text.Substring(0, start).TrimEnd();
-                string after = text.Substring(start + length).TrimStart();
-                Match last = Regex.Match(before, @"[\p{L}_]+$");
-                bool joined = before.Length == 0 || before.EndsWith("(") ||
-                              Regex.IsMatch(last.Value, "^(AND|OR|NOT|WHERE)$", RegexOptions.IgnoreCase);
-                if (!joined) clause = "AND " + clause;
-                if (before.Length > 0 && start > 0 && !char.IsWhiteSpace(text[start - 1])) clause = " " + clause;
-                if (after.Length > 0)
-                {
-                    bool next = Regex.IsMatch(after, @"^(AND|OR|ORDER|\))", RegexOptions.IgnoreCase);
-                    clause += next ? " " : " AND ";
-                }
+                bool next = Regex.IsMatch(after, @"^(AND|OR|ORDER|\))", RegexOptions.IgnoreCase);
+                clause += next ? " " : " AND ";
             }
+            ReplaceRange(start, length, clause);
+        }
 
-            _lastEdit = DateTime.MinValue;   // its own undo step
+        /// <summary>Puts <paramref name="text"/> in place of the range, as an undo step of its own.</summary>
+        private void ReplaceRange(int start, int length, string text)
+        {
+            _lastEdit = DateTime.MinValue;
             Select(start, length);
-            SelectedText = clause;
+            SelectedText = text;
             _lastEdit = DateTime.MinValue;
             Focus();
         }

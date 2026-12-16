@@ -563,6 +563,15 @@ namespace NPIC_CARD_APP
             A("1 repeated one dropped", "បានដកអត្តលេខស្ទួន 1 ចេញ");
             A("{0} repeated ones dropped", "បានដកអត្តលេខស្ទួន {0} ចេញ");
 
+            // ---- SQL editor › Tag (filter by student tag) ----
+            A("HAS THE TAG", "មានស្លាក");
+            A("Without the tag", "គ្មានស្លាកនេះ");
+            A("Any tag", "មានស្លាកណាមួយ");   // "No tag": Khmer.Students
+            A("No tags in the tag list yet", "មិនទាន់មានស្លាកក្នុងបញ្ជីស្លាក");
+            A("The tag list could not be read", "មិនអាចអានបញ្ជីស្លាកបានទេ");
+            A("The student's tags (IS NULL = no tag); HasTag('Paid') = has the tag Paid",
+                "ស្លាករបស់និស្សិត (IS NULL = គ្មានស្លាក); HasTag('Paid') = មានស្លាក Paid");
+
             // ---- Script cards (ScriptGalleryForm) ----
             A("Show as cards…", "បង្ហាញជាកាត…");
             A("SQL script cards…", "កាតស្គ្រីប SQL…");
