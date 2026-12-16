@@ -14,8 +14,11 @@ namespace NPIC_CARD_APP
     /// <list type="bullet">
     /// <item>one photo: it becomes the card photo of the student whose StudentId is its file name, else of the selected
     /// student; with Shift held it becomes their original photo instead (see <see cref="UploadOriginalFile"/>);</item>
-    /// <item>several photos: each is saved for the student named by its file name, as Upload Photos › Many Photos does.</item>
+    /// <item>several photos: each is saved for the student named by its file name, as Upload Photos › Many Photos does;</item>
+    /// <item>a picture with no file behind it (an image dragged from a browser, a screenshot tool, Word…): treated as one
+    /// photo, see <see cref="SavePictureData"/>.</item>
     /// </list>
+    /// Ctrl+V pastes a copied photo the same way (MainForm.PhotoPaste.cs).
     /// A dropped photo is saved exactly as it is: no clothes are added automatically and Edit Photo is not offered.
     /// The upload itself runs after the drop has returned, so Explorer is not held up by the questions it may ask.
     /// </summary>
@@ -36,6 +39,9 @@ namespace NPIC_CARD_APP
         {
             public string[] Files;
             public bool Ok, Many, Original;
+            public bool NoPhotos;      // only files that are not photos
+            public bool FromData;      // a picture with no file: Files is filled in once it is saved (see SavePictureData)
+            public string DataName;    // its file name when the source gives one (a browser does), else null
             public Student Student;
             public string Title, Detail;
         }
@@ -82,47 +88,75 @@ namespace NPIC_CARD_APP
         private void OnPhotoDrop(object sender, DragEventArgs e)
         {
             PhotoDropPlan plan = PlanPhotoDrop(e.Data, e.KeyState);
+            if (plan != null && plan.Ok && plan.FromData)
+            {
+                // Saved now: the dragged picture can only be read while the drop is going on.
+                string file = SavePictureData(e.Data, plan.DataName);
+                if (file == null)
+                {
+                    SetStatus(Lang.T("The dropped picture could not be read"));
+                    plan = null;
+                }
+                else plan.Files = new[] { file };
+            }
             // The upload starts once the overlay has faded out: Explorer is not held up by the questions it may ask, and
             // the window is painted again before a question or the progress shows.
             HideDropOverlay(plan == null || !plan.Ok ? null : (Action)(() =>
             {
                 if (IsDisposed) return;
                 Activate();
-                if (plan.Many) { UploadPhotoFiles(plan.Files, true); return; }
-                if (plan.Student != CurrentStudent() && _students.Contains(plan.Student)) SelectStudent(plan.Student);
-                if (plan.Original) UploadOriginalFile(plan.Student, plan.Files[0], true);
-                else UploadPhotoFile(plan.Student, plan.Files[0], true);
+                RunPhotoPlan(plan);
             }));
         }
 
-        /// <summary>What dropping <paramref name="data"/> would do; null when it holds no files at all (e.g. dragged text).</summary>
+        /// <summary>Uploads what a dropped or pasted <paramref name="plan"/> holds (its <see cref="PhotoDropPlan.Ok"/> is true).</summary>
+        private void RunPhotoPlan(PhotoDropPlan plan)
+        {
+            if (IsDisposed) return;
+            if (plan.Many) { UploadPhotoFiles(plan.Files, true); return; }
+            if (plan.Student != CurrentStudent() && _students.Contains(plan.Student)) SelectStudent(plan.Student);
+            if (plan.Original) UploadOriginalFile(plan.Student, plan.Files[0], true);
+            else UploadPhotoFile(plan.Student, plan.Files[0], true);
+        }
+
+        /// <summary>
+        /// What dropping <paramref name="data"/> would do; null when it holds neither files nor a picture (e.g. dragged text).
+        /// </summary>
         private PhotoDropPlan PlanPhotoDrop(IDataObject data, int keyState)
         {
-            string[] files;
-            try { files = data == null ? null : data.GetData(DataFormats.FileDrop) as string[]; }
-            catch (System.Runtime.InteropServices.COMException) { files = null; }   // the source went away mid-drag
-            if (files == null || files.Length == 0) return null;
+            string[] files = ReadFileDrop(data);
+            string[] key = files;   // what the cached plan is for
+            string dataName = null;
+            bool fromData = files == null || files.Length == 0;
+            if (fromData)
+            {
+                if (!HasPictureData(data, out dataName)) return null;
+                key = new[] { "\0picture", dataName ?? "" };   // "\0": never a file path
+            }
 
             bool shift = (keyState & DragKeyShift) != 0;
-            if (_plan != null && _planShift == shift && _planFiles != null && _planFiles.SequenceEqual(files)) return _plan;
-            _planFiles = files;
+            if (_plan != null && _planShift == shift && _planFiles != null && _planFiles.SequenceEqual(key)) return _plan;
+            _planFiles = key;
             _planShift = shift;
-            return _plan = MakeDropPlan(files, shift);
+            return _plan = fromData ? MakePictureDataPlan(dataName, shift) : MakeDropPlan(files, shift);
+        }
+
+        /// <summary>The files in a drag or on the clipboard; null when there are none or the source went away mid-drag.</summary>
+        private static string[] ReadFileDrop(IDataObject data)
+        {
+            try { return data == null ? null : data.GetData(DataFormats.FileDrop) as string[]; }
+            catch (System.Runtime.InteropServices.ExternalException) { return null; }
         }
 
         private PhotoDropPlan MakeDropPlan(string[] files, bool shift)
         {
             var plan = new PhotoDropPlan { Files = files };
-            if (_photoUploadBusy)
-            {
-                plan.Title = Lang.T("Photos are still being uploaded");
-                plan.Detail = Lang.T("Drop again when the upload has finished");
-                return plan;
-            }
+            if (_photoUploadBusy) return BusyPlan(plan);
             string[] photos = files.Where(f => UploadExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()) && File.Exists(f))
                                    .ToArray();
             if (photos.Length == 0)
             {
+                plan.NoPhotos = true;
                 plan.Title = Lang.T("Only photos can be dropped here");
                 plan.Detail = Lang.T(".jpg, .png or .bmp files");
                 return plan;
@@ -136,8 +170,33 @@ namespace NPIC_CARD_APP
                 return plan;
             }
 
-            string stem = Path.GetFileNameWithoutExtension(photos[0]).Trim();
-            Student s = _loaded.FirstOrDefault(st => string.Equals((st.StudentId ?? "").Trim(), stem, StringComparison.OrdinalIgnoreCase))
+            plan.Files = photos;
+            return PlanOnePhoto(plan, Path.GetFileNameWithoutExtension(photos[0]), shift);
+        }
+
+        /// <summary>A picture with no file behind it (see <see cref="HasPictureData"/>); <paramref name="name"/> may be null.</summary>
+        private PhotoDropPlan MakePictureDataPlan(string name, bool shift)
+        {
+            var plan = new PhotoDropPlan { FromData = true, DataName = name };
+            if (_photoUploadBusy) return BusyPlan(plan);
+            return PlanOnePhoto(plan, name == null ? null : Path.GetFileNameWithoutExtension(name), shift);
+        }
+
+        private static PhotoDropPlan BusyPlan(PhotoDropPlan plan)
+        {
+            plan.Title = Lang.T("Photos are still being uploaded");
+            plan.Detail = Lang.T("Drop again when the upload has finished");
+            return plan;
+        }
+
+        /// <summary>
+        /// One photo: for the student whose StudentId is <paramref name="stem"/> (its file name), else the selected student.
+        /// </summary>
+        private PhotoDropPlan PlanOnePhoto(PhotoDropPlan plan, string stem, bool shift)
+        {
+            stem = (stem ?? "").Trim();
+            Student s = (stem.Length == 0 ? null
+                            : _loaded.FirstOrDefault(st => string.Equals((st.StudentId ?? "").Trim(), stem, StringComparison.OrdinalIgnoreCase)))
                         ?? CurrentStudent();
             if (s == null)
             {
@@ -146,7 +205,6 @@ namespace NPIC_CARD_APP
                 return plan;
             }
             plan.Ok = true;
-            plan.Files = photos;
             plan.Student = s;
             plan.Original = shift;
             plan.Title = Lang.F(plan.Original ? "Drop to set the original photo of {0}" : "Drop to set the photo of {0}", Describe(s));

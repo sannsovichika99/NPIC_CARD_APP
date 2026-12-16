@@ -26,6 +26,9 @@ namespace NPIC_CARD_APP.Rendering
 
     public enum PdfTextAlign { Left, Center, Right }
 
+    /// <summary>Where the text of a table cell sits between the top and bottom of its row.</summary>
+    public enum PdfVerticalAlign { Top, Middle, Bottom }
+
     public enum PdfOrientation { Portrait, Landscape }
 
     /// <summary>A PDF Designer document: paper and pages.</summary>
@@ -349,7 +352,112 @@ namespace NPIC_CARD_APP.Rendering
         [XmlElement("Cell")]
         public List<string> Cells { get; set; }
 
-        public PdfTableRow Clone() { return new PdfTableRow { Cells = new List<string>(Cells ?? new List<string>()) }; }
+        /// <summary>
+        /// Alignment of each cell that has its own, one letter per column: L, C, R; '.' (or none) = the table's alignment.
+        /// Null when no cell of the row has its own.
+        /// </summary>
+        [XmlAttribute("Align")]
+        public string AlignCodes { get; set; }
+
+        /// <summary>The alignment cell <paramref name="column"/> has of its own, or null (it follows the table).</summary>
+        public PdfTextAlign? GetAlign(int column)
+        {
+            if (AlignCodes == null || column < 0 || column >= AlignCodes.Length) return null;
+            switch (AlignCodes[column])
+            {
+                case 'L': return PdfTextAlign.Left;
+                case 'C': return PdfTextAlign.Center;
+                case 'R': return PdfTextAlign.Right;
+                default: return null;
+            }
+        }
+
+        /// <summary>Gives cell <paramref name="column"/> its own alignment; null = it follows the table again.</summary>
+        public void SetAlign(int column, PdfTextAlign? align)
+        {
+            AlignCodes = WithCode(AlignCodes, column,
+                align == PdfTextAlign.Left ? 'L' : align == PdfTextAlign.Center ? 'C' : align == PdfTextAlign.Right ? 'R' : '.');
+        }
+
+        /// <summary>
+        /// Vertical alignment of each cell that has its own, one letter per column: T, M, B; '.' (or none) = the table's.
+        /// Null when no cell of the row has its own.
+        /// </summary>
+        [XmlAttribute("VAlign")]
+        public string VAlignCodes { get; set; }
+
+        /// <summary>The vertical alignment cell <paramref name="column"/> has of its own, or null (it follows the table).</summary>
+        public PdfVerticalAlign? GetVAlign(int column)
+        {
+            if (VAlignCodes == null || column < 0 || column >= VAlignCodes.Length) return null;
+            switch (VAlignCodes[column])
+            {
+                case 'T': return PdfVerticalAlign.Top;
+                case 'M': return PdfVerticalAlign.Middle;
+                case 'B': return PdfVerticalAlign.Bottom;
+                default: return null;
+            }
+        }
+
+        /// <summary>Gives cell <paramref name="column"/> its own vertical alignment; null = it follows the table again.</summary>
+        public void SetVAlign(int column, PdfVerticalAlign? align)
+        {
+            VAlignCodes = WithCode(VAlignCodes, column,
+                align == PdfVerticalAlign.Top ? 'T' : align == PdfVerticalAlign.Middle ? 'M' : align == PdfVerticalAlign.Bottom ? 'B' : '.');
+        }
+
+        /// <summary>A column was put in at <paramref name="column"/>: the cells right of it keep their alignment.</summary>
+        public void InsertColumn(int column)
+        {
+            AlignCodes = InsertCode(AlignCodes, column);
+            VAlignCodes = InsertCode(VAlignCodes, column);
+        }
+
+        /// <summary>Column <paramref name="column"/> was taken out.</summary>
+        public void RemoveColumn(int column)
+        {
+            AlignCodes = RemoveCode(AlignCodes, column);
+            VAlignCodes = RemoveCode(VAlignCodes, column);
+        }
+
+        /// <summary>No alignment for columns past <paramref name="columns"/>.</summary>
+        public void TrimColumns(int columns)
+        {
+            columns = Math.Max(0, columns);
+            if (AlignCodes != null && AlignCodes.Length > columns) AlignCodes = Tidy(AlignCodes.Substring(0, columns));
+            if (VAlignCodes != null && VAlignCodes.Length > columns) VAlignCodes = Tidy(VAlignCodes.Substring(0, columns));
+        }
+
+        private static string WithCode(string codes, int column, char code)
+        {
+            if (column < 0) return codes;
+            var b = new System.Text.StringBuilder(codes ?? "");
+            while (b.Length <= column) b.Append('.');
+            b[column] = code;
+            return Tidy(b.ToString());
+        }
+
+        private static string InsertCode(string codes, int column)
+        {
+            return string.IsNullOrEmpty(codes) || column >= codes.Length ? codes : Tidy(codes.Insert(Math.Max(0, column), "."));
+        }
+
+        private static string RemoveCode(string codes, int column)
+        {
+            return string.IsNullOrEmpty(codes) || column < 0 || column >= codes.Length ? codes : Tidy(codes.Remove(column, 1));
+        }
+
+        /// <summary>No trailing '.'; null when no cell has its own.</summary>
+        private static string Tidy(string codes)
+        {
+            codes = (codes ?? "").TrimEnd('.');
+            return codes.Length == 0 ? null : codes;
+        }
+
+        public PdfTableRow Clone()
+        {
+            return new PdfTableRow { Cells = new List<string>(Cells ?? new List<string>()), AlignCodes = AlignCodes, VAlignCodes = VAlignCodes };
+        }
     }
 
     /// <summary>A table: rows of cells, relative column widths, optional header row. Row heights follow the text.</summary>
@@ -363,6 +471,7 @@ namespace NPIC_CARD_APP.Rendering
             SizePt = 10f;
             TextColor = PdfDesignRenderer.Ink;
             Align = PdfTextAlign.Left;
+            VerticalAlign = PdfVerticalAlign.Middle;   // as tables were before there was a choice (older designs load with it)
             HeaderRow = true;
             HeaderBold = true;
             HeaderAlign = PdfTextAlign.Center;
@@ -409,8 +518,13 @@ namespace NPIC_CARD_APP.Rendering
         [Browsable(false), XmlElement("TextColor")]
         public string TextColorHex { get { return ToHex(TextColor); } set { TextColor = FromHex(value); } }
 
-        [Category("2. Text"), DisplayName("Alignment"), Description("Alignment of the cells under the header.")]
+        [Category("2. Text"), DisplayName("Alignment"),
+         Description("Alignment of the cells under the header. A cell can have its own: Align cells ▾ above the cells.")]
         public PdfTextAlign Align { get; set; }
+
+        [Category("2. Text"), DisplayName("Vertical alignment"), DefaultValue(PdfVerticalAlign.Middle),
+         Description("Where the text sits in a row taller than it: top, middle or bottom. A cell can have its own: Align cells ▾ above the cells.")]
+        public PdfVerticalAlign VerticalAlign { get; set; }
 
         [Category("3. Header"), DisplayName("Header row"), Description("The first row is the header: shaded, and bold when Bold header is on.")]
         public bool HeaderRow { get; set; }
@@ -493,6 +607,7 @@ namespace NPIC_CARD_APP.Rendering
                 while (r.Cells.Count < cols) r.Cells.Add("");
                 if (r.Cells.Count > cols) r.Cells.RemoveRange(cols, r.Cells.Count - cols);
                 for (int c = 0; c < cols; c++) if (r.Cells[c] == null) r.Cells[c] = "";
+                r.TrimColumns(cols);
             }
         }
 
@@ -1277,12 +1392,12 @@ namespace NPIC_CARD_APP.Rendering
             }
         }
 
-        private static StringFormat Format(PdfTextAlign align, bool middle)
+        private static StringFormat Format(PdfTextAlign align, StringAlignment vertical)
         {
             var f = (StringFormat)StringFormat.GenericTypographic.Clone();
             f.Alignment = align == PdfTextAlign.Center ? StringAlignment.Center
                         : align == PdfTextAlign.Right ? StringAlignment.Far : StringAlignment.Near;
-            f.LineAlignment = middle ? StringAlignment.Center : StringAlignment.Near;
+            f.LineAlignment = vertical;
             f.Trimming = StringTrimming.None;
             // GenericTypographic has LineLimit, which drops a line that does not fit the box entirely. Line heights
             // differ by a hair between the measuring size and the drawing size (screen zoom, 400 dpi export), so the
@@ -1297,7 +1412,7 @@ namespace NPIC_CARD_APP.Rendering
             float k = MeasurePxPerMm;
             string t = string.IsNullOrEmpty(text) ? " " : text.EndsWith("\n", StringComparison.Ordinal) ? text + " " : text;
             using (Font f = MakeFont(family, SafeSize(sizePt) * MmPerPt * k, style, GraphicsUnit.Pixel))
-            using (StringFormat sf = Format(PdfTextAlign.Left, false))
+            using (StringFormat sf = Format(PdfTextAlign.Left, StringAlignment.Near))
             using (Graphics g = Graphics.FromImage(Probe))
             {
                 g.PageUnit = GraphicsUnit.Pixel;
@@ -1312,6 +1427,12 @@ namespace NPIC_CARD_APP.Rendering
         private static void DrawString(Graphics g, string text, string family, float sizePt, FontStyle style, Color color,
             RectangleF box, PdfTextAlign align, bool middle)
         {
+            DrawString(g, text, family, sizePt, style, color, box, align, middle ? StringAlignment.Center : StringAlignment.Near);
+        }
+
+        private static void DrawString(Graphics g, string text, string family, float sizePt, FontStyle style, Color color,
+            RectangleF box, PdfTextAlign align, StringAlignment vertical)
+        {
             if (string.IsNullOrEmpty(text) || box.Width <= 0f) return;
             float extra = box.Width * 0.004f + 0.05f;
             if (align == PdfTextAlign.Left) box.Width += extra;
@@ -1319,7 +1440,7 @@ namespace NPIC_CARD_APP.Rendering
             else { box.X -= extra; box.Width += extra; }
             using (Font f = MakeFont(family, SafeSize(sizePt) * MmPerPt, style, GraphicsUnit.World))
             using (var brush = new SolidBrush(Opaque(color, Ink)))
-            using (StringFormat sf = Format(align, middle))
+            using (StringFormat sf = Format(align, vertical))
             {
                 TextRenderingHint old = g.TextRenderingHint;
                 g.TextRenderingHint = TextRenderingHint.AntiAlias;
@@ -1409,6 +1530,25 @@ namespace NPIC_CARD_APP.Rendering
         private static FontStyle CellStyle(PdfTableItem t, int row)
         {
             return IsHeader(t, row) && t.HeaderBold ? FontStyle.Bold : FontStyle.Regular;
+        }
+
+        /// <summary>How a cell is aligned: its own alignment, else the header's or the table's.</summary>
+        public static PdfTextAlign CellAlign(PdfTableItem t, int row, int column)
+        {
+            PdfTextAlign? own = row >= 0 && t.Rows != null && row < t.Rows.Count && t.Rows[row] != null ? t.Rows[row].GetAlign(column) : null;
+            return own ?? (IsHeader(t, row) ? t.HeaderAlign : t.Align);
+        }
+
+        /// <summary>Where a cell's text sits in its row: its own vertical alignment, else the table's.</summary>
+        public static PdfVerticalAlign CellVAlign(PdfTableItem t, int row, int column)
+        {
+            PdfVerticalAlign? own = row >= 0 && t.Rows != null && row < t.Rows.Count && t.Rows[row] != null ? t.Rows[row].GetVAlign(column) : null;
+            return own ?? t.VerticalAlign;
+        }
+
+        private static StringAlignment Vertical(PdfVerticalAlign v)
+        {
+            return v == PdfVerticalAlign.Top ? StringAlignment.Near : v == PdfVerticalAlign.Bottom ? StringAlignment.Far : StringAlignment.Center;
         }
 
         /// <summary>X of every column line (left edge … right edge), in mm on the page.</summary>
@@ -1802,8 +1942,8 @@ namespace NPIC_CARD_APP.Rendering
                     if (string.IsNullOrEmpty(cell)) continue;
                     var box = new RectangleF(xs[c] + pad, ys[r] + pad, Math.Max(1f, xs[c + 1] - xs[c] - 2f * pad),
                         Math.Max(1f, ys[r + 1] - ys[r] - 2f * pad));
-                    DrawString(g, cell, t.FontName, t.SizePt, CellStyle(t, r), t.TextColor, box,
-                        IsHeader(t, r) ? t.HeaderAlign : t.Align, true);
+                    DrawString(g, cell, t.FontName, t.SizePt, CellStyle(t, r), t.TextColor, box, CellAlign(t, r, c),
+                        Vertical(CellVAlign(t, r, c)));
                 }
         }
 
@@ -2155,7 +2295,10 @@ namespace NPIC_CARD_APP.Rendering
 
         private static PdfTableRow FilledRow(PdfTableRow row, PdfFieldContext fields)
         {
-            return new PdfTableRow { Cells = row.Cells.Select(fields.Resolve).ToList() };
+            return new PdfTableRow
+            {
+                Cells = row.Cells.Select(fields.Resolve).ToList(), AlignCodes = row.AlignCodes, VAlignCodes = row.VAlignCodes
+            };
         }
 
         /// <summary>One page of the design with its fields filled in: one page, or more when a data table runs over.</summary>

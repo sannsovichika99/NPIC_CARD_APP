@@ -3411,6 +3411,7 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.B: RemovePhotoBackground(); return true;
                 case Keys.Control | Keys.R: EditPhoto(); return true;
                 case Keys.Control | Keys.Shift | Keys.U: UploadStudentPhoto(); return true;
+                case Keys.Control | Keys.V: if (PastePhotoFromClipboard(false)) return true; break;   // a copied photo (MainForm.PhotoPaste.cs)
                 case Keys.Control | Keys.Shift | Keys.A: ShowClothesBatch(); return true;
                 case Keys.Control | Keys.H: ShowPrintHistory(); return true;
                 case Keys.Control | Keys.G: ShowGallery(); return true;

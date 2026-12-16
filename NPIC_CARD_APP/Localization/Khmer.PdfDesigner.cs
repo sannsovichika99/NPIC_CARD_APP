@@ -191,6 +191,39 @@ namespace NPIC_CARD_APP
             A("Delete the row of the current cell", "លុបជួរដេកនៃក្រឡាបច្ចុប្បន្ន");
             A("Delete the column of the current cell", "លុបជួរឈរនៃក្រឡាបច្ចុប្បន្ន");
             A("Make every column the same width", "ធ្វើឱ្យជួរឈរទាំងអស់មានទទឹងស្មើគ្នា");
+            A("Align cells ▾", "តម្រឹមក្រឡា ▾");
+            A("Align cells", "តម្រឹមក្រឡា");
+            A("Align the text of the selected cells left, centre or right, and top, middle or bottom (select several with Shift or Ctrl, or a whole row or column)",
+                "តម្រឹមអត្ថបទក្រឡាដែលបានជ្រើសទៅឆ្វេង កណ្ដាល ឬស្ដាំ និងលើ កណ្ដាល ឬក្រោម (ជ្រើសច្រើនដោយ Shift ឬ Ctrl ឬជួរដេក ឬជួរឈរទាំងមូល)");
+            A("ALIGN THE CELL", "តម្រឹមក្រឡា");
+            A("ALIGN {0} CELLS", "តម្រឹមក្រឡា {0}");
+            A("Like the table (Alignment properties)", "ដូចតារាង (លក្ខណៈ ការតម្រឹម)");
+            A("Middle", "កណ្ដាល");
+            A("Cell content", "ខ្លឹមសារក្រឡា");
+            A("Click where the text goes in the selected cells.", "ចុចកន្លែងដែលអត្ថបទត្រូវនៅក្នុងក្រឡាដែលបានជ្រើស។");
+            A("Top left", "លើ ឆ្វេង");
+            A("Top centre", "លើ កណ្ដាល");
+            A("Top right", "លើ ស្ដាំ");
+            A("Middle left", "កណ្ដាល ឆ្វេង");
+            A("Middle centre", "ចំកណ្ដាល");
+            A("Middle right", "កណ្ដាល ស្ដាំ");
+            A("Bottom left", "ក្រោម ឆ្វេង");
+            A("Bottom centre", "ក្រោម កណ្ដាល");
+            A("Bottom right", "ក្រោម ស្ដាំ");
+            A("to the top", "ទៅលើ");
+            A("to the middle", "ទៅកណ្ដាល");
+            A("to the bottom", "ទៅក្រោម");
+            A("Vertical alignment", "ការតម្រឹមបញ្ឈរ");
+            A("Where the text sits in a row taller than it: top, middle or bottom. A cell can have its own: Align cells ▾ above the cells.",
+                "ទីតាំងអត្ថបទក្នុងជួរដេកដែលខ្ពស់ជាងវា៖ លើ កណ្ដាល ឬក្រោម។ ក្រឡានីមួយៗអាចមានការតម្រឹមផ្ទាល់ខ្លួន៖ តម្រឹមក្រឡា ▾ នៅខាងលើក្រឡា។");
+            A("Shift or Ctrl+click cells, or click a row / column header, to pick several",
+                "Shift ឬ Ctrl+ចុចក្រឡា ឬចុចក្បាលជួរដេក / ជួរឈរ ដើម្បីជ្រើសច្រើន");
+            A("Click a cell first (Shift or Ctrl+click to pick several).", "ចុចក្រឡាមួយជាមុនសិន (Shift ឬ Ctrl+ចុច ដើម្បីជ្រើសច្រើន)។");
+            A("{0} cell(s) aligned {1}.", "បានតម្រឹមក្រឡា {0} {1}។");
+            A("left", "ទៅឆ្វេង");
+            A("centre", "នៅកណ្ដាល");
+            A("right", "ទៅស្ដាំ");
+            A("like the table", "ដូចតារាង");
             A("Ctrl+V pastes cells copied from Excel or Word. Drag the column lines on the page.",
                 "Ctrl+V បិទភ្ជាប់ក្រឡាដែលចម្លងពី Excel ឬ Word។ អូសបន្ទាត់ជួរឈរនៅលើទំព័រ។");
 
@@ -293,7 +326,8 @@ namespace NPIC_CARD_APP
             A("Padding (mm)", "គម្លាតខាងក្នុង (mm)");
             A("Space between the box edge and the text.", "ចន្លោះរវាងគែមប្រអប់ និងអត្ថបទ។");
             A("Font of every cell. Khmer OS fonts also have Latin letters.", "ពុម្ពអក្សរនៃក្រឡាទាំងអស់។ ពុម្ពអក្សរ Khmer OS មានអក្សរឡាតាំងផងដែរ។");
-            A("Alignment of the cells under the header.", "ការតម្រឹមក្រឡានៅក្រោមក្បាលតារាង។");
+            A("Alignment of the cells under the header. A cell can have its own: Align cells ▾ above the cells.",
+                "ការតម្រឹមក្រឡានៅក្រោមក្បាលតារាង។ ក្រឡានីមួយៗអាចមានការតម្រឹមផ្ទាល់ខ្លួន៖ តម្រឹមក្រឡា ▾ នៅខាងលើក្រឡា។");
             A("3. Header", "3. ក្បាលតារាង");
             A("Header row", "ជួរក្បាលតារាង");
             A("The first row is the header: shaded, and bold when Bold header is on.",

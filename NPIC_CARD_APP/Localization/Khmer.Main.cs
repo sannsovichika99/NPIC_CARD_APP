@@ -219,6 +219,17 @@ namespace NPIC_CARD_APP
             A("Saved as it is; the card photo is kept", "រក្សាទុកដូចដើម រូបថតលើកាតត្រូវរក្សាទុក");
             A("Saved as it is · hold Shift to upload it as the original photo instead",
                 "រក្សាទុកដូចដើម · សង្កត់ Shift ដើម្បីផ្ទុកវាឡើងជារូបថតដើមជំនួសវិញ");
+            A("The dropped picture could not be read", "មិនអាចអានរូបភាពដែលបានទម្លាក់បានទេ");
+            // ---- Photo pasted with Ctrl+V ----
+            A("Paste Photo", "បិទភ្ជាប់រូបថត");
+            A("Use the copied picture (a screenshot, Copy image in a browser) or copied photo files as the selected " +
+              "student's photo, saved as it is. A photo it replaces is kept in _replaced (Ctrl+V)",
+                "ប្រើរូបភាពដែលបានចម្លង (រូបថតអេក្រង់ ឬ Copy image ក្នុងកម្មវិធីរុករក) ឬឯកសាររូបថតដែលបានចម្លង " +
+                "ជារូបថតរបស់និស្សិតដែលបានជ្រើស រក្សាទុកដូចដើម។ រូបថតដែលត្រូវជំនួសរក្សាទុកក្នុង _replaced (Ctrl+V)");
+            A("The clipboard is in use by another app; try again", "កម្មវិធីផ្សេងកំពុងប្រើក្ដារតម្បៀតខ្ទាស់ សូមព្យាយាមម្ដងទៀត");
+            A("There is no photo on the clipboard.\n\nCopy a picture (or .jpg, .png, .bmp files) first.",
+                "គ្មានរូបថតនៅលើក្ដារតម្បៀតខ្ទាស់ទេ។\n\nសូមចម្លងរូបភាព (ឬឯកសារ .jpg, .png, .bmp) ជាមុនសិន។");
+            A("The picture on the clipboard could not be read.", "មិនអាចអានរូបភាពនៅលើក្ដារតម្បៀតខ្ទាស់បានទេ។");
             A("Original Photo for Selected Student…", "រូបថតដើមសម្រាប់និស្សិតដែលបានជ្រើស…");
             A("Replace the untouched photo in _original that Edit Photo, Remove Background, Add Clothes and Restore Original " +
               "start from. The edited card photo is kept; you can redo the edit from the new original",

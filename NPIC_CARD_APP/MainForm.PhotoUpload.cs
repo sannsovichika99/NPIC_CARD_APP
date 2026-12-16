@@ -66,6 +66,9 @@ namespace NPIC_CARD_APP
             AddCommand(menu, "Photo for Selected Student…", Theme.IcoPhoto, UploadStudentPhoto, "Ctrl+Shift+U",
                 "Choose a picture file and save it as the selected student's photo; the card shows it straight away. " +
                 "A photo it replaces is kept in _replaced. You can also drop a photo on the window (Ctrl+Shift+U)");
+            AddCommand(menu, "Paste Photo", IcoPaste, () => PastePhotoFromClipboard(true), "Ctrl+V",
+                "Use the copied picture (a screenshot, Copy image in a browser) or copied photo files as the selected " +
+                "student's photo, saved as it is. A photo it replaces is kept in _replaced (Ctrl+V)");
             AddCommand(menu, "Many Photos…", Theme.IcoMultiSelect, UploadManyPhotos, null,
                 "Choose many picture files named {StudentId}.jpg / .png and copy them all into the photo folder. " +
                 "Photos they replace are kept in _replaced");

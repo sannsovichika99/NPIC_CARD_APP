@@ -109,8 +109,10 @@ namespace NPIC_CARD_APP
         private readonly Panel _textPanel, _tablePanel, _side;
         private readonly TextBox _txtText;
         private readonly DataGridView _cells;
+        private readonly CellAlignPicker _cellAlignPicker;
         private readonly PillButton _btnDoc, _btnPage, _btnUndo, _btnRedo, _btnPrev, _btnNext, _btnClone, _btnDelete,
-                                    _btnAlign, _btnData, _btnPreview, _btnRecordPrev, _btnRecordNext, _btnTextField, _btnCellField;
+                                    _btnAlign, _btnData, _btnPreview, _btnRecordPrev, _btnRecordNext, _btnTextField, _btnCellField,
+                                    _btnCellAlign;
         private readonly ContextMenuStrip _editorMenu;
         private readonly ToolTip _tip = new ToolTip();
         private readonly System.Windows.Forms.Timer _commitTimer = new System.Windows.Forms.Timer { Interval = 700 };
@@ -279,7 +281,7 @@ namespace NPIC_CARD_APP
             _textPanel.Controls.Add(textButtons);
             _textPanel.Controls.Add(SmallNote("Type here or double-click the text on the page. Enter = new line."));
 
-            _tablePanel = new Panel { Dock = DockStyle.Top, Height = 320, BackColor = Theme.Surface, Padding = new Padding(0, 0, 0, 12), Visible = false };
+            _tablePanel = new Panel { Dock = DockStyle.Top, Height = 390, BackColor = Theme.Surface, Padding = new Padding(0, 0, 0, 12), Visible = false };
             _cells = BuildCellGrid();
             var tableButtons = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, BackColor = Theme.Surface, WrapContents = true };
             SmallTool(tableButtons, "+ Row", TableAddRow, "Add a row under the current cell");
@@ -287,10 +289,31 @@ namespace NPIC_CARD_APP
             SmallTool(tableButtons, "− Row", TableDeleteRow, "Delete the row of the current cell");
             SmallTool(tableButtons, "− Column", TableDeleteColumn, "Delete the column of the current cell");
             SmallTool(tableButtons, "Equal widths", TableEqualWidths, "Make every column the same width");
+            _btnCellAlign = SmallTool(tableButtons, "Align cells ▾", () => ShowMenuUnder(CellAlignMenu(), _btnCellAlign),
+                "Align the text of the selected cells left, centre or right, and top, middle or bottom (select several with Shift or Ctrl, or a whole row or column)", true);
             _btnCellField = SmallTool(tableButtons, "Insert field ▾", () => ShowFieldMenu(_btnCellField),
                 "Put a data field in the current cell. Turn on “Repeat for each record” below to list every record", true);
+            // Cell content alignment: 3 × 3 buttons (top left … bottom right) for the selected cells, as in Word
+            var alignRow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top, AutoSize = true, BackColor = Theme.Surface, WrapContents = false, Padding = new Padding(0, 0, 0, 6)
+            };
+            alignRow.Controls.Add(new Label
+            {
+                Text = Lang.T("Cell content"), AutoSize = true, ForeColor = Theme.TextSoft, Font = Theme.Small, UseMnemonic = false,
+                Margin = new Padding(0, 4, 8, 0)
+            });
+            _cellAlignPicker = new CellAlignPicker { Margin = new Padding(0), Enabled = false };
+            _cellAlignPicker.Picked += (h, v) => SetCellContentAlign(h, v);
+            alignRow.Controls.Add(_cellAlignPicker);
+            alignRow.Controls.Add(new Label
+            {
+                Text = Lang.T("Click where the text goes in the selected cells."), AutoSize = true, MaximumSize = new Size(170, 0),
+                ForeColor = Theme.TextMuted, Font = Theme.Small, UseMnemonic = false, Margin = new Padding(8, 4, 0, 0)
+            });
             _tablePanel.Controls.Add(_cells);
             _tablePanel.Controls.Add(SmallNote("Ctrl+V pastes cells copied from Excel or Word. Drag the column lines on the page."));
+            _tablePanel.Controls.Add(alignRow);
             _tablePanel.Controls.Add(tableButtons);
 
             _propsTitle = new Label
@@ -1429,6 +1452,32 @@ namespace NPIC_CARD_APP
                 if (_syncing || grid.CurrentCell == null) return;
                 _canvas.SetCell(grid.CurrentCell.RowIndex, grid.CurrentCell.ColumnIndex);
             };
+            grid.SelectionChanged += (s, e) => UpdateCellAlignPicker();   // only reads: also while the grid is being filled
+            // A click on a column letter / row number selects that whole column / row (to align it at once)
+            grid.ColumnHeaderMouseClick += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Left || e.ColumnIndex < 0 || grid.Rows.Count == 0) return;
+                SelectCellRange(grid, e.ColumnIndex, e.ColumnIndex, 0, grid.Rows.Count - 1);
+            };
+            grid.RowHeaderMouseClick += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Left || e.RowIndex < 0 || grid.Columns.Count == 0) return;
+                SelectCellRange(grid, 0, grid.Columns.Count - 1, e.RowIndex, e.RowIndex);
+            };
+            grid.CellMouseDown += (s, e) =>
+            {
+                // Right-click: a cell outside the selection becomes the selection, then the alignment menu opens
+                if (e.Button != MouseButtons.Right || e.RowIndex < 0 || e.ColumnIndex < 0 || !(Single is PdfTableItem)) return;
+                grid.EndEdit();
+                DataGridViewCell cell = grid.Rows[e.RowIndex].Cells[e.ColumnIndex];
+                if (!cell.Selected)
+                {
+                    grid.ClearSelection();
+                    grid.CurrentCell = cell;
+                }
+                Rectangle r = grid.GetCellDisplayRectangle(e.ColumnIndex, e.RowIndex, false);
+                CellAlignMenu().Show(grid, new Point(r.X + e.X, r.Y + e.Y));
+            };
             grid.KeyDown += (s, e) =>
             {
                 if (grid.IsCurrentCellInEditMode) return;
@@ -1437,6 +1486,20 @@ namespace NPIC_CARD_APP
             };
             grid.DataError += (s, e) => e.ThrowException = false;
             return grid;
+        }
+
+        /// <summary>Selects the cells from (c0, r0) to (c1, r1); Ctrl keeps the cells selected before.</summary>
+        private static void SelectCellRange(DataGridView grid, int c0, int c1, int r0, int r1)
+        {
+            grid.EndEdit();
+            bool keep = (ModifierKeys & Keys.Control) != 0;
+            if (!keep)
+            {
+                grid.CurrentCell = grid.Rows[r0].Cells[c0];
+                grid.ClearSelection();
+            }
+            for (int r = r0; r <= r1; r++)
+                for (int c = c0; c <= c1; c++) grid.Rows[r].Cells[c].Selected = true;
         }
 
         /// <summary>Fills the cell grid from <paramref name="t"/> and puts the current cell at (row, column).</summary>
@@ -1460,6 +1523,7 @@ namespace NPIC_CARD_APP
                     _cells.Rows[i].HeaderCell.Value = (r + 1).ToString(CultureInfo.CurrentCulture) + (r == t.TemplateRow ? " ↻" : "");
                     if (r == t.TemplateRow) _cells.Rows[i].HeaderCell.ToolTipText = Lang.T("Repeated for each record of the data");
                 }
+                ShowCellAligns(t);
                 row = Math.Max(0, Math.Min(t.Rows.Count - 1, row));
                 column = Math.Max(0, Math.Min(t.ColumnCount - 1, column));
                 if (_cells.Rows.Count > 0) _cells.CurrentCell = _cells.Rows[row].Cells[column];
@@ -1523,7 +1587,11 @@ namespace NPIC_CARD_APP
             int at = CurrentColumn < 0 ? t.ColumnCount : CurrentColumn + 1;
             float width = t.ColumnWidths.Average();
             t.ColumnWidths.Insert(at, width);
-            foreach (PdfTableRow r in t.Rows) r.Cells.Insert(at, "");
+            foreach (PdfTableRow r in t.Rows)
+            {
+                r.Cells.Insert(at, "");
+                r.InsertColumn(at);
+            }
             TableChanged(t, Math.Max(0, CurrentRow), at);
         }
 
@@ -1546,7 +1614,11 @@ namespace NPIC_CARD_APP
             _cells.EndEdit();
             int at = CurrentColumn;
             t.ColumnWidths.RemoveAt(at);
-            foreach (PdfTableRow r in t.Rows) r.Cells.RemoveAt(at);
+            foreach (PdfTableRow r in t.Rows)
+            {
+                r.Cells.RemoveAt(at);
+                r.RemoveColumn(at);
+            }
             TableChanged(t, Math.Max(0, CurrentRow), Math.Min(at, t.ColumnCount - 1));
         }
 
@@ -1594,6 +1666,140 @@ namespace NPIC_CARD_APP
             foreach (DataGridViewCell cell in _cells.SelectedCells)
                 if (cell.RowIndex < t.Rows.Count && cell.ColumnIndex < t.ColumnCount) t.Rows[cell.RowIndex].Cells[cell.ColumnIndex] = "";
             TableChanged(t, Math.Max(0, CurrentRow), Math.Max(0, CurrentColumn));
+        }
+
+        // ===================== Cell alignment =====================
+
+        /// <summary>The cells the alignment goes to: the ones selected in the cell grid, else the current cell.</summary>
+        private List<Point> CellAlignTargets(PdfTableItem t)
+        {
+            var cells = new List<Point>();   // X = column, Y = row
+            foreach (DataGridViewCell cell in _cells.SelectedCells)
+                if (cell.RowIndex >= 0 && cell.RowIndex < t.Rows.Count && cell.ColumnIndex >= 0 && cell.ColumnIndex < t.ColumnCount)
+                    cells.Add(new Point(cell.ColumnIndex, cell.RowIndex));
+            if (cells.Count == 0 && CurrentRow >= 0 && CurrentRow < t.Rows.Count && CurrentColumn >= 0 && CurrentColumn < t.ColumnCount)
+                cells.Add(new Point(CurrentColumn, CurrentRow));
+            return cells;
+        }
+
+        /// <summary>Gives the selected cells their own alignment (left, centre, right).</summary>
+        private void SetCellAlign(PdfTextAlign align)
+        {
+            string how = align == PdfTextAlign.Left ? Lang.T("left") : align == PdfTextAlign.Center ? Lang.T("centre") : Lang.T("right");
+            ChangeCells((row, c) => row.SetAlign(c, align), how);
+        }
+
+        /// <summary>Gives the selected cells their own vertical alignment (top, middle, bottom).</summary>
+        private void SetCellVAlign(PdfVerticalAlign align)
+        {
+            string how = align == PdfVerticalAlign.Top ? Lang.T("to the top") : align == PdfVerticalAlign.Middle ? Lang.T("to the middle")
+                       : Lang.T("to the bottom");
+            ChangeCells((row, c) => row.SetVAlign(c, align), how);
+        }
+
+        /// <summary>The 3 × 3 picker: both directions at once (top left … bottom right), one undo step.</summary>
+        private void SetCellContentAlign(PdfTextAlign h, PdfVerticalAlign v)
+        {
+            ChangeCells((row, c) =>
+            {
+                row.SetAlign(c, h);
+                row.SetVAlign(c, v);
+            }, CellAlignPicker.Describe(h, v).ToLower(CultureInfo.CurrentCulture));
+        }
+
+        /// <summary>The picker lights up the place every selected cell has (none when they differ).</summary>
+        private void UpdateCellAlignPicker()
+        {
+            if (_cellAlignPicker == null) return;
+            var t = Single as PdfTableItem;
+            List<Point> cells = t == null ? new List<Point>() : CellAlignTargets(t);
+            _cellAlignPicker.Enabled = cells.Count > 0;
+            var h = cells.Select(p => PdfDesignRenderer.CellAlign(t, p.Y, p.X)).Distinct().ToList();
+            var v = cells.Select(p => PdfDesignRenderer.CellVAlign(t, p.Y, p.X)).Distinct().ToList();
+            _cellAlignPicker.SetCurrent(h.Count == 1 ? h[0] : (PdfTextAlign?)null, v.Count == 1 ? v[0] : (PdfVerticalAlign?)null);
+        }
+
+        /// <summary>The selected cells follow the table's Alignment / Header alignment / Vertical alignment again.</summary>
+        private void ResetCellAlign()
+        {
+            ChangeCells((row, c) =>
+            {
+                row.SetAlign(c, null);
+                row.SetVAlign(c, null);
+            }, Lang.T("like the table"));
+        }
+
+        /// <summary>Applies <paramref name="change"/> (row, column) to every selected cell as one undo step.</summary>
+        private void ChangeCells(Action<PdfTableRow, int> change, string how)
+        {
+            var t = Single as PdfTableItem;
+            if (t == null) return;
+            _cells.EndEdit();
+            List<Point> cells = CellAlignTargets(t);
+            if (cells.Count == 0) { _status.Text = Lang.T("Click a cell first (Shift or Ctrl+click to pick several)."); return; }
+            int row = Math.Max(0, CurrentRow), column = Math.Max(0, CurrentColumn);
+            foreach (Point p in cells) change(t.Rows[p.Y], p.X);
+            _canvas.Invalidate();
+            ShowCellAligns(t);
+            Commit();
+            _canvas.SetCell(row, column);
+            _status.Text = Lang.F("{0} cell(s) aligned {1}.", cells.Count, how);
+        }
+
+        /// <summary>The cell grid shows each cell aligned as it is on the page.</summary>
+        private void ShowCellAligns(PdfTableItem t)
+        {
+            for (int r = 0; r < _cells.Rows.Count && r < t.Rows.Count; r++)
+                for (int c = 0; c < _cells.Columns.Count && c < t.ColumnCount; c++)
+                    _cells.Rows[r].Cells[c].Style.Alignment = GridAlignment(PdfDesignRenderer.CellAlign(t, r, c), PdfDesignRenderer.CellVAlign(t, r, c));
+            UpdateCellAlignPicker();
+        }
+
+        private static DataGridViewContentAlignment GridAlignment(PdfTextAlign h, PdfVerticalAlign v)
+        {
+            switch (v)
+            {
+                case PdfVerticalAlign.Top:
+                    return h == PdfTextAlign.Center ? DataGridViewContentAlignment.TopCenter
+                         : h == PdfTextAlign.Right ? DataGridViewContentAlignment.TopRight : DataGridViewContentAlignment.TopLeft;
+                case PdfVerticalAlign.Bottom:
+                    return h == PdfTextAlign.Center ? DataGridViewContentAlignment.BottomCenter
+                         : h == PdfTextAlign.Right ? DataGridViewContentAlignment.BottomRight : DataGridViewContentAlignment.BottomLeft;
+                default:
+                    return h == PdfTextAlign.Center ? DataGridViewContentAlignment.MiddleCenter
+                         : h == PdfTextAlign.Right ? DataGridViewContentAlignment.MiddleRight : DataGridViewContentAlignment.MiddleLeft;
+            }
+        }
+
+        /// <summary>The Align cells menu (table panel button, right-click on the cells).</summary>
+        private ContextMenuStrip CellAlignMenu()
+        {
+            ContextMenuStrip m = NewMenu();
+            AddCellAlignItems(m.Items);
+            return m;
+        }
+
+        private void AddCellAlignItems(ToolStripItemCollection items)
+        {
+            var t = Single as PdfTableItem;
+            List<Point> cells = t == null ? new List<Point>() : CellAlignTargets(t);
+            bool any = cells.Count > 0;
+            // ✓ on how every target cell is aligned now (its own alignment or the table's)
+            var h = new HashSet<PdfTextAlign>(cells.Select(p => PdfDesignRenderer.CellAlign(t, p.Y, p.X)));
+            var v = new HashSet<PdfVerticalAlign>(cells.Select(p => PdfDesignRenderer.CellVAlign(t, p.Y, p.X)));
+            bool likeTable = any && cells.All(p => t.Rows[p.Y].GetAlign(p.X) == null && t.Rows[p.Y].GetVAlign(p.X) == null);
+            Func<bool, string, string> label = (on, text) => (any && on ? "✓  " : "     ") + Lang.T(text);
+            items.Add(ThemedMenu.Header(cells.Count > 1 ? Lang.F("ALIGN {0} CELLS", cells.Count) : Lang.T("ALIGN THE CELL")));
+            items.Add(ThemedMenu.Item(label(h.SetEquals(new[] { PdfTextAlign.Left }), "Left"), () => SetCellAlign(PdfTextAlign.Left), any));
+            items.Add(ThemedMenu.Item(label(h.SetEquals(new[] { PdfTextAlign.Center }), "Centre"), () => SetCellAlign(PdfTextAlign.Center), any));
+            items.Add(ThemedMenu.Item(label(h.SetEquals(new[] { PdfTextAlign.Right }), "Right"), () => SetCellAlign(PdfTextAlign.Right), any));
+            items.Add(new ToolStripSeparator());
+            items.Add(ThemedMenu.Item(label(v.SetEquals(new[] { PdfVerticalAlign.Top }), "Top"), () => SetCellVAlign(PdfVerticalAlign.Top), any));
+            items.Add(ThemedMenu.Item(label(v.SetEquals(new[] { PdfVerticalAlign.Middle }), "Middle"), () => SetCellVAlign(PdfVerticalAlign.Middle), any));
+            items.Add(ThemedMenu.Item(label(v.SetEquals(new[] { PdfVerticalAlign.Bottom }), "Bottom"), () => SetCellVAlign(PdfVerticalAlign.Bottom), any));
+            items.Add(new ToolStripSeparator());
+            items.Add(ThemedMenu.Item(label(likeTable, "Like the table (Alignment properties)"), ResetCellAlign, any));
+            items.Add(ThemedMenu.Item(Lang.T("Shift or Ctrl+click cells, or click a row / column header, to pick several"), () => { }, false));
         }
 
         // ===================== Properties =====================
@@ -2894,6 +3100,9 @@ namespace NPIC_CARD_APP
                     m.Items.Add(ThemedMenu.Item("Add row", TableAddRow));
                     m.Items.Add(ThemedMenu.Item("Add column", TableAddColumn));
                     m.Items.Add(ThemedMenu.Item("Equal column widths", TableEqualWidths));
+                    ToolStripMenuItem cellAlign = ThemedMenu.SubMenu(Lang.T("Align cells"));
+                    AddCellAlignItems(cellAlign.DropDownItems);
+                    m.Items.Add(cellAlign);
                 }
                 if (s is PdfImageItem) m.Items.Add(ThemedMenu.Item("Replace picture…", EditSelected));
                 if (s is PdfCardItem)
@@ -3183,6 +3392,135 @@ namespace NPIC_CARD_APP
                 Text = text, Dock = DockStyle.Bottom, AutoSize = false, Height = 36, ForeColor = Theme.TextMuted, BackColor = Theme.Surface,
                 Font = Theme.Small, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false
             };
+        }
+    }
+
+    /// <summary>
+    /// Cell content alignment, as in Word: 3 × 3 buttons (top left … bottom right), each drawn as lines of text in
+    /// that place. The place every selected cell has is lit up.
+    /// </summary>
+    internal sealed class CellAlignPicker : Control
+    {
+        private const int CellW = 26, CellH = 20, Gap = 2;
+        private static readonly PdfTextAlign[] Across = { PdfTextAlign.Left, PdfTextAlign.Center, PdfTextAlign.Right };
+        private static readonly PdfVerticalAlign[] Down = { PdfVerticalAlign.Top, PdfVerticalAlign.Middle, PdfVerticalAlign.Bottom };
+
+        private readonly ToolTip _tip = new ToolTip();
+        private PdfTextAlign? _h;
+        private PdfVerticalAlign? _v;
+        private int _hover = -1;
+
+        /// <summary>A place was clicked.</summary>
+        public event Action<PdfTextAlign, PdfVerticalAlign> Picked;
+
+        public CellAlignPicker()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
+                     ControlStyles.ResizeRedraw, true);
+            Size = new Size(3 * CellW + 2 * Gap, 3 * CellH + 2 * Gap);
+            BackColor = Theme.Surface;
+            TabStop = false;
+            Cursor = Cursors.Hand;
+        }
+
+        /// <summary>The place the selected cells have; null in a direction where they differ.</summary>
+        public void SetCurrent(PdfTextAlign? h, PdfVerticalAlign? v)
+        {
+            if (Nullable.Equals(_h, h) && Nullable.Equals(_v, v)) return;
+            _h = h;
+            _v = v;
+            Invalidate();
+        }
+
+        /// <summary>"Top left", "Middle centre"…</summary>
+        public static string Describe(PdfTextAlign h, PdfVerticalAlign v)
+        {
+            string across = h == PdfTextAlign.Left ? "left" : h == PdfTextAlign.Center ? "centre" : "right";
+            string down = v == PdfVerticalAlign.Top ? "Top" : v == PdfVerticalAlign.Middle ? "Middle" : "Bottom";
+            return Lang.T(down + " " + across);
+        }
+
+        private static Rectangle CellRect(int index)
+        {
+            int c = index % 3, r = index / 3;
+            return new Rectangle(c * (CellW + Gap), r * (CellH + Gap), CellW, CellH);
+        }
+
+        private static int IndexAt(Point p)
+        {
+            for (int i = 0; i < 9; i++) if (CellRect(i).Contains(p)) return i;
+            return -1;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(BackColor);
+            for (int i = 0; i < 9; i++)
+            {
+                PdfTextAlign h = Across[i % 3];
+                PdfVerticalAlign v = Down[i / 3];
+                bool on = Enabled && _h == h && _v == v;
+                bool hot = Enabled && i == _hover;
+                Rectangle r = CellRect(i);
+                using (var fill = new SolidBrush(on ? Theme.AccentSoft : hot ? Theme.SurfaceAlt : Theme.Surface))
+                    g.FillRectangle(fill, r);
+                using (var pen = new Pen(on ? Theme.Accent : hot ? Theme.TextMuted : Theme.Border))
+                    g.DrawRectangle(pen, r.X, r.Y, r.Width - 1, r.Height - 1);
+
+                // Three lines of "text": long, short, long, placed like text with this alignment
+                Color ink = !Enabled ? Theme.Border : on ? Theme.Accent : Theme.TextSoft;
+                const int pad = 4, lineGap = 3;
+                int[] widths = { 14, 9, 14 };
+                int blockH = 2 * lineGap + 1;
+                int top = v == PdfVerticalAlign.Top ? r.Y + pad
+                        : v == PdfVerticalAlign.Bottom ? r.Bottom - pad - blockH : r.Y + (r.Height - blockH) / 2;
+                using (var pen = new Pen(ink, 1.6f))
+                    for (int l = 0; l < 3; l++)
+                    {
+                        int w = widths[l];
+                        int x = h == PdfTextAlign.Left ? r.X + pad : h == PdfTextAlign.Right ? r.Right - pad - w : r.X + (r.Width - w) / 2;
+                        int y = top + l * lineGap;
+                        g.DrawLine(pen, x, y, x + w, y);
+                    }
+            }
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int i = IndexAt(e.Location);
+            if (i == _hover) return;
+            _hover = i;
+            _tip.SetToolTip(this, i < 0 ? null : Describe(Across[i % 3], Down[i / 3]));
+            Invalidate();
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            _hover = -1;
+            Invalidate();
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            int i = IndexAt(e.Location);
+            if (e.Button != MouseButtons.Left || i < 0 || !Enabled) return;
+            if (Picked != null) Picked(Across[i % 3], Down[i / 3]);
+        }
+
+        protected override void OnEnabledChanged(EventArgs e)
+        {
+            base.OnEnabledChanged(e);
+            Invalidate();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _tip.Dispose();
+            base.Dispose(disposing);
         }
     }
 
