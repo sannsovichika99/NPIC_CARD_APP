@@ -527,6 +527,19 @@ namespace NPIC_CARD_APP
             A("Save as…", "រក្សាទុកជា…");
             A("Save the SQL above as a script of your own, to use again later (Ctrl+S)",
                 "រក្សាទុក SQL ខាងលើជាស្គ្រីបផ្ទាល់ខ្លួន ដើម្បីប្រើម្ដងទៀតពេលក្រោយ (Ctrl+S)");
+            A("Save the SQL above as a script of your own, to use again later (Ctrl+Shift+S)",
+                "រក្សាទុក SQL ខាងលើជាស្គ្រីបផ្ទាល់ខ្លួន ដើម្បីប្រើម្ដងទៀតពេលក្រោយ (Ctrl+Shift+S)");
+            A("Save the changes to the script being edited (Ctrl+S)", "រក្សាទុកការកែប្រែទៅស្គ្រីបដែលកំពុងកែ (Ctrl+S)");
+            A("Save the changes to the script \"{0}\" (Ctrl+S)", "រក្សាទុកការកែប្រែទៅស្គ្រីប \"{0}\" (Ctrl+S)");
+            A("Save the SQL above as a new script (Ctrl+S)", "រក្សាទុក SQL ខាងលើជាស្គ្រីបថ្មី (Ctrl+S)");
+            A("Editing: {0}", "កំពុងកែ៖ {0}");
+            A("changed, not saved", "បានកែ មិនទាន់រក្សាទុក");
+            A("New script", "ស្គ្រីបថ្មី");
+            A("New script (not saved)", "ស្គ្រីបថ្មី (មិនទាន់រក្សាទុក)");
+            A("The script \"{0}\" was changed but not saved.", "ស្គ្រីប \"{0}\" ត្រូវបានកែ ប៉ុន្តែមិនទាន់រក្សាទុកទេ។");
+            A("Save the changes to the script?", "រក្សាទុកការកែប្រែទៅស្គ្រីបឬ?");
+            A("This SQL is not saved as a script yet.", "SQL នេះមិនទាន់បានរក្សាទុកជាស្គ្រីបនៅឡើយទេ។");
+            A("Save it as a script, to use it again later?", "រក្សាទុកវាជាស្គ្រីប ដើម្បីប្រើម្ដងទៀតពេលក្រោយឬ?");
             A("Give the chosen script another name (F2)", "ដាក់ឈ្មោះផ្សេងទៀតឱ្យស្គ្រីបដែលបានជ្រើស (F2)");
             A("Delete the chosen script (Delete)", "លុបស្គ្រីបដែលបានជ្រើស (Delete)");
             A("Open the folder of the scripts: one .sql file each, which can also be written in Notepad, copied or shared",

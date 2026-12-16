@@ -21,9 +21,12 @@ namespace NPIC_CARD_APP
         private readonly IList<SqlFilterColumn> _computed;
         private readonly SqlEditorBox _txtSql;   // colours keywords, columns, values… while typing
         private readonly ListBox _lstColumns, _lstExamples, _lstScripts;
-        private readonly Button _btnRename, _btnDelete;
+        private readonly Button _btnSave, _btnRename, _btnDelete;
         private List<SqlScript> _scripts = new List<SqlScript>();   // the scripts _lstScripts shows, in its order
-        private string _scriptName;                                  // the script last used or saved: Save as… offers its name
+        private string _scriptName;                                  // the script being edited (last used or saved): Save updates it
+        private string _savedSql;                                    // that script's SQL as saved, to see whether the editor changed it
+        private readonly string _openedSql;                          // the SQL the window opened with (not "new" SQL to save)
+        private readonly Label _lblEditing;                          // "Editing: <script>" above the SQL
         private readonly ToolTip _tip = new ToolTip();
         private readonly Label _lblResult;
         private readonly List<SqlFilterColumnInfo> _columns;
@@ -38,6 +41,7 @@ namespace NPIC_CARD_APP
             bool global = mode == Mode.Global, export = mode == Mode.Export;
             _source = source;
             _computed = computed;
+            _openedSql = initial ?? "";
             _columns = StudentSqlFilter.DescribeColumns(source, computed);
             _examples = Examples(_columns);
 
@@ -74,7 +78,13 @@ namespace NPIC_CARD_APP
             {
                 _checkTimer.Stop();
                 _checkTimer.Start();
+                UpdateEditing();
             };
+            _lblEditing = Lang.Keep(new Label   // the script's name is the user's own text: translated in UpdateEditing
+            {
+                AutoSize = true, MaximumSize = new Size(540, 0), UseMnemonic = false, Font = new Font(CardFonts.UI, 9.75f, FontStyle.Bold),
+                ForeColor = Theme.Accent, Margin = new Padding(0, 0, 0, 6)
+            });
             _txtSql.KeyDown += OnSqlKeyDown;
             var hint = new Label
             {
@@ -103,16 +113,18 @@ namespace NPIC_CARD_APP
             };
             _lblResult = new Label { AutoSize = true, MaximumSize = new Size(540, 0), Margin = new Padding(0, 0, 0, 0), ForeColor = Theme.TextMuted };
 
-            var left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Margin = new Padding(0, 0, 16, 0) };
+            var left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Margin = new Padding(0, 0, 16, 0) };
             left.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            left.Controls.Add(lblSql, 0, 0);
-            left.Controls.Add(_txtSql, 0, 1);
-            left.Controls.Add(hint, 0, 2);
-            left.Controls.Add(_lblResult, 0, 3);
+            left.Controls.Add(_lblEditing, 0, 0);
+            left.Controls.Add(lblSql, 0, 1);
+            left.Controls.Add(_txtSql, 0, 2);
+            left.Controls.Add(hint, 0, 3);
+            left.Controls.Add(_lblResult, 0, 4);
 
             // ---- Right: columns and examples ----
             _lstColumns = MakeList();
@@ -139,13 +151,16 @@ namespace NPIC_CARD_APP
                 Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true,
                 Margin = new Padding(0), Padding = new Padding(0)
             };
-            Button saveAs = ScriptButton("Save as…", SaveScript, "Save the SQL above as a script of your own, to use again later (Ctrl+S)");
+            _btnSave = ScriptButton("Save", () => UpdateScript(), "Save the changes to the script being edited (Ctrl+S)");
+            Button saveAs = ScriptButton("Save as…", () => SaveScript(),
+                "Save the SQL above as a script of your own, to use again later (Ctrl+Shift+S)");
             _btnRename = ScriptButton("Rename…", RenameScript, "Give the chosen script another name (F2)");
             _btnDelete = ScriptButton("Delete", DeleteScript, "Delete the chosen script (Delete)");
             Button folder = ScriptButton("Folder", OpenScriptFolder,
                 "Open the folder of the scripts: one .sql file each, which can also be written in Notepad, copied or shared");
-            scriptButtons.Controls.AddRange(new Control[] { saveAs, _btnRename, _btnDelete, folder });
+            scriptButtons.Controls.AddRange(new Control[] { _btnSave, saveAs, _btnRename, _btnDelete, folder });
             FillScripts(null);
+            OpenMatchingScript(initial);
 
             var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 7, Margin = new Padding(0) };
             right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -265,7 +280,8 @@ namespace NPIC_CARD_APP
             else if (e.Control && e.KeyCode == Keys.S)
             {
                 e.SuppressKeyPress = true;
-                SaveScript();
+                if (e.Shift) SaveScript();
+                else UpdateScript();   // Save as… when no script is being edited yet
             }
         }
 
@@ -318,9 +334,12 @@ namespace NPIC_CARD_APP
         {
             SqlScript script = SelectedScript();
             if (script == null) return;
+            if (!ConfirmUnsaved()) return;   // the changes to the script being edited would be replaced
             SqlScript fresh = SqlScriptStore.Find(script.Name) ?? script;   // it may have been edited in Notepad meanwhile
-            _txtSql.Text = fresh.Sql;
             _scriptName = fresh.Name;
+            _savedSql = fresh.Sql;
+            _txtSql.Text = fresh.Sql;
+            UpdateEditing();
             _txtSql.Focus();
             _txtSql.SelectionStart = _txtSql.TextLength;
         }
@@ -329,33 +348,33 @@ namespace NPIC_CARD_APP
         /// Save as… (Ctrl+S): the SQL of the editor as a script with a name. A script of that name is replaced after asking.
         /// SQL that does not fit this data can still be saved (it may be meant for another list), after a warning.
         /// </summary>
-        private void SaveScript()
+        private bool SaveScript()
         {
             string sql = _txtSql.Text.Trim();
             if (sql.Length == 0)
             {
                 AppDialog.Show(this, "Write the SQL first, then save it as a script.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
+                return false;
             }
             if (Check() < 0 &&
                 AppDialog.Show(this, Lang.T("This SQL does not work on the data here:") + "\n\n" + _lblResult.Text.TrimStart('✖', ' ') +
                                "\n\n" + Lang.T("Save it anyway?"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
-                return;
+                return false;
 
             SqlScript chosen = SelectedScript();
             string name = DesignNamePrompt.Ask(this, "Save script", "A name for this SQL, to find it again in My scripts",
                 _scriptName ?? (chosen != null ? chosen.Name : ""));
-            if (name == null) return;
+            if (name == null) return false;
             string clean = SqlScriptStore.CleanName(name);
             if (clean == null)
             {
                 AppDialog.Show(this, "Type a name for the script.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
+                return false;
             }
             if (SqlScriptStore.Exists(clean) &&
                 AppDialog.Show(this, Lang.F("A script called \"{0}\" already exists. Replace it?", clean), Text,
                                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
-                return;
+                return false;
             try
             {
                 SqlScriptStore.Save(clean, _txtSql.Text);
@@ -363,10 +382,134 @@ namespace NPIC_CARD_APP
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
             {
                 AppDialog.Show(this, Lang.T("Could not save the script:") + "\n\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                return false;
             }
             _scriptName = clean;
+            _savedSql = _txtSql.Text;
             FillScripts(clean);
+            UpdateEditing();
+            return true;
+        }
+
+        /// <summary>
+        /// Save (Ctrl+S): writes the editor's SQL over the script being edited, without asking for a name. With no script
+        /// being edited yet it is Save as…. False when nothing was saved.
+        /// </summary>
+        private bool UpdateScript()
+        {
+            if (_scriptName == null || !SqlScriptStore.Exists(_scriptName))
+            {
+                _scriptName = null;
+                return SaveScript();
+            }
+            if (_txtSql.Text.Trim().Length == 0)
+            {
+                AppDialog.Show(this, "Write the SQL first, then save it as a script.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return false;
+            }
+            if (Check() < 0 &&
+                AppDialog.Show(this, Lang.T("This SQL does not work on the data here:") + "\n\n" + _lblResult.Text.TrimStart('✖', ' ') +
+                               "\n\n" + Lang.T("Save it anyway?"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return false;
+            try
+            {
+                SqlScriptStore.Save(_scriptName, _txtSql.Text);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
+            {
+                AppDialog.Show(this, Lang.T("Could not save the script:") + "\n\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+            _savedSql = _txtSql.Text;
+            FillScripts(_scriptName);
+            UpdateEditing();
+            return true;
+        }
+
+        /// <summary>
+        /// The script being edited has changes that are not in its file yet, or the editor holds new SQL that is no saved
+        /// script. SQL the window opened with is not "new": closing again without touching it does not ask.
+        /// </summary>
+        private bool HasUnsavedChanges
+        {
+            get
+            {
+                if (_scriptName != null) return !SameText(_txtSql.Text, _savedSql);
+                return _txtSql.Text.Trim().Length > 0 && !SameText(_txtSql.Text, _openedSql);
+            }
+        }
+
+        /// <summary>
+        /// Before the SQL would be lost (closing the window, opening another script): a changed script → "Save the changes?",
+        /// new SQL → "Save it as a script?" (Save as… asks the name). Yes saves, No drops it, Cancel stays. False = stay.
+        /// </summary>
+        private bool ConfirmUnsaved()
+        {
+            if (!HasUnsavedChanges) return true;
+            bool isNew = _scriptName == null;
+            string message = isNew
+                ? Lang.T("This SQL is not saved as a script yet.") + "\n\n" + Lang.T("Save it as a script, to use it again later?")
+                : Lang.F("The script \"{0}\" was changed but not saved.", _scriptName) + "\n\n" + Lang.T("Save the changes to the script?");
+            DialogResult r = AppDialog.Show(this, message, Text, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button1);
+            if (r == DialogResult.Cancel) return false;
+            if (r == DialogResult.No) return true;
+            return isNew ? SaveScript() : UpdateScript();
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            // Apply filter, Clear filter, Cancel, Esc or ✕: the script's changes are not lost without asking
+            // (not when Windows shuts down or the app quits)
+            bool byUser = e.CloseReason == CloseReason.UserClosing || e.CloseReason == CloseReason.None;
+            if (!e.Cancel && byUser && !ConfirmUnsaved())
+            {
+                e.Cancel = true;
+                DialogResult = DialogResult.None;   // stays open
+            }
+        }
+
+        /// <summary>When the form opens on the SQL of a saved script, that script is the one being edited.</summary>
+        private void OpenMatchingScript(string sql)
+        {
+            string text = SqlScript.Normalize(sql);
+            SqlScript match = text.Length == 0 ? null
+                : _scripts.FirstOrDefault(s => SameText(s.Sql, sql)) ?? _scripts.FirstOrDefault(s => SqlScript.Normalize(s.Sql) == text);
+            _scriptName = match != null ? match.Name : null;
+            _savedSql = match != null ? match.Sql : null;
+            UpdateEditing();
+        }
+
+        /// <summary>The same text, line ends and spaces at the start and end aside.</summary>
+        private static bool SameText(string a, string b)
+        {
+            return string.Equals((a ?? "").Replace("\r\n", "\n").Trim(), (b ?? "").Replace("\r\n", "\n").Trim(), StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// "Editing: Batch - Rows 1 to 50" above the SQL, with "(changed, not saved)" once the editor differs from the file;
+        /// "New script (not saved)" when the SQL is no saved script. Save is on only when there are changes to save.
+        /// </summary>
+        private void UpdateEditing()
+        {
+            if (_lblEditing == null || _btnSave == null) return;
+            bool changed = _scriptName != null && !SameText(_txtSql.Text, _savedSql);
+            if (_scriptName == null)
+            {
+                bool empty = _txtSql.Text.Trim().Length == 0;
+                _lblEditing.Text = empty ? Lang.T("New script") : Lang.T("New script (not saved)");
+                _lblEditing.ForeColor = Theme.TextMuted;
+            }
+            else
+            {
+                _lblEditing.Text = Lang.F("Editing: {0}", _scriptName) + (changed ? "   •  " + Lang.T("changed, not saved") : "");
+                _lblEditing.ForeColor = changed ? Theme.Warning : Theme.Accent;
+            }
+            _btnSave.Enabled = _scriptName == null ? _txtSql.Text.Trim().Length > 0 : changed;
+            _tip.SetTip(_btnSave, _scriptName == null
+                ? Lang.T("Save the SQL above as a new script (Ctrl+S)")
+                : Lang.F("Save the changes to the script \"{0}\" (Ctrl+S)", _scriptName));
         }
 
         private void RenameScript()
@@ -392,6 +535,7 @@ namespace NPIC_CARD_APP
             }
             if (string.Equals(_scriptName, script.Name, StringComparison.OrdinalIgnoreCase)) _scriptName = clean;
             FillScripts(clean);
+            UpdateEditing();
         }
 
         private void DeleteScript()
@@ -410,8 +554,13 @@ namespace NPIC_CARD_APP
                 AppDialog.Show(this, Lang.T("Could not delete the script:") + "\n\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            if (string.Equals(_scriptName, script.Name, StringComparison.OrdinalIgnoreCase)) _scriptName = null;
+            if (string.Equals(_scriptName, script.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                _scriptName = null;
+                _savedSql = null;
+            }
             FillScripts(null);
+            UpdateEditing();
         }
 
         /// <summary>Folder: the scripts in Explorer (created first, so it can be opened before the first script is saved).</summary>
@@ -436,6 +585,13 @@ namespace NPIC_CARD_APP
             {
                 SqlScript chosen = SelectedScript();
                 FillScripts(chosen != null ? chosen.Name : null);
+                if (_scriptName != null)   // the script being edited may have been changed, renamed or deleted there
+                {
+                    SqlScript editing = _scripts.FirstOrDefault(s => string.Equals(s.Name, _scriptName, StringComparison.OrdinalIgnoreCase));
+                    _scriptName = editing != null ? editing.Name : null;
+                    _savedSql = editing != null ? editing.Sql : null;
+                }
+                UpdateEditing();
             }
         }
 
