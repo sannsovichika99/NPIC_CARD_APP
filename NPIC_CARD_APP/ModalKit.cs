@@ -280,7 +280,7 @@ namespace NPIC_CARD_APP
         {
             base.OnHandleCreated(e);
             Native.SetCorners(Handle, true);
-            Lang.Apply(this);           // Khmer only: every label, button, column and menu, also the ones added later
+            Lang.Apply(this);          // Khmer only: every label, button, column and menu, also the ones added later
             DarkControls.Apply(this);   // before the child handles exist, so restyling recreates nothing
             SlimScroll.Apply(this);
             // Re-run WM_NCCALCSIZE so the top frame becomes client area (the header).
@@ -325,6 +325,17 @@ namespace NPIC_CARD_APP
                 after.rgrc0.Top = top;
                 Marshal.StructureToPtr(after, m.LParam, false);
                 m.Result = IntPtr.Zero;
+                return;
+            }
+
+            if (m.Msg == Native.WM_NCACTIVATE)
+            {
+                // Windows repaints its own title bar frame when the popup is activated or deactivated, over the top
+                // of the header: the violet strip turned into a pale gray band while another window was active.
+                // lParam = -1 keeps the active / inactive change but skips that repaint.
+                m.LParam = new IntPtr(-1);
+                base.WndProc(ref m);
+                InvalidateHeader();
                 return;
             }
 
@@ -1092,7 +1103,7 @@ namespace NPIC_CARD_APP
     {
         public const int WS_CAPTION = 0x00C00000, WS_THICKFRAME = 0x00040000;
         public const int WS_EX_NOACTIVATE = 0x08000000, WS_EX_TOOLWINDOW = 0x00000080;
-        public const int WM_NCCALCSIZE = 0x0083, WM_NCHITTEST = 0x0084, WM_MOUSEACTIVATE = 0x0021;
+        public const int WM_NCCALCSIZE = 0x0083, WM_NCHITTEST = 0x0084, WM_NCACTIVATE = 0x0086, WM_MOUSEACTIVATE = 0x0021;
         public const int WM_LBUTTONDOWN = 0x0201, WM_RBUTTONDOWN = 0x0204, WM_MBUTTONDOWN = 0x0207, WM_DPICHANGED = 0x02E0;
         public const int MA_NOACTIVATE = 3;
         public const int HTCLIENT = 1, HTCAPTION = 2, HTLEFT = 10, HTTOP = 12, HTTOPLEFT = 13, HTTOPRIGHT = 14,
