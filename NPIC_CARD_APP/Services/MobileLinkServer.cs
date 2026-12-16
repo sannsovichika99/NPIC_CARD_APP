@@ -97,10 +97,7 @@ namespace NPIC_CARD_APP.Services
     /// <item><term>POST /api/backs/print?copies=N</term><description>Prints N copies of the card back (1 … 4), one tray load when the slots allow</description></item>
     /// <item><term>GET /api/lookup?code=</term><description>Student from a scanned card QR / ID</description></item>
     /// <item><term>GET /api/history?limit=</term><description>Latest printed card sides</description></item>
-    /// <item><term>GET /upload#t=CODE&amp;id=</term><description>Web page to send a photo from any phone browser (Scan &amp; Send Photo)</description></item>
     /// </list>
-    /// <para>Scan &amp; Send Photo hands out upload-only codes (<see cref="PhotoUploadToken"/>), one per student: each reads
-    /// and replaces the photo of its own student only, and all stop working when the PC window that showed them closes.</para>
     /// </summary>
     public sealed class MobileLinkServer : IDisposable
     {
@@ -128,8 +125,6 @@ namespace NPIC_CARD_APP.Services
         private TcpListener _listener;
         private CancellationTokenSource _stop;
         private string _token;
-        // Scan & Send Photo: upload-only code → the one student it may send a photo for (guarded by _lock)
-        private readonly Dictionary<string, string> _uploadTokens = new Dictionary<string, string>();
 
         private sealed class BadTokens { public int Count; public DateTime Since; }
         private sealed class SeenPhone { public string Name; public DateTime At; }
@@ -142,9 +137,6 @@ namespace NPIC_CARD_APP.Services
         /// A phone that goes quiet is not announced: read <see cref="ConnectedPhones"/> again from time to time.
         /// </summary>
         public event Action PhonesChanged;
-
-        /// <summary>Raised on a server thread after a photo from a phone was saved: student, file path, device.</summary>
-        public event Action<Student, string, string> PhotoSaved;
 
         public MobileLinkServer(IMobileLinkHost host)
         {
@@ -213,45 +205,6 @@ namespace NPIC_CARD_APP.Services
         public void Dispose()
         {
             Stop();
-        }
-
-        // ===================== Scan & Send Photo =====================
-
-        /// <summary>
-        /// The upload-only code for the Scan &amp; Send Photo QR code of <paramref name="studentId"/>: it reads and replaces
-        /// that student's photo, nothing else. The same student keeps the same code, so a phone that scanned it earlier can
-        /// still send after the PC moved on to the next student. <see cref="EndPhotoUpload"/> turns every code off.
-        /// </summary>
-        public string PhotoUploadToken(string studentId)
-        {
-            studentId = (studentId ?? "").Trim();
-            if (studentId.Length == 0) throw new ArgumentException("No student.", "studentId");
-            lock (_lock)
-            {
-                foreach (KeyValuePair<string, string> pair in _uploadTokens)
-                    if (string.Equals(pair.Value, studentId, StringComparison.OrdinalIgnoreCase)) return pair.Key;
-                string token = NewToken();
-                _uploadTokens[token] = studentId;
-                return token;
-            }
-        }
-
-        /// <summary>Turns off every Scan &amp; Send Photo code (its window closed).</summary>
-        public void EndPhotoUpload()
-        {
-            lock (_lock) _uploadTokens.Clear();
-        }
-
-        /// <summary>
-        /// Address of the photo upload page for a phone browser: http://192.168.1.20:8765/upload#t=CODE&amp;id=ID&amp;l=km.
-        /// The code is in the fragment, so the phone never sends it in the page request itself.
-        /// </summary>
-        public static string PhotoUploadUrl(string host, int port, string token, string studentId, bool khmer)
-        {
-            string url = "http://" + host + ":" + port.ToString(CultureInfo.InvariantCulture) + "/upload#t=" + Uri.EscapeDataString(token);
-            if (!string.IsNullOrWhiteSpace(studentId)) url += "&id=" + Uri.EscapeDataString(studentId.Trim());
-            if (khmer) url += "&l=km";
-            return url;
         }
 
         // ===================== Pairing =====================
@@ -555,19 +508,11 @@ namespace NPIC_CARD_APP.Services
             bool get = req.Method == "GET" || req.Method == "HEAD";
             if (req.Method == "OPTIONS") return new Response { Status = 204 };
             if (req.Path == "/api/ping" || req.Path == "/") return Json(Ping());
-            if (req.Path == "/upload" && get)   // the page holds no data: the code in its address unlocks the /api calls
-                return new Response { ContentType = "text/html; charset=utf-8", Body = Encoding.UTF8.GetBytes(PhoneUploadPage.Html) };
             if (!req.Path.StartsWith("/api/")) throw new HttpError(404, "Not found.");
 
-            string onlyStudent = Authorize(req);
+            Authorize(req);
 
             string[] parts = req.Path.Substring(5).Split('/');   // "/api/students/X/photo" → students, X, photo
-            // An upload-only code: its own student (details, photo) and replacing that photo, nothing else.
-            if (onlyStudent != null &&
-                !(parts[0] == "students" && parts.Length >= 2 &&
-                  string.Equals(parts[1].Trim(), onlyStudent, StringComparison.OrdinalIgnoreCase) &&
-                  ((get && parts.Length == 2) || (parts.Length == 3 && parts[2] == "photo"))))
-                throw new HttpError(403, "This QR code can only send a photo for student " + onlyStudent + ".");
             switch (parts[0])
             {
                 case "heartbeat":
@@ -602,11 +547,8 @@ namespace NPIC_CARD_APP.Services
             throw new HttpError(get ? 404 : 405, get ? "Not found." : "Method not allowed.");
         }
 
-        /// <summary>
-        /// Checks the pairing code in constant time, and locks out an address that keeps guessing. When the request carries
-        /// an upload-only code of Scan &amp; Send Photo instead of the pairing code, returns the one student it is for; else null.
-        /// </summary>
-        private string Authorize(Request req)
+        /// <summary>Checks the pairing code in constant time, and locks out an address that keeps guessing.</summary>
+        private void Authorize(Request req)
         {
             string sent = req.Q("token");
             string auth;
@@ -622,17 +564,6 @@ namespace NPIC_CARD_APP.Services
                         throw new HttpError(429, "Too many wrong pairing codes. Wait a minute, then scan the QR code again.");
                     _bad.Remove(req.Remote);
                 }
-            }
-
-            string onlyStudent = null;
-            lock (_lock)
-                foreach (KeyValuePair<string, string> pair in _uploadTokens)
-                    if (SameToken(sent, pair.Key)) onlyStudent = pair.Value;   // no early exit: same time for every code
-            if (onlyStudent != null)
-            {
-                lock (_lock) _bad.Remove(req.Remote);
-                Seen(req);
-                return onlyStudent;
             }
 
             if (!SameToken(sent, _token))
@@ -653,7 +584,6 @@ namespace NPIC_CARD_APP.Services
             lock (_lock) _bad.Remove(req.Remote);
             if (req.Path == "/api/info") Log(req.Device, "Connected", false);
             Seen(req);
-            return null;
         }
 
         /// <summary>Notes that a paired phone made a request; announces it when it was not counted as connected.</summary>
@@ -853,8 +783,6 @@ namespace NPIC_CARD_APP.Services
                 (moved > 0 ? " (old photo kept in " + ReplacedFolderName + ")" : "") +
                 (dressed != null ? " (clothes added)" : ""), false);
             try { _host.PhotoReceived(s, path, req.Device); } catch { /* the photo is saved either way */ }
-            Action<Student, string, string> saved = PhotoSaved;
-            if (saved != null) try { saved(s, path, req.Device); } catch { }
 
             return new Dictionary<string, object>
             {

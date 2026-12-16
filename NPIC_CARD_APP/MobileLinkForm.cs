@@ -216,7 +216,7 @@ namespace NPIC_CARD_APP
             AllowInFirewall(this, (int)_numPort.Value);
         }
 
-        /// <summary>Same as the Allow in Firewall button, for <paramref name="port"/> (also used by Scan &amp; Send Photo).</summary>
+        /// <summary>Same as the Allow in Firewall button, for <paramref name="port"/>.</summary>
         internal static void AllowInFirewall(Form owner, int port)
         {
             string exe = Application.ExecutablePath;

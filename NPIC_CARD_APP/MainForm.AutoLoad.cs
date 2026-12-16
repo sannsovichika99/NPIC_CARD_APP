@@ -20,7 +20,7 @@ namespace NPIC_CARD_APP
     /// </summary>
     public partial class MainForm
     {
-        /// <summary>The background start-up load (online sources), cancelled when the window closes.</summary>
+        /// <summary>The background load of an online source (at start-up, or Refresh All Data), cancelled when the window closes.</summary>
         private CancellationTokenSource _autoLoadCts;
 
         /// <summary>Settings &amp; Help → Auto Load Data on Start switch: saved at once, used at the next start.</summary>
@@ -33,8 +33,25 @@ namespace NPIC_CARD_APP
         /// <summary>Constructor: the last CSV / Excel file, or the files of the last Load All Students.</summary>
         private void AutoLoadFiles()
         {
-            if (!_settings.AutoLoadOnStartup) return;
+            if (_settings.AutoLoadOnStartup) ReloadLastFiles();
+        }
 
+        /// <summary>True when the list was loaded last from a CSV / Excel file (or files), so <see cref="ReloadLastFiles"/> reads it.</summary>
+        private bool LastSourceIsFile
+        {
+            get
+            {
+                string source = _settings.LastSource ?? "";
+                return source.Length == 0 || source == AppSettings.SourceFile || source == AppSettings.SourceFiles;
+            }
+        }
+
+        /// <summary>
+        /// Loads again the CSV / Excel file, or the files of the last Load All Students. A missing file is said in the status
+        /// bar; nothing happens when the list came from elsewhere.
+        /// </summary>
+        private void ReloadLastFiles()
+        {
             switch (_settings.LastSource ?? "")
             {
                 case "":                          // settings from before Auto Load: a single file, as then
@@ -70,6 +87,17 @@ namespace NPIC_CARD_APP
         private async void AutoLoadOnlineQuietly()
         {
             if (!_settings.AutoLoadOnStartup || _autoLoadCts != null) return;
+            await ReloadLastOnline();
+        }
+
+        /// <summary>
+        /// Loads again the list from the web API, SQL Server or Google Sheets, in the background. A failure only shows in the
+        /// status bar (no popup), and nothing is replaced if another list is loaded in the meantime. True when the list was
+        /// replaced; false when it was not, or the list came from elsewhere (a file, or nothing loaded yet).
+        /// </summary>
+        private async Task<bool> ReloadLastOnline()
+        {
+            if (_autoLoadCts != null) return false;   // a load is already running
 
             string source = _settings.LastSource ?? "", name;
             Func<CancellationToken, Task<List<Student>>> load;
@@ -78,7 +106,7 @@ namespace NPIC_CARD_APP
                 case AppSettings.SourceApi:
                 {
                     string url = (_settings.ApiUrl ?? "").Trim(), token = _settings.ApiToken;
-                    if (url.Length == 0) return;
+                    if (url.Length == 0) return false;
                     name = ApiSourceName(url);
                     load = ct => ApiStudentLoader.LoadAsync(url, token, ct);
                     break;
@@ -86,7 +114,7 @@ namespace NPIC_CARD_APP
                 case AppSettings.SourceGoogleSheet:
                 {
                     string link = (_settings.GoogleSheetUrl ?? "").Trim();
-                    if (link.Length == 0) return;
+                    if (link.Length == 0) return false;
                     name = "Google Sheets";
                     load = ct => GoogleSheetStudentLoader.LoadAsync(link, ct);
                     break;
@@ -100,7 +128,7 @@ namespace NPIC_CARD_APP
                     {
                         SetStatus(string.Format("Missing SQL password: the students of {0} were not loaded. Connect SQL Server… to load them, " +
                                          "or tick Remember password there to load them at every start", name));
-                        return;
+                        return false;
                     }
                     string connection, query = _settings.SqlQuery;
                     try
@@ -112,13 +140,13 @@ namespace NPIC_CARD_APP
                     catch (ArgumentException ex)
                     {
                         SetStatus(string.Format("Could not load the students from SQL Server {0}: {1}", name, ex.Message));
-                        return;
+                        return false;
                     }
                     load = ct => SqlStudentLoader.LoadAsync(connection, query, ct);
                     break;
                 }
                 default:
-                    return;   // a file (loaded in the constructor) or nothing loaded yet
+                    return false;   // a file (see ReloadLastFiles) or nothing loaded yet
             }
 
             List<Student> before = _loaded;
@@ -133,13 +161,13 @@ namespace NPIC_CARD_APP
             }
             catch (OperationCanceledException)
             {
-                return;   // the window closed
+                return false;   // the window closed, or a list was dropped on it
             }
             catch (Exception ex)
             {
                 if (!IsDisposed && ReferenceEquals(_loaded, before))
                     SetStatus(string.Format("Could not load the students from {0}: {1}", name, ex.Message));
-                return;
+                return false;
             }
             finally
             {
@@ -148,7 +176,7 @@ namespace NPIC_CARD_APP
             }
 
             // Closed, or another list was loaded while this one downloaded: keep that one.
-            if (IsDisposed || !ReferenceEquals(_loaded, before)) return;
+            if (IsDisposed || !ReferenceEquals(_loaded, before)) return false;
 
             switch (source)
             {
@@ -156,9 +184,10 @@ namespace NPIC_CARD_APP
                 case AppSettings.SourceGoogleSheet: ShowGoogleSheetStudents(loaded); break;
                 case AppSettings.SourceSql: ShowSqlStudents(loaded, name); break;
             }
+            return true;
         }
 
-        /// <summary>Window closing: stop the background start-up load.</summary>
+        /// <summary>Window closing: stop the background load (at start-up, or Refresh All Data).</summary>
         private void CancelAutoLoad()
         {
             if (_autoLoadCts != null) _autoLoadCts.Cancel();

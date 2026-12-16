@@ -743,6 +743,22 @@ namespace NPIC_CARD_APP
             A("Could not load the students from SQL Server {0}: {1}", "មិនអាចផ្ទុកនិស្សិតពី SQL Server {0}៖ {1}");
             A("Loading the students from {0}…", "កំពុងផ្ទុកនិស្សិតពី {0}…");
             A("Could not load the students from {0}: {1}", "មិនអាចផ្ទុកនិស្សិតពី {0}៖ {1}");
+
+            // ---- Refresh All Data (top bar button, Data menu, F5: MainForm.RefreshData.cs) ----
+            A("Refresh All Data", "ផ្ទុកទិន្នន័យទាំងអស់ឡើងវិញ");
+            A("Refresh All Data (F5): load the student list again from where it was loaded last (file, web API, Google Sheets " +
+              "or SQL Server), and read the photos, print history and student tags again. The selected students stay selected",
+                "ផ្ទុកទិន្នន័យទាំងអស់ឡើងវិញ (F5)៖ ផ្ទុកបញ្ជីនិស្សិតម្ដងទៀតពីកន្លែងដែលបានផ្ទុកចុងក្រោយ (ឯកសារ, web API, Google Sheets " +
+                "ឬ SQL Server) ហើយអានរូបថត ប្រវត្តិបោះពុម្ព និងស្លាកនិស្សិតម្ដងទៀត។ និស្សិតដែលបានជ្រើសនៅតែត្រូវបានជ្រើស");
+            A("Load the student list again from where it was loaded last, and read the photos, print history and student tags again (F5)",
+                "ផ្ទុកបញ្ជីនិស្សិតម្ដងទៀតពីកន្លែងដែលបានផ្ទុកចុងក្រោយ ហើយអានរូបថត ប្រវត្តិបោះពុម្ព និងស្លាកនិស្សិតម្ដងទៀត (F5)");
+            A("The students are still loading. Refresh All Data again when they are loaded",
+                "និស្សិតកំពុងផ្ទុកនៅឡើយ។ សូមចុច ផ្ទុកទិន្នន័យទាំងអស់ឡើងវិញ ម្ដងទៀត ពេលផ្ទុករួច");
+            A("Refreshed {0} student(s) from {1}, with their photos, print history and tags",
+                "បានផ្ទុកនិស្សិត {0} នាក់ពី {1} ឡើងវិញ រួមទាំងរូបថត ប្រវត្តិបោះពុម្ព និងស្លាក");
+            A("Refreshed the photos, print history and tags", "បានផ្ទុករូបថត ប្រវត្តិបោះពុម្ព និងស្លាកឡើងវិញ");
+            A("Refreshed the photos, print history and tags. There is no student list to load again: use Import Students… (Ctrl+L)",
+                "បានផ្ទុករូបថត ប្រវត្តិបោះពុម្ព និងស្លាកឡើងវិញ។ គ្មានបញ្ជីនិស្សិតដើម្បីផ្ទុកម្ដងទៀតទេ៖ សូមប្រើ នាំចូលនិស្សិត… (Ctrl+L)");
             A("All Settings…", "ការកំណត់ទាំងអស់…");
             A("Every setting of the app and this PC: printer, tray, files, API, card text, fonts. Export, import or back them up.",
                 "រាល់ការកំណត់៖ ម៉ាស៊ីនបោះពុម្ព ថាស ឯកសារ API អត្ថបទកាត។ នាំចេញ នាំចូល ឬបម្រុងទុក។");

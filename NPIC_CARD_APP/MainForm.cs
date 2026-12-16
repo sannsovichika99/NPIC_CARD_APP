@@ -321,6 +321,8 @@ namespace NPIC_CARD_APP
                 "Ctrl+F", "Find a student, check the card preview and print (Ctrl+F searches)");
             AddCommand(data, "Import Students…", Theme.IcoDownload, ShowImportPage, "Ctrl+L",
                 "Load the student list from Excel, CSV, Google Sheets, the web API or SQL Server, or save an Excel template (Ctrl+L)");
+            AddCommand(data, "Refresh All Data", Theme.IcoRefresh, RefreshAllData, "F5",
+                "Load the student list again from where it was loaded last, and read the photos, print history and student tags again (F5)");
             AddCommand(data, "CSV Files…", Theme.IcoDocument, () => ShowStudentFiles(StudentFileKind.Csv), "Ctrl+Shift+C",
                 "Student CSV files in one folder: check, preview, create, rename, delete or load them (Ctrl+Shift+C)");
             AddCommand(data, "Excel Files…", StudentFileKind.Excel.Glyph, () => ShowStudentFiles(StudentFileKind.Excel), "Ctrl+Shift+X",
@@ -632,12 +634,14 @@ namespace NPIC_CARD_APP
             all.Margin = new Padding(0, 0, 8, 0);
             actions.Controls.Add(all);
 
-            var scan = (PillButton)MakeButton("Scan & Send Photo", PillKind.Secondary, (s, e) => ShowPhoneUpload(),
-                "Show a QR code for the selected student: the student scans it with a phone camera, takes or chooses a " +
-                "photo and sends it to this PC. The QR code follows the student you select. No phone app needed");
-            scan.Glyph = Theme.IcoQrCode;
-            scan.MinimumSize = new Size(0, 36);
-            actions.Controls.Add(scan);
+            _btnRefreshAll = (PillButton)MakeButton("Refresh All Data", PillKind.Secondary, (s, e) => RefreshAllData(),
+                "Refresh All Data (F5): load the student list again from where it was loaded last (file, web API, Google Sheets " +
+                "or SQL Server), and read the photos, print history and student tags again. The selected students stay selected");
+            _btnRefreshAll.Glyph = Theme.IcoRefresh;
+            _btnRefreshAll.ShowText = false;   // icon only: the caption stays its accessible name, and shows without an icon font
+            _btnRefreshAll.Padding = new Padding(7, 0, 7, 0);
+            _btnRefreshAll.MinimumSize = new Size(36, 36);
+            actions.Controls.Add(_btnRefreshAll);
             actions.Controls.Add(BarDivider());
 
             _bell = new NotificationBell { Margin = new Padding(0, 0, 2, 0) };
@@ -1888,7 +1892,6 @@ namespace NPIC_CARD_APP
 
         private void OnSelectionChanged()
         {
-            if (_phoneUpload != null) _phoneUpload.SetStudent(CurrentStudent());   // Scan & Send Photo follows the selection
             UpdatePreview();
             UpdateChosenBar();
             UpdateStudentInfo();
@@ -3426,6 +3429,7 @@ namespace NPIC_CARD_APP
             switch (keyData)
             {
                 case Keys.F1: ShowHelp(_students.Count == 0 ? HelpForm.Page.QuickStart : HelpForm.Page.Overview); return true;
+                case Keys.F5: RefreshAllData(); return true;
                 case Keys.F11: ShowFullScreen(PreviewSide.Both); return true;
                 case Keys.Shift | Keys.F11: Show3DPreview(); return true;
                 case Keys.Control | Keys.Shift | Keys.V: ShowDesignPreview(); return true;

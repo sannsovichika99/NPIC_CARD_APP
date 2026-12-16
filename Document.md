@@ -2,20 +2,24 @@
 
 Release date: not released yet
 
-This version adds the card start date and end date to the Student list with RFID export, and StartDate and EndDate to every SQL filter, so students can be chosen by when their card is valid. An empty end date is worked out from the start date and the degree. The export file is now always in English.
+This version adds the card start date and end date to the Student list with RFID export, and StartDate and EndDate to every SQL filter, so students can be chosen by when their card is valid. An empty end date is worked out from the start date and the degree. The export file is now always in English. Scan & Send Photo is removed: its place in the top bar is now Refresh All Data, which loads the student list and photos again.
 
 ## Feature
 * Student list with RFID (.xlsx)… (Student List and Student Dashboard, Ctrl+Shift+H): two new columns, StartDate and EndDate, after DOB. Dates are shown as 01-Oct-2025. A value that is not a date is copied as it is in the list
 * End date from the degree: when a student's end_date is empty or not a date, the end date is the start date + 4 years for បរិញ្ញាបត្របច្ចេកទេស and + 2 years for សញ្ញាបត្រជាន់ខ្ពស់បច្ចេកទេស. For example, start date 01-Oct-2025 gives 01-Oct-2029 (bachelor) or 01-Oct-2027 (higher diploma). An end_date already in the list is kept
 * SQL filters: new StartDate and EndDate columns in Data › SQL Data Filter…, in the Student list with RFID filter and in the PDF Designer's SQL filter. They are always dates, so EndDate < '2026-12-31' compares dates even when some values in the list are not dates. EndDate uses the end date from the degree when end_date is empty. IS NULL finds students with no date
 * SQL filters: new examples with the date of the day: cards valid today (StartDate <= today AND EndDate >= today), expired cards (EndDate < today) and students with a missing or wrong date (StartDate IS NULL OR EndDate IS NULL)
+* Refresh All Data (button in the top bar, Data menu, F5): loads the student list again from where it was loaded last (CSV / Excel file(s), web API, Google Sheets or SQL Server), then reads the photos, print history and student tags again. The selected students and a Gallery pick stay when the students are still in the list
 * Khmer translations for all of the above
 
 ## Change
+* Scan & Send Photo is removed, with its QR code window and phone web page. The Mobile App link no longer answers /upload or upload-only QR codes. Use the Card Studio phone app (Mobile App…), Upload Photos or drag and drop to add photos
 * Student list with RFID: the header is always in English, whatever the language of Card Studio: RFID, NPIC-ID, Name(Khmer), Name(English), Gender, DOB, StartDate, EndDate
 * Student list with RFID: the sheet is always named Students, and Gender is always Male or Female. A gender that is neither is copied as it is in the list
 
 ## Known issue
+* Refresh All Data shows a load error from the web API, Google Sheets or SQL Server in the status bar only. A CSV / Excel file that cannot be read shows a message box
+* In the Students and Dashboard views, F5 refreshes that view only. Use the Refresh All Data button to load all data again
 * The end date from the degree is used only in the Student list with RFID export and the StartDate / EndDate filter columns. The card's expiry line, the student list files and the Dashboard still use end_date as it is in the list
 * In the SQL filters, the list's own end_date column is still the value in the list. Use EndDate to get the end date from the degree
 * Any degree that contains បរិញ្ញាបត្រ counts as 4 years (also បរិញ្ញាបត្របច្ចេកវិទ្យា), and any that contains ជាន់ខ្ពស់ as 2 years (also ជាន់ខ្ពស់បច្ចេកទេស). Other degrees get no end date when end_date is empty
