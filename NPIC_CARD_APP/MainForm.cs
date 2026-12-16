@@ -3316,8 +3316,42 @@ namespace NPIC_CARD_APP
                 () => CopyCardImage(shown, s)));
             if (s != null)
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Copy front + back image") + "\tCtrl+Alt+C", () => CopyCardImage(PreviewSide.Both, s)));
+            if (s != null)
+            {
+                string id = (s.StudentId ?? "").Trim();
+                string name = (s.NameEn ?? "").Trim();
+                string phone = StudentGroupsForm.PhoneOf(s);
+                menu.Items.Add(new ToolStripSeparator());
+                menu.Items.Add(id.Length > 0
+                    ? ThemedMenu.Item(Lang.T("Copy NPIC-ID") + "\t" + id, () => CopyStudentText(s, "NPIC-ID", id))
+                    : ThemedMenu.Item(Lang.T("Copy NPIC-ID") + "\t—", () => { }, false));   // greyed out: blank ID
+                menu.Items.Add(name.Length > 0
+                    ? ThemedMenu.Item(Lang.T("Copy Name (English)") + "\t" + name, () => CopyStudentText(s, "Name", name))
+                    : ThemedMenu.Item(Lang.T("Copy Name (English)") + "\t—", () => { }, false));   // greyed out: blank name
+                menu.Items.Add(phone.Length > 0
+                    ? ThemedMenu.Item(Lang.T("Copy Phone") + "\t" + phone, () => CopyStudentText(s, "Phone", phone))
+                    : ThemedMenu.Item(StudentGroupsForm.HasPhoneColumn(s)   // greyed out: says why there is nothing to copy
+                            ? Lang.T("Copy Phone") + "\t—"
+                            : Lang.T("No phone column (Phone, Tel, Mobile…) in this list"),
+                        () => { }, false));
+            }
             menu.Closed += (o, e) => BeginInvoke((Action)menu.Dispose);   // after the clicked item has run
             menu.Show(_tiles[tile], at);
+        }
+
+        /// <summary>Puts one value of the student (English name, phone…) on the clipboard as text; <paramref name="what"/> names it in the status bar.</summary>
+        private void CopyStudentText(Student s, string what, string text)
+        {
+            try
+            {
+                Clipboard.SetDataObject(text, true, 5, 100);   // retries while another app holds the clipboard
+                string who = what == "NPIC-ID" ? s.NameEn : s.StudentId;   // the other way to tell which student it was
+                SetStatus(string.Format("{0} \"{1}\" of {2} copied to the clipboard.", what, text, who));
+            }
+            catch (ExternalException)
+            {
+                SetStatus("Could not copy the " + what.ToLowerInvariant() + ": the clipboard is in use by another app. Try again.");
+            }
         }
 
         /// <summary>One side of the card, or front | back side by side on white with a gap between them. Caller disposes.</summary>
