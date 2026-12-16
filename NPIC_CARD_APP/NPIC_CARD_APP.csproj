@@ -192,6 +192,9 @@
     <Compile Include="SqlEditorBox.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Include="SqlCompletion.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="BackgroundRemovalForm.cs">
       <SubType>Form</SubType>
     </Compile>

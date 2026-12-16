@@ -566,6 +566,8 @@ namespace NPIC_CARD_APP
             A("Paste or type the IDs: one per line, or separated by commas or spaces",
                 "បិទភ្ជាប់ ឬវាយអត្តលេខ៖ មួយក្នុងមួយបន្ទាត់ ឬបំបែកដោយសញ្ញាក្បៀស ឬដកឃ្លា");
             A("Leave these out (NOT IN)", "ដកអត្តលេខទាំងនេះចេញ (NOT IN)");
+            A("Show the students in the order of this list (ORDER BY FIELD)",
+                "បង្ហាញនិស្សិតតាមលំដាប់នៃបញ្ជីនេះ (ORDER BY FIELD)");
             A("IDs — one per line (a column copied from Excel works as it is)",
                 "អត្តលេខ — មួយក្នុងមួយបន្ទាត់ (ជួរឈរដែលចម្លងពី Excel ប្រើបានដូចដើម)");
             A("Insert", "បញ្ចូល");
@@ -575,6 +577,36 @@ namespace NPIC_CARD_APP
             A("{0} IDs", "អត្តលេខ {0}");
             A("1 repeated one dropped", "បានដកអត្តលេខស្ទួន 1 ចេញ");
             A("{0} repeated ones dropped", "បានដកអត្តលេខស្ទួន {0} ចេញ");
+
+            // ---- SQL editor › Suggest words (Ctrl+Space, SqlCompletion) ----
+            A("Suggest words", "ណែនាំពាក្យ");
+            A("both conditions are true", "លក្ខខណ្ឌទាំងពីរពិត");
+            A("one of the conditions is true", "លក្ខខណ្ឌណាមួយពិត");
+            A("the opposite of the condition", "ផ្ទុយពីលក្ខខណ្ឌ");
+            A("one of a list: IN ('a', 'b')", "មួយក្នុងបញ្ជី៖ IN ('a', 'b')");
+            A("none of a list", "មិនមែនក្នុងបញ្ជី");
+            A("pattern: 'A%' starts with A", "លំនាំ៖ 'A%' ចាប់ផ្ដើមដោយ A");
+            A("does not match the pattern", "មិនត្រូវនឹងលំនាំ");
+            A("a range: BETWEEN 1 AND 5", "ចន្លោះ៖ BETWEEN 1 AND 5");
+            A("empty", "ទទេ");
+            A("not empty", "មិនទទេ");
+            A("yes, for yes/no columns", "ពិត សម្រាប់ជួរឈរ yes/no");
+            A("no, for yes/no columns", "មិនពិត សម្រាប់ជួរឈរ yes/no");
+            A("empty value", "តម្លៃទទេ");
+            A("sort by columns", "តម្រៀបតាមជួរឈរ");
+            A("A → Z, small → big", "A → Z, តូច → ធំ");
+            A("Z → A, big → small", "Z → A, ធំ → តូច");
+            A("keep the first n records", "យកតែ n កំណត់ត្រាដំបូង");
+            A("number of letters", "ចំនួនតួអក្សរ");
+            A("in capital letters", "ជាអក្សរធំ");
+            A("in small letters", "ជាអក្សរតូច");
+            A("without spaces at the ends", "គ្មានដកឃ្លានៅខាងដើម និងខាងចុង");
+            A("part of the text", "ផ្នែកនៃអត្ថបទ");
+            A("the other value when it is empty", "តម្លៃផ្សេង ពេលវាទទេ");
+            A("one of two values by a condition", "តម្លៃមួយក្នុងចំណោមពីរ តាមលក្ខខណ្ឌ");
+            A("as another type, e.g. 'System.String'", "ជាប្រភេទផ្សេង ឧ. 'System.String'");
+            A("the student has the tag", "និស្សិតមានស្លាកនេះ");
+            A("sort in the order of a list", "តម្រៀបតាមលំដាប់នៃបញ្ជី");
 
             // ---- SQL editor › Tag (filter by student tag) ----
             A("HAS THE TAG", "មានស្លាក");

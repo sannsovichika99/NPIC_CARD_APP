@@ -58,7 +58,8 @@ namespace NPIC_CARD_APP
             _txtSql = Lang.Keep(new SqlEditorBox
             {
                 Dock = DockStyle.Fill, Font = new Font("Consolas", 11f), BorderStyle = BorderStyle.FixedSingle, Text = body,
-                Margin = new Padding(0, 0, 0, 6), IsColumn = isColumn
+                Margin = new Padding(0, 0, 0, 6), IsColumn = isColumn,
+                Columns = StudentSqlFilter.DescribeColumns(_source, computed)   // Ctrl+Space suggests them
             });
             _txtSql.TextChanged += (s, e) =>
             {

@@ -64,7 +64,7 @@ namespace NPIC_CARD_APP
             _txtSql = new SqlEditorBox
             {
                 Dock = DockStyle.Fill, Font = new Font("Consolas", 11f), BorderStyle = BorderStyle.FixedSingle, Text = initial ?? "",
-                Margin = new Padding(0, 0, 0, 6)
+                Margin = new Padding(0, 0, 0, 6), Columns = _columns   // Ctrl+Space suggests them
             };
             // Columns of this data (and their other names: StudentId finds NPIC-ID) are coloured as columns
             var known = new HashSet<string>(_columns.Select(c => c.Name), StringComparer.OrdinalIgnoreCase);

@@ -64,6 +64,8 @@ namespace NPIC_CARD_APP.Services
     /// <para>Student tags (<see cref="StudentTags"/>): <c>Tags</c> is the student's tags as text ("Paid; Card given", empty =
     /// none, so <c>Tags IS NULL</c> = no tag), and <c>HasTag('Paid')</c> is true when the student carries that tag: the
     /// whole tag, case ignored ('Paid' does not find "Unpaid"). The tags file is read only when the query uses them.</para>
+    /// <para>ORDER BY FIELD(column, 'a', 'b', …) sorts by the place of the value in the list (as MySQL's FIELD); FIELD(column)
+    /// alone takes the list of <c>column IN ( … )</c> in the condition, so an ID list shows the students in its own order.</para>
     /// </summary>
     public static class StudentSqlFilter
     {
@@ -113,6 +115,14 @@ namespace NPIC_CARD_APP.Services
             RegexOptions.CultureInvariant);
         private static readonly Regex SortPart = new Regex(@"^\s*(?<c>" + ColumnRef + @")\s*(?<dir>ASC|DESC)?\s*$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        /// <summary>ORDER BY FIELD(column, 'a', 'b', …) or FIELD(column) (= the order of column IN ( … ) in the condition).</summary>
+        private static readonly Regex FieldSort = new Regex(
+            @"^\s*FIELD\s*\(\s*(?<c>" + ColumnRef + @")\s*(?:,(?<list>.*))?\)\s*(?<dir>ASC|DESC)?\s*$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
+        /// <summary>column IN ( … ) of the condition (searched in the masked text), for ORDER BY FIELD(column).</summary>
+        private static readonly Regex InCondition = new Regex(
+            @"(?<x>" + ColumnRef + @")\s+(?<not>NOT\s+)?IN\s*\((?<list>[^()]*)\)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         /// <summary>HasTag('Paid') or HAS_TAG('Paid'), searched in the masked text (the inside of 'quotes' hidden).</summary>
         private static readonly Regex HasTagCall = new Regex(@"(?<![\p{L}\p{M}\p{N}_])HAS_?TAG\s*\(\s*(?<t>'[^']*')\s*\)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -156,7 +166,7 @@ namespace NPIC_CARD_APP.Services
 
             DataTable table = BuildTable(source, computed, q.Where + " " + q.OrderBy);
             string where = PrepareCondition(q.Where, table);
-            string sort = PrepareSort(q.OrderBy, table);
+            string sort = PrepareSort(q.OrderBy, q.Where, table);
             try
             {
                 using (var view = new DataView(table, where, sort, DataViewRowState.CurrentRows))
@@ -377,19 +387,28 @@ namespace NPIC_CARD_APP.Services
             return "([" + TagKeyColumn + "] LIKE '%;" + pattern + ";%')";
         }
 
-        /// <summary>ORDER BY a, b DESC → the DataView sort "a, [b] DESC" (column names only).</summary>
-        private static string PrepareSort(string orderBy, DataTable table)
+        /// <summary>
+        /// ORDER BY a, b DESC → the DataView sort "a, [b] DESC". FIELD(column, 'x', 'y', …) sorts by the place of the value in
+        /// that list (MySQL's FIELD); FIELD(column) takes the list of <c>column IN ( … )</c> in <paramref name="where"/>, so
+        /// <c>[NPIC-ID] IN ('NPIC26177','NPIC26176') ORDER BY FIELD([NPIC-ID])</c> keeps the students in the order of the IDs.
+        /// Values not in the list come after the listed ones. FIELD adds a hidden number column to <paramref name="table"/>.
+        /// </summary>
+        private static string PrepareSort(string orderBy, string where, DataTable table)
         {
             if (string.IsNullOrWhiteSpace(orderBy)) return "";
             string text = Names(orderBy, table);
-            string masked = Mask(text);
             var parts = new List<string>();
-            int start = 0;
-            for (int i = 0; i <= masked.Length; i++)
+            foreach (string piece in SplitTopLevel(text))
             {
-                if (i < masked.Length && masked[i] != ',') continue;
-                string piece = text.Substring(start, i - start);
-                Match m = SortPart.Match(Mask(piece));
+                string masked = Mask(piece);
+                Match field = FieldSort.Match(masked);
+                if (field.Success)
+                {
+                    parts.Add(FieldSortColumn(piece, field, where, table) +
+                              (field.Groups["dir"].Success ? " " + field.Groups["dir"].Value.ToUpperInvariant() : ""));
+                    continue;
+                }
+                Match m = SortPart.Match(masked);
                 if (!m.Success)
                     throw new SqlFilterException(string.Format(CultureInfo.InvariantCulture,
                         "ORDER BY takes column names, each with ASC or DESC, e.g.  ORDER BY faculty, name_en DESC  (not “{0}”).",
@@ -398,9 +417,126 @@ namespace NPIC_CARD_APP.Services
                 if (Find(table, column) == null)
                     throw new SqlFilterException(string.Format(CultureInfo.InvariantCulture, "ORDER BY: there is no column {0}.", column));
                 parts.Add(column + (m.Groups["dir"].Success ? " " + m.Groups["dir"].Value.ToUpperInvariant() : ""));
-                start = i + 1;
             }
             return string.Join(", ", parts);
+        }
+
+        /// <summary>The parts of <paramref name="text"/> between commas that are outside 'literals' and ( brackets ).</summary>
+        private static List<string> SplitTopLevel(string text)
+        {
+            string masked = Mask(text);
+            var parts = new List<string>();
+            int start = 0, depth = 0;
+            for (int i = 0; i <= masked.Length; i++)
+            {
+                if (i < masked.Length)
+                {
+                    char ch = masked[i];
+                    if (ch == '(') depth++;
+                    else if (ch == ')' && depth > 0) depth--;
+                    if (ch != ',' || depth > 0) continue;
+                }
+                parts.Add(text.Substring(start, i - start));
+                start = i + 1;
+            }
+            return parts;
+        }
+
+        /// <summary>
+        /// ORDER BY FIELD(column, …): a hidden column holding, for each row, the place (1, 2, 3…) of its value in the list
+        /// (int.MaxValue when it is not there); returns its name as the sort takes it.
+        /// </summary>
+        private static string FieldSortColumn(string piece, Match field, string where, DataTable table)
+        {
+            string column = piece.Substring(field.Groups["c"].Index, field.Groups["c"].Length);
+            DataColumn source = Find(table, column);
+            if (source == null)
+                throw new SqlFilterException(string.Format(CultureInfo.InvariantCulture, "ORDER BY FIELD: there is no column {0}.", column));
+
+            List<string> values;
+            if (field.Groups["list"].Success)
+                values = ListValues(piece.Substring(field.Groups["list"].Index, field.Groups["list"].Length));
+            else
+            {
+                values = ConditionList(where, source, table);
+                if (values == null)
+                    throw new SqlFilterException(string.Format(CultureInfo.InvariantCulture,
+                        "ORDER BY FIELD({0}) sorts by the list of  {0} IN ( … )  in the condition, and there is none. " +
+                        "Add one (ID list…, Ctrl+Shift+I), or give the values:  ORDER BY FIELD({0}, 'NPIC26177', 'NPIC26176')", column));
+            }
+
+            var place = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (string v in values)
+            {
+                string key = SortKey(v, source.DataType);
+                if (key != null && !place.ContainsKey(key)) place.Add(key, place.Count + 1);
+            }
+
+            string name = "\u0001sort" + table.Columns.Count.ToString(CultureInfo.InvariantCulture);
+            var hidden = table.Columns.Add(name, typeof(int));
+            foreach (DataRow row in table.Rows)
+            {
+                object value = row[source];
+                int at;
+                string key = value == null || value == DBNull.Value ? null : SortKey(value, source.DataType);
+                row[hidden] = key != null && place.TryGetValue(key, out at) ? at : int.MaxValue;
+            }
+            return "[" + name + "]";
+        }
+
+        /// <summary>The values of the first <c>column IN ( … )</c> (not NOT IN) of the condition, or null when it has none.</summary>
+        private static List<string> ConditionList(string where, DataColumn column, DataTable table)
+        {
+            if (string.IsNullOrWhiteSpace(where)) return null;
+            string text = Names(where, table);
+            foreach (Match m in InCondition.Matches(Mask(text)))
+            {
+                if (m.Groups["not"].Success) continue;
+                if (Regex.IsMatch(text.Substring(0, m.Index), @"\bNOT\s*\(?\s*$", RegexOptions.IgnoreCase)) continue;
+                if (Find(table, text.Substring(m.Groups["x"].Index, m.Groups["x"].Length)) != column) continue;
+                return ListValues(text.Substring(m.Groups["list"].Index, m.Groups["list"].Length));
+            }
+            return null;
+        }
+
+        /// <summary>'a', 15, #2005-01-31# → a, 15, 2005-01-31.</summary>
+        private static List<string> ListValues(string list)
+        {
+            var values = new List<string>();
+            foreach (string part in SplitTopLevel(list))
+            {
+                string v = part.Trim();
+                if (v.Length >= 2 && v[0] == '\'' && v[v.Length - 1] == '\'') v = v.Substring(1, v.Length - 2).Replace("''", "'");
+                else if (v.Length >= 2 && v[0] == '#' && v[v.Length - 1] == '#') v = v.Substring(1, v.Length - 2);
+                if (v.Trim().Length > 0) values.Add(v.Trim());
+            }
+            return values;
+        }
+
+        /// <summary>A value as FIELD compares it: text as it is (case ignored), numbers and dates by value; null = cannot be one.</summary>
+        private static string SortKey(object value, Type type)
+        {
+            string text = Convert.ToString(value, CultureInfo.InvariantCulture).Trim();
+            if (type == typeof(long) || type == typeof(decimal) || type == typeof(int) || type == typeof(double))
+            {
+                decimal d;
+                return decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out d)
+                    ? d.ToString("G29", CultureInfo.InvariantCulture) : null;
+            }
+            if (type == typeof(DateTime))
+            {
+                DateTime t;
+                if (value is DateTime) t = (DateTime)value;
+                else if (!KhmerText.TryParseDate(text, out t)) return null;
+                return t.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+            }
+            if (type == typeof(bool))
+            {
+                if (text == "1" || text.Equals("true", StringComparison.OrdinalIgnoreCase)) return "true";
+                if (text == "0" || text.Equals("false", StringComparison.OrdinalIgnoreCase)) return "false";
+                return null;
+            }
+            return text;
         }
 
         /// <summary>
