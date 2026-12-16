@@ -587,8 +587,8 @@ namespace NPIC_CARD_APP
             A("Write a new script", "សរសេរស្គ្រីបថ្មី");
             A("Opens the SQL editor", "បើកកម្មវិធីកែ SQL");
             A("Write a new script in the SQL editor, then save it with Save as…", "សរសេរស្គ្រីបថ្មីក្នុងកម្មវិធីកែ SQL រួចរក្សាទុកដោយ រក្សាទុកជា…");
-            A("Click to use this script · ☆ pins it to the top · drag to change the order · right-click for more",
-                "ចុចដើម្បីប្រើស្គ្រីបនេះ · ☆ ខ្ទាស់វានៅខាងលើ · អូសដើម្បីប្ដូរលំដាប់ · ចុចកណ្ដុរស្ដាំសម្រាប់ច្រើនទៀត");
+            A("Click to use this script · ✎ or F2 edits it · ☆ pins it to the top · drag to change the order · right-click for more",
+                "ចុចដើម្បីប្រើស្គ្រីបនេះ · ✎ ឬ F2 កែវា · ☆ ខ្ទាស់វានៅខាងលើ · អូសដើម្បីប្ដូរលំដាប់ · ចុចកណ្ដុរស្ដាំសម្រាប់ច្រើនទៀត");
             A("★  PINNED", "★  បានខ្ទាស់");
             A("ALL SCRIPTS", "ស្គ្រីបទាំងអស់");
             A("☆ Pin to the top", "☆ ខ្ទាស់នៅខាងលើ");
@@ -611,6 +611,20 @@ namespace NPIC_CARD_APP
             A("Counting…", "កំពុងរាប់…");
             A("Does not fit this data", "មិនត្រូវនឹងទិន្នន័យនេះ");
             A("No student matches", "គ្មាននិស្សិតត្រូវនឹងលក្ខខណ្ឌ");
+            A("Use", "ប្រើ");
+            A("Edit script", "កែស្គ្រីប");
+            A("Edit script…", "កែស្គ្រីប…");
+            A("Change the name, the description or the SQL: Save writes it back to the script's file", "ប្ដូរឈ្មោះ ការពិពណ៌នា ឬ SQL៖ រក្សាទុក នឹងសរសេរវាត្រឡប់ទៅឯកសាររបស់ស្គ្រីបវិញ");
+            A("Write it as Topic – Name to put the card under a topic, e.g. Print – Ready to print", "សរសេរជា ប្រធានបទ – ឈ្មោះ ដើម្បីដាក់កាតក្នុងប្រធានបទមួយ ឧ. Print – Ready to print");
+            A("Description (shown on the card)", "ការពិពណ៌នា (បង្ហាញលើកាត)");
+            A("SQL: the condition (the part after WHERE), then ORDER BY to sort", "SQL៖ លក្ខខណ្ឌ (ផ្នែកបន្ទាប់ពី WHERE) រួច ORDER BY ដើម្បីតម្រៀប");
+            A("Save and use", "រក្សាទុក ហើយប្រើ");
+            A("Write the SQL of the script.", "សរសេរ SQL របស់ស្គ្រីប។");
+            A("No student list loaded: the SQL is checked once a list is loaded.", "មិនទាន់ផ្ទុកបញ្ជីនិស្សិត៖ SQL នឹងត្រូវពិនិត្យនៅពេលផ្ទុកបញ្ជី។");
+            A("The script needs a name.", "ស្គ្រីបត្រូវការឈ្មោះ។");
+            A("This SQL does not fit the data, so it cannot be used:", "SQL នេះមិនត្រូវនឹងទិន្នន័យទេ ដូច្នេះមិនអាចប្រើបានទេ៖");
+            A("This SQL does not fit the data:", "SQL នេះមិនត្រូវនឹងទិន្នន័យទេ៖");
+            A("The script \"{0}\" is no longer in the scripts folder.", "ស្គ្រីប \"{0}\" លែងមានក្នុងថតស្គ្រីបទៀតហើយ។");
 
             // ---- Sample scripts (SqlScriptSamples): the comment lines written into each .sql file ----
             A("Fully paid, has a photo, card not printed yet: the next cards to print",

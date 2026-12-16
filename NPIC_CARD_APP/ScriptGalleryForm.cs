@@ -245,7 +245,7 @@ namespace NPIC_CARD_APP
             {
                 AutoSize = false, Text = text, ForeColor = color, Font = Theme.SmallCaps, Visible = false,
                 Height = Theme.SmallCaps.Height + gap, TextAlign = ContentAlignment.BottomLeft, UseMnemonic = false,
-                Margin = new Padding(gap + 2, gap, gap, 0)
+                Margin = new Padding(gap, gap + 2, gap, 0)
             };
         }
 
@@ -278,10 +278,11 @@ namespace NPIC_CARD_APP
             card.MouseCaptureChanged += (s, e) => { if (_dragging) EndDrag(true); };   // Alt+Tab, a message box…
             card.MoveRequested += MoveCardByKey;
             card.PinToggled += TogglePin;
+            card.EditRequested += c => BeginInvoke((Action)(() => EditScript(c.Script)));   // after the click: the cards are rebuilt
             card.TopicClicked += c => ShowOnlyTopic(c.Topic);
             card.ContextMenuStrip = CardMenu(card);
             _tip.SetToolTip(card, script.Sql + "\n\n" +
-                Lang.T("Click to use this script · ☆ pins it to the top · drag to change the order · right-click for more"));
+                Lang.T("Click to use this script · ✎ or F2 edits it · ☆ pins it to the top · drag to change the order · right-click for more"));
             _cards.Controls.Add(card);
 
             // The count: from the cache when this SQL was counted already (cards are rebuilt after a pin, a rename…)
@@ -310,6 +311,9 @@ namespace NPIC_CARD_APP
             _cards.SuspendLayout();
             _hdrPinned.Visible = sections;
             _hdrAll.Visible = sections && all.Any(c => !c.Pinned && c.Visible);
+            // With how many scripts each part shows now: "★  PINNED   3"
+            _hdrPinned.Text = Lang.T("★  PINNED") + "   " + all.Count(c => c.Pinned && c.Visible).ToString("N0");
+            _hdrAll.Text = Lang.T("ALL SCRIPTS") + "   " + all.Count(c => !c.Pinned && c.Visible && c.Script != null).ToString("N0");
             SizeHeaders();
             // The full-width headers make their own rows; no flow breaks are needed (they would add a card-high gap)
             foreach (ScriptCard c in all) _cards.SetFlowBreak(c, false);
@@ -335,7 +339,7 @@ namespace NPIC_CARD_APP
 
         private Padding CardMargin()
         {
-            int gap = (int)Math.Round(6 * DeviceDpi / 96f);
+            int gap = (int)Math.Round(1 * DeviceDpi / 96f);   // + the room each card keeps around itself for its shadow
             return new Padding(gap, gap, gap, gap);
         }
 
@@ -432,7 +436,7 @@ namespace NPIC_CARD_APP
 
         private void AddChip(string key, string text, int count, Color fore, Color back)
         {
-            var chip = new TopicChip(key, text, count, fore, back);
+            var chip = new TopicChip(key, text, count, fore, back, key != AllTopics && key != PinnedTopic);
             chip.Click += (s, e) => ToggleTopic(key);
             _tip.SetToolTip(chip, key == AllTopics
                 ? Lang.T("Show the scripts of every topic")
@@ -483,6 +487,7 @@ namespace NPIC_CARD_APP
             SqlScript script = card.Script;
             ContextMenuStrip menu = ThemedMenu.Create();
             menu.Items.Add(ThemedMenu.Item(Lang.T("Use this script"), () => UseScript(script)));
+            menu.Items.Add(ThemedMenu.Item(Lang.T("Edit script…") + "\tF2", Later(() => EditScript(script))));
             menu.Items.Add(ThemedMenu.Item(Lang.T("Edit in the SQL editor…"), () =>
             {
                 SqlScript fresh = SqlScriptStore.Find(script.Name) ?? script;
@@ -673,6 +678,32 @@ namespace NPIC_CARD_APP
             Choose(ScriptChoice.Use, fresh.Sql);
         }
 
+        /// <summary>
+        /// ✎ on a card, F2 or right-click › Edit script…: its name, description and SQL in <see cref="ScriptEditForm"/>,
+        /// saved back to its own file. Save and use also makes it the filter (and closes the cards).
+        /// </summary>
+        private void EditScript(SqlScript script)
+        {
+            if (script == null || IsDisposed) return;
+            SqlScript fresh = SqlScriptStore.Find(script.Name);   // as it is in its file now (Notepad may have changed it)
+            if (fresh == null)
+            {
+                AppDialog.Show(this, Lang.F("The script \"{0}\" is no longer in the scripts folder.", script.Name), Text,
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                FillCards(null);
+                return;
+            }
+            bool use;
+            SqlScript saved = ScriptEditForm.Ask(this, fresh, _source, _computed, _isColumn, out use);
+            if (saved == null) return;
+            if (use)
+            {
+                Choose(ScriptChoice.Use, saved.Sql);
+                return;
+            }
+            FillCards(saved.Name);
+        }
+
         private void RenameScript(SqlScript script)
         {
             string name = DesignNamePrompt.Ask(this, "Rename script", "A new name for this script", script.Name);
@@ -797,14 +828,46 @@ namespace NPIC_CARD_APP
         /// <summary>A click on the star: pin or unpin the script (it is not used).</summary>
         public event Action<ScriptCard> PinToggled;
 
+        /// <summary>The card itself, inside the control: the room around it is for its shadow and the focus ring.</summary>
+        private Rectangle CardBox
+        {
+            get
+            {
+                int side = (int)(5 * _scale), top = (int)(3 * _scale), bottom = (int)(7 * _scale);
+                return new Rectangle(side, top, Width - 2 * side - 1, Height - top - bottom - 1);
+            }
+        }
+
         /// <summary>The star in the top-right corner (a little larger than drawn, to be easy to hit).</summary>
         private Rectangle StarRect
         {
             get
             {
+                Rectangle card = CardBox;
                 int size = (int)(28 * _scale);
-                return new Rectangle(Width - (int)(8 * _scale) - size, (int)(6 * _scale), size, size);
+                return new Rectangle(card.Right - (int)(8 * _scale) - size, card.Top + (int)(10 * _scale), size, size);
             }
+        }
+
+        /// <summary>The ✎ edit button, left of the star (shown while the mouse is over the card or it has the focus).</summary>
+        private Rectangle EditRect
+        {
+            get
+            {
+                Rectangle star = StarRect;
+                return new Rectangle(star.Left - star.Width, star.Top, star.Width, star.Height);
+            }
+        }
+
+        /// <summary>The ✎ clicked, or F2: edit the script's name, description and SQL.</summary>
+        public event Action<ScriptCard> EditRequested;
+
+        private bool _editHover, _downOnEdit;
+
+        /// <summary>True when <paramref name="point"/> is on the ✎: a press there neither drags nor uses the card.</summary>
+        public bool HitEdit(Point point)
+        {
+            return Script != null && EditRequested != null && EditRect.Contains(point);
         }
 
         /// <summary>True when <paramref name="point"/> (card coordinates) is on the star: a press there neither drags nor uses the card.</summary>
@@ -830,9 +893,10 @@ namespace NPIC_CARD_APP
             get
             {
                 if (Script == null) return Rectangle.Empty;
-                int pad = (int)(14 * _scale), chipH = (int)(20 * _scale);
+                Rectangle card = CardBox;
+                int chipH = (int)(20 * _scale);
                 int chipW = TextRenderer.MeasureText(ChipText, ChipFont, Size.Empty, TextFormatFlags.NoPadding).Width + (int)(16 * _scale);
-                return new Rectangle(pad, pad, Math.Min(chipW, (Width - 2 * pad) / 2), chipH);
+                return new Rectangle(card.Left + (int)(18 * _scale), card.Top + (int)(14 * _scale), Math.Min(chipW, card.Width / 2), chipH);
             }
         }
 
@@ -845,10 +909,10 @@ namespace NPIC_CARD_APP
             return Script != null && TopicClicked != null && ChipRect.Contains(point);
         }
 
-        /// <summary>A press on the star or the topic chip: no drag starts from it.</summary>
+        /// <summary>A press on the star, the ✎ or the topic chip: no drag starts from it.</summary>
         public bool HitControl(Point point)
         {
-            return HitStar(point) || HitChip(point);
+            return HitStar(point) || HitChip(point) || HitEdit(point);
         }
 
         private const TextFormatFlags Line = TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine |
@@ -870,7 +934,8 @@ namespace NPIC_CARD_APP
             TabStop = true;
             BackColor = Color.Transparent;
             float s = DeviceDpiScale();
-            Size = new Size((int)Math.Round(300 * s), (int)Math.Round(198 * s));   // room for 2 lines of SQL under a Khmer description
+            // A 300 × 202 card (room for 2 lines of SQL under a Khmer description) and the room for its shadow
+            Size = new Size((int)Math.Round(310 * s), (int)Math.Round(212 * s));
             if (script != null) SplitName(script.Name, out _group, out _title);
             AccessibleRole = AccessibleRole.PushButton;
             AccessibleName = script == null ? Lang.T("Write a new script") : script.Name;
@@ -985,7 +1050,7 @@ namespace NPIC_CARD_APP
         // ===================== Input =====================
 
         protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { _hover = false; _starHover = false; _chipHover = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; _starHover = false; _editHover = false; _chipHover = false; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
         protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
 
@@ -993,6 +1058,7 @@ namespace NPIC_CARD_APP
         {
             _downOnStar = e.Button == MouseButtons.Left && HitStar(e.Location);
             _downOnChip = e.Button == MouseButtons.Left && HitChip(e.Location);
+            _downOnEdit = e.Button == MouseButtons.Left && HitEdit(e.Location);
             Focus();
             base.OnMouseDown(e);
         }
@@ -1004,6 +1070,12 @@ namespace NPIC_CARD_APP
             {
                 _starHover = over;
                 Invalidate(StarRect);
+            }
+            bool onEdit = HitEdit(e.Location);
+            if (onEdit != _editHover)
+            {
+                _editHover = onEdit;
+                Invalidate(EditRect);
             }
             bool onChip = HitChip(e.Location);
             if (onChip != _chipHover)
@@ -1023,6 +1095,12 @@ namespace NPIC_CARD_APP
             {
                 _downOnStar = false;
                 if (HitStar(me.Location) && PinToggled != null) PinToggled(this);
+                return;
+            }
+            if (me != null && _downOnEdit)
+            {
+                _downOnEdit = false;
+                if (HitEdit(me.Location)) EditRequested(this);
                 return;
             }
             if (me != null && _downOnChip)
@@ -1047,6 +1125,11 @@ namespace NPIC_CARD_APP
             {
                 e.SuppressKeyPress = true;
                 OnClick(EventArgs.Empty);
+            }
+            else if (e.KeyCode == Keys.F2 && Script != null && EditRequested != null)
+            {
+                e.SuppressKeyPress = true;
+                EditRequested(this);
             }
             else if (e.KeyCode == Keys.Apps && ContextMenuStrip != null)
             {
@@ -1084,68 +1167,98 @@ namespace NPIC_CARD_APP
 
         // ===================== Drawing =====================
 
+        /// <summary>The back of the SQL box (also behind the "…" where the SQL is cut off).</summary>
+        private static Color CodeBack { get { return Theme.Dark ? Theme.AppBack : Theme.Tile; } }
+
+        /// <summary>Text on a fill of the accent or a topic's strong colour: readable in both themes.</summary>
+        internal static Color InkOnStrong { get { return Theme.Dark ? Color.FromArgb(20, 21, 32) : Color.White; } }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             Theme.HighQuality(g);
             float s = g.DpiX / 96f;
-            var box = new RectangleF(1, 1, Width - 3, Height - 3);
+            Rectangle card = CardBox;
+            var box = new RectangleF(card.X, card.Y, card.Width, card.Height);
+            float radius = 12 * s;
             bool focus = Focused && ShowFocusCues;
-
-            using (GraphicsPath path = Theme.RoundRect(box, 12 * s))
-            {
-                Color back = _dragging ? Theme.AccentSoft : Script == null ? Theme.SurfaceAlt : _hover ? Theme.SurfaceHover : Theme.Surface;
-                using (var fill = new SolidBrush(back))
-                    g.FillPath(fill, path);
-                bool strong = InUse || focus || _dragging;
-                Color edge = strong ? Theme.Accent : _hover ? Theme.AccentOutline : Theme.Border;
-                using (var pen = new Pen(edge, strong ? 2f * s : 1f))
-                {
-                    if (Script == null || _dragging) pen.DashStyle = DashStyle.Dash;
-                    g.DrawPath(pen, path);
-                }
-            }
 
             if (Script == null)
             {
-                PaintNewCard(g, s);
+                PaintNewCard(g, box, radius, s, focus);
                 return;
             }
 
-            int pad = (int)(14 * s);
-            int x = pad, y = pad, w = Width - 2 * pad;
+            // Shadow: soft at rest, deeper while the mouse is over the card or it is being dragged
+            bool lifted = _hover || _dragging;
+            Theme.DrawShadow(g, box, radius, Color.Black, (int)Math.Round((lifted ? 6 : 4) * s),
+                Theme.Dark ? (lifted ? 90 : 55) : (lifted ? 34 : 18), (lifted ? 3f : 1.5f) * s);
 
-            // Top row: topic chip, and "In use" on the right
-            string chip = ChipText;
-            Color[] chipColors = TopicColors(Topic);
-            Rectangle chipBox = ChipRect;   // the same box the clicks are tested against
-            int chipH = chipBox.Height;
-            using (GraphicsPath p = Theme.RoundRect(chipBox, chipH / 2f))
+            // The card, with the topic's colour along its left edge (the inner fill leaves a crescent of it at the corners)
+            Color[] topic = TopicColors(Topic);
+            Color back = _dragging ? Theme.AccentSoft : Theme.Surface;
+            using (GraphicsPath path = Theme.RoundRect(box, radius))
             {
-                using (var b = new SolidBrush(chipColors[1]))
+                using (var b = new SolidBrush(topic[0])) g.FillPath(b, path);
+                var inner = new RectangleF(box.X + 4 * s, box.Y, box.Width - 4 * s, box.Height);
+                using (GraphicsPath p = Theme.RoundRect(inner, radius))
+                using (var b = new SolidBrush(back))
                     g.FillPath(b, p);
-                if (_chipHover)   // clickable: shows only this topic
-                    using (var pen = new Pen(chipColors[0], 1.25f * s))
+                bool strong = InUse || _dragging;
+                Color edge = strong ? Theme.Accent : _hover ? Theme.AccentOutline : Theme.Border;
+                using (var pen = new Pen(edge, strong ? 2f * s : 1f))
+                {
+                    if (_dragging) pen.DashStyle = DashStyle.Dash;
+                    g.DrawPath(pen, path);
+                }
+            }
+            if (focus)
+            {
+                RectangleF ring = box;
+                ring.Inflate(2.5f * s, 2.5f * s);
+                using (GraphicsPath p = Theme.RoundRect(ring, radius + 2.5f * s))
+                using (var pen = new Pen(Color.FromArgb(150, Theme.Accent), 1.5f * s))
+                    g.DrawPath(pen, p);
+            }
+
+            int padL = (int)(18 * s), padR = (int)(14 * s);
+            int x = card.X + padL, w = card.Width - padL - padR;
+
+            // Top row: the topic chip (click = only this topic) and the star
+            Rectangle chipBox = ChipRect;   // the same box the clicks are tested against
+            using (GraphicsPath p = Theme.RoundRect(chipBox, chipBox.Height / 2f))
+            {
+                using (var b = new SolidBrush(topic[1]))
+                    g.FillPath(b, p);
+                if (_chipHover)
+                    using (var pen = new Pen(topic[0], 1.25f * s))
                         g.DrawPath(pen, p);
             }
-            TextRenderer.DrawText(g, chip, ChipFont, chipBox, chipColors[0], Line | TextFormatFlags.HorizontalCenter);
-            Rectangle star = StarRect;
-            if (InUse)
-            {
-                int right = star.Left - (int)(2 * s);
-                TextRenderer.DrawText(g, "✔ " + Lang.T("In use"), ChipFont, new Rectangle(x + w / 2, y, right - (x + w / 2), chipH),
-                    Theme.Accent, Line | TextFormatFlags.Right);
-            }
+            TextRenderer.DrawText(g, ChipText, ChipFont, chipBox, topic[0], Line | TextFormatFlags.HorizontalCenter);
+
             // Star: gold ★ when pinned; an outline ☆ to click while the mouse is over the card (or it has the focus)
+            Rectangle star = StarRect;
             if (Pinned || _hover || focus)
             {
                 if (_starHover)
-                    using (var b = new SolidBrush(Theme.Dark ? Theme.SurfaceAlt : Theme.AppBack))
+                    using (var b = new SolidBrush(Theme.Dark ? Theme.SurfaceHover : Theme.Tile))
                         g.FillEllipse(b, Rectangle.Inflate(star, -(int)(2 * s), -(int)(2 * s)));
                 TextRenderer.DrawText(g, Pinned ? "★" : "☆", StarFont, star, Pinned || _starHover ? StarGold : Theme.TextMuted,
                     TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
-            y += chipH + (int)(8 * s);
+            // ✎ edit, left of the star: while the mouse is over the card or it has the focus
+            if ((_hover || focus) && EditRequested != null)
+            {
+                Rectangle edit = EditRect;
+                if (_editHover)
+                    using (var b = new SolidBrush(Theme.Dark ? Theme.SurfaceHover : Theme.Tile))
+                        g.FillEllipse(b, Rectangle.Inflate(edit, -(int)(2 * s), -(int)(2 * s)));
+                Color ink = _editHover ? Theme.Accent : Theme.TextMuted;
+                if (Theme.IconFamily != null) Theme.DrawIcon(g, Theme.IcoEdit, 14 * s, ink, edit);
+                else TextRenderer.DrawText(g, "✎", StarFont, edit, ink,
+                    TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            }
+            int y = chipBox.Bottom + (int)(10 * s);
 
             // Name
             int titleH = TitleFont.Height + (int)(2 * s);
@@ -1161,37 +1274,94 @@ namespace NPIC_CARD_APP
                     TextFormatFlags.TextBoxControl);
             y += aboutH + (int)(6 * s);
 
+            // Footer: the count on the left; "In use" (or "Use →" under the mouse) on the right
+            int footerH = (int)(24 * s);
+            var footer = new Rectangle(x, card.Bottom - (int)(12 * s) - footerH, w, footerH);
+
             // SQL in colour (2 lines at most) on a soft box
-            int footerH = (int)(20 * s);
-            int codeBottom = Height - pad - footerH - (int)(6 * s);
-            var codeBox = new Rectangle(x, y, w, Math.Max(CodeFont.Height + (int)(10 * s), codeBottom - y));
+            var codeBox = new Rectangle(x, y, w, Math.Max(CodeFont.Height + (int)(10 * s), footer.Top - (int)(8 * s) - y));
             using (GraphicsPath p = Theme.RoundRect(codeBox, 6 * s))
-            using (var b = new SolidBrush(Theme.Dark ? Theme.AppBack : Theme.SurfaceAlt))
+            using (var b = new SolidBrush(CodeBack))
                 g.FillPath(b, p);
             PaintSql(g, Rectangle.Inflate(codeBox, -(int)(8 * s), -(int)(5 * s)), s);
 
-            // Count
-            var countBox = new Rectangle(x, Height - pad - footerH, w, footerH);
-            string count;
-            Color tone;
-            if (NoData) { count = Lang.T("No student list loaded"); tone = Theme.TextMuted; }
-            else if (_count == null) { count = Lang.T("Counting…"); tone = Theme.TextMuted; }
-            else if (_count < 0) { count = "✖ " + Lang.T("Does not fit this data"); tone = Theme.Danger; }
-            else if (_count == 0) { count = Lang.T("No student matches"); tone = Theme.Warning; }
-            else { count = "● " + Lang.F(_count == 1 ? "{0} student" : "{0} students", _count.Value.ToString("N0")); tone = Theme.Success; }
-            TextRenderer.DrawText(g, count, CountFont, countBox, tone, Line);
+            int right = footer.Right;
+            if (InUse)
+            {
+                string text = "✔ " + Lang.T("In use");
+                int pw = TextRenderer.MeasureText(g, text, CountFont, Size.Empty, TextFormatFlags.NoPadding).Width + (int)(20 * s);
+                var pill = new Rectangle(footer.Right - pw, footer.Top, pw, footerH);
+                using (GraphicsPath p = Theme.RoundRect(pill, footerH / 2f))
+                using (var b = new SolidBrush(Theme.Accent))
+                    g.FillPath(b, p);
+                TextRenderer.DrawText(g, text, CountFont, pill, InkOnStrong, Line | TextFormatFlags.HorizontalCenter);
+                right = pill.Left - (int)(8 * s);
+            }
+            else if (_hover || focus)
+            {
+                string text = Lang.T("Use") + "  →";
+                int tw = TextRenderer.MeasureText(g, text, CountFont, Size.Empty, TextFormatFlags.NoPadding).Width;
+                TextRenderer.DrawText(g, text, CountFont, new Rectangle(footer.Right - tw, footer.Top, tw, footerH), Theme.Accent, Line);
+                right = footer.Right - tw - (int)(8 * s);
+            }
+            PaintCount(g, new Rectangle(footer.Left, footer.Top, Math.Max(0, right - footer.Left), footerH), s);
         }
 
-        private void PaintNewCard(Graphics g, float s)
+        /// <summary>How many students the script keeps, as a soft badge in the colour of the result.</summary>
+        private void PaintCount(Graphics g, Rectangle area, float s)
         {
-            int mid = Height / 2;
-            TextRenderer.DrawText(g, "+", PlusFont, new Rectangle(0, mid - (int)(48 * s), Width, (int)(44 * s)), Theme.Accent,
-                Line | TextFormatFlags.HorizontalCenter);
-            TextRenderer.DrawText(g, Lang.T("Write a new script"), TitleFont, new Rectangle(0, mid, Width, TitleFont.Height + 4), Theme.Accent,
-                Line | TextFormatFlags.HorizontalCenter);
-            TextRenderer.DrawText(g, Lang.T("Opens the SQL editor"), TextFont,
-                new Rectangle(0, mid + TitleFont.Height + (int)(6 * s), Width, TextFont.Height + 4), Theme.TextSoft,
-                Line | TextFormatFlags.HorizontalCenter);
+            string text;
+            Color tone;
+            bool dot = true;
+            if (NoData) { text = Lang.T("No student list loaded"); tone = Theme.TextMuted; dot = false; }
+            else if (_count == null) { text = Lang.T("Counting…"); tone = Theme.TextMuted; dot = false; }
+            else if (_count < 0) { text = Lang.T("Does not fit this data"); tone = Theme.Danger; }
+            else if (_count == 0) { text = Lang.T("No student matches"); tone = Theme.Warning; }
+            else { text = Lang.F(_count == 1 ? "{0} student" : "{0} students", _count.Value.ToString("N0")); tone = Theme.Success; }
+
+            int padX = (int)(10 * s), dotD = (int)Math.Round(7 * s), dotGap = (int)(6 * s);
+            int lead = padX + (dot ? dotD + dotGap : 0);
+            int tw = TextRenderer.MeasureText(g, text, CountFont, Size.Empty, TextFormatFlags.NoPadding).Width;
+            var pill = new Rectangle(area.Left, area.Top, Math.Min(area.Width, lead + tw + padX), area.Height);
+            if (pill.Width <= lead) return;
+            Color fill = dot ? AccentPalette.Mix(Theme.Surface, tone, Theme.Dark ? 0.2 : 0.11) : (Theme.Dark ? Theme.SurfaceHover : Theme.Tile);
+            using (GraphicsPath p = Theme.RoundRect(pill, pill.Height / 2f))
+            using (var b = new SolidBrush(fill))
+                g.FillPath(b, p);
+            if (dot)
+                using (var b = new SolidBrush(tone))
+                    g.FillEllipse(b, pill.Left + padX, pill.Top + (pill.Height - dotD) / 2f, dotD, dotD);
+            TextRenderer.DrawText(g, text, CountFont, new Rectangle(pill.Left + lead, pill.Top, pill.Width - lead - padX / 2, pill.Height),
+                tone, Line);
+        }
+
+        /// <summary>The dashed "+ Write a new script" card: no shadow, a round + that fills with the accent under the mouse.</summary>
+        private void PaintNewCard(Graphics g, RectangleF box, float radius, float s, bool focus)
+        {
+            bool hot = _hover || focus;
+            using (GraphicsPath path = Theme.RoundRect(box, radius))
+            {
+                if (hot)
+                    using (var b = new SolidBrush(Theme.AccentSoft))
+                        g.FillPath(b, path);
+                using (var pen = new Pen(hot ? Theme.Accent : Theme.AccentOutline, 1.5f * s) { DashPattern = new[] { 4f, 3f } })
+                    g.DrawPath(pen, path);
+            }
+
+            float d = 48 * s;
+            float mid = box.Top + box.Height / 2f;
+            var circle = new RectangleF(box.Left + (box.Width - d) / 2f, mid - d - 4 * s, d, d);
+            using (var b = new SolidBrush(hot ? Theme.Accent : Theme.AccentSoft))
+                g.FillEllipse(b, circle);
+            Color plus = hot ? InkOnStrong : Theme.Accent;
+            if (Theme.IconFamily != null) Theme.DrawIcon(g, "", 20 * s, plus, circle);   // Add
+            else TextRenderer.DrawText(g, "+", PlusFont, Rectangle.Round(circle), plus, Line | TextFormatFlags.HorizontalCenter);
+
+            int top = (int)(mid + 10 * s);
+            var row = new Rectangle((int)box.Left, top, (int)box.Width, TitleFont.Height + 4);
+            TextRenderer.DrawText(g, Lang.T("Write a new script"), TitleFont, row, Theme.Accent, Line | TextFormatFlags.HorizontalCenter);
+            row = new Rectangle(row.Left, row.Bottom + (int)(2 * s), row.Width, TextFont.Height + 4);
+            TextRenderer.DrawText(g, Lang.T("Opens the SQL editor"), TextFont, row, Theme.TextSoft, Line | TextFormatFlags.HorizontalCenter);
         }
 
         /// <summary>The SQL (comments left out, on one line) in its colours, wrapped between words, "…" when it does not fit.</summary>
@@ -1230,7 +1400,7 @@ namespace NPIC_CARD_APP
                         {
                             // No room for more: "…" at the end of the last line
                             int ex = Math.Min(x, area.Width - ellipsis);
-                            using (var cover = new SolidBrush(Theme.Dark ? Theme.AppBack : Theme.SurfaceAlt))
+                            using (var cover = new SolidBrush(CodeBack))
                                 g.FillRectangle(cover, area.Left + ex, area.Top + line * lineH, area.Width - ex, lineH);
                             TextRenderer.DrawText(g, "…", CodeFont, new Point(area.Left + ex, area.Top + line * lineH), Theme.TextMuted, flags);
                             return;
@@ -1252,8 +1422,8 @@ namespace NPIC_CARD_APP
     }
 
     /// <summary>
-    /// One topic of the filter row above the cards: "Print  4" as a pill in the topic's colours, filled when selected.
-    /// Click, Space or Enter toggles it.
+    /// One topic of the filter row above the cards: an outlined pill "● Print  4" (dot in the topic's colour, the number
+    /// in a small badge); selected, it takes the topic's soft fill and strong edge. Click, Space or Enter toggles it.
     /// </summary>
     internal sealed class TopicChip : Control
     {
@@ -1262,9 +1432,11 @@ namespace NPIC_CARD_APP
 
         private readonly string _text, _count;
         private readonly Color _fore, _back;
+        private readonly bool _dot;
         private bool _hover, _selected;
 
-        public TopicChip(string key, string text, int count, Color fore, Color back)
+        /// <param name="dot">A dot in the topic's colour before the text (topics; not All or ★ Pinned).</param>
+        public TopicChip(string key, string text, int count, Color fore, Color back, bool dot)
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                      ControlStyles.ResizeRedraw | ControlStyles.Selectable | ControlStyles.SupportsTransparentBackColor, true);
@@ -1273,6 +1445,7 @@ namespace NPIC_CARD_APP
             _count = count < 0 ? "" : count.ToString("N0");
             _fore = fore;
             _back = back;
+            _dot = dot;
             BackColor = Color.Transparent;
             Cursor = Cursors.Hand;
             TabStop = true;
@@ -1281,9 +1454,8 @@ namespace NPIC_CARD_APP
 
             float s;
             using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) s = g.DpiX / 96f;
-            int w = TextRenderer.MeasureText(text, ChipFont, Size.Empty, TextFormatFlags.NoPadding).Width +
-                    (_count.Length > 0 ? TextRenderer.MeasureText(_count, CountFont, Size.Empty, TextFormatFlags.NoPadding).Width + (int)(7 * s) : 0);
-            Size = new Size(w + (int)(24 * s), (int)(26 * s));
+            ChipParts parts = Measure(s);
+            Size = new Size(parts.Width, (int)(30 * s));
             Margin = new Padding(0, 0, (int)(6 * s), (int)(6 * s));
         }
 
@@ -1324,29 +1496,77 @@ namespace NPIC_CARD_APP
             }
         }
 
+        /// <summary>Where the parts of the chip go, left to right (worked out the same for its size and its paint).</summary>
+        private struct ChipParts
+        {
+            public int Dot, Text, TextWidth, Badge, BadgeWidth, Width;
+        }
+
+        private ChipParts Measure(float s)
+        {
+            var l = new ChipParts();
+            int x = (int)((_dot ? 11 : 13) * s);
+            if (_dot)
+            {
+                l.Dot = x;
+                x += (int)(7 * s) + (int)(7 * s);
+            }
+            l.Text = x;
+            l.TextWidth = TextRenderer.MeasureText(_text, ChipFont, Size.Empty, TextFormatFlags.NoPadding).Width;
+            x += l.TextWidth;
+            if (_count.Length > 0)
+            {
+                x += (int)(8 * s);
+                l.Badge = x;
+                l.BadgeWidth = Math.Max((int)(20 * s),
+                    TextRenderer.MeasureText(_count, CountFont, Size.Empty, TextFormatFlags.NoPadding).Width + (int)(12 * s));
+                x += l.BadgeWidth + (int)(5 * s);
+            }
+            else x += (int)(13 * s);
+            l.Width = x;
+            return l;
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             Theme.HighQuality(g);
             float s = g.DpiX / 96f;
-            var box = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            // Selected: filled with the topic's strong colour; text in the opposite tone so it stays readable in both themes
-            Color fill = _selected ? _fore : _back;
-            Color text = _selected ? (Theme.Dark ? Color.FromArgb(20, 21, 32) : Color.White) : _fore;
+            bool focus = Focused && ShowFocusCues;
+            ChipParts l = Measure(s);
+            var box = new RectangleF(1f, 1f, Width - 2.5f, Height - 2.5f);
+
+            // Unselected: plain outlined pill · selected: the topic's soft fill and its strong colour as the edge
+            Color fill = _selected ? _back : _hover ? Theme.SurfaceHover : Theme.Surface;
+            Color edge = _selected || focus ? _fore : _hover ? AccentPalette.Mix(Theme.Border, _fore, 0.5) : Theme.Border;
+            float width = (focus ? 2f : _selected ? 1.5f : 1f) * s;
             using (GraphicsPath p = Theme.RoundRect(box, box.Height / 2f))
             {
                 using (var b = new SolidBrush(fill)) g.FillPath(b, p);
-                if (_hover || (Focused && ShowFocusCues))
-                    using (var pen = new Pen(_fore, (Focused && ShowFocusCues ? 2f : 1.25f) * s)) g.DrawPath(pen, p);
+                using (var pen = new Pen(edge, width)) g.DrawPath(pen, p);
             }
+
             const TextFormatFlags flags = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine |
                                           TextFormatFlags.VerticalCenter;
-            int x = (int)(12 * s);
-            int tw = TextRenderer.MeasureText(g, _text, ChipFont, Size.Empty, TextFormatFlags.NoPadding).Width;
-            TextRenderer.DrawText(g, _text, ChipFont, new Rectangle(x, 0, tw + 2, Height), text, flags);
+            if (_dot)
+            {
+                float d = 7 * s;
+                using (var b = new SolidBrush(_fore))
+                    g.FillEllipse(b, l.Dot, (Height - d) / 2f, d, d);
+            }
+            TextRenderer.DrawText(g, _text, ChipFont, new Rectangle(l.Text, 0, l.TextWidth + 2, Height),
+                _selected ? _fore : Theme.TextMain, flags);
             if (_count.Length > 0)
-                TextRenderer.DrawText(g, _count, CountFont, new Rectangle(x + tw + (int)(7 * s), 0, Width - x - tw, Height),
-                    Color.FromArgb(_selected ? 210 : 170, text), flags);
+            {
+                float bh = 18 * s;
+                var badge = new RectangleF(l.Badge, (Height - bh) / 2f, l.BadgeWidth, bh);
+                Color badgeBack = _selected ? _fore : Theme.Dark ? Theme.SurfaceHover : Theme.Tile;
+                using (GraphicsPath p = Theme.RoundRect(badge, bh / 2f))
+                using (var b = new SolidBrush(badgeBack))
+                    g.FillPath(b, p);
+                TextRenderer.DrawText(g, _count, CountFont, Rectangle.Round(badge), _selected ? ScriptCard.InkOnStrong : Theme.TextSoft,
+                    flags | TextFormatFlags.HorizontalCenter);
+            }
         }
     }
 }

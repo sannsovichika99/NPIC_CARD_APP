@@ -186,6 +186,9 @@
     <Compile Include="PdfSqlFilterForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="ScriptEditForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="ScriptGalleryForm.cs">
       <SubType>Form</SubType>
     </Compile>
