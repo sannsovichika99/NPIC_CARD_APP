@@ -55,7 +55,7 @@ namespace NPIC_CARD_APP
             PhotoDropPlan plan = null;
             string[] files = ReadFileDrop(data);
             string name;
-            if (files != null && files.Length > 0) plan = MakeDropPlan(files, false);
+            if (files != null && files.Length > 0) plan = MakeDropPlan(files, false, false);
             else if (HasPictureData(data, out name)) plan = MakePictureDataPlan(name, false);
 
             if (plan == null || plan.NoPhotos)

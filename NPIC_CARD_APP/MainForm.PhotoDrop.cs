@@ -17,6 +17,7 @@ namespace NPIC_CARD_APP
     /// <item>several photos: each is saved for the student named by its file name, as Upload Photos › Many Photos does;</item>
     /// <item>a picture with no file behind it (an image dragged from a browser, a screenshot tool, Word…): treated as one
     /// photo, see <see cref="SavePictureData"/>.</item>
+    /// <item>Excel / CSV files: the student list is loaded from them (MainForm.StudentDrop.cs).</item>
     /// </list>
     /// Ctrl+V pastes a copied photo the same way (MainForm.PhotoPaste.cs).
     /// A dropped photo is saved exactly as it is: no clothes are added automatically and Edit Photo is not offered.
@@ -40,6 +41,8 @@ namespace NPIC_CARD_APP
             public string[] Files;
             public bool Ok, Many, Original;
             public bool NoPhotos;      // only files that are not photos
+            public bool StudentFiles;  // Excel / CSV student lists: the drop loads them (MainForm.StudentDrop.cs)
+            public string Glyph;       // the overlay's icon; null = upload
             public bool FromData;      // a picture with no file: Files is filled in once it is saved (see SavePictureData)
             public string DataName;    // its file name when the source gives one (a browser does), else null
             public Student Student;
@@ -113,6 +116,7 @@ namespace NPIC_CARD_APP
         private void RunPhotoPlan(PhotoDropPlan plan)
         {
             if (IsDisposed) return;
+            if (plan.StudentFiles) { ImportDroppedStudentFiles(plan.Files); return; }
             if (plan.Many) { UploadPhotoFiles(plan.Files, true); return; }
             if (plan.Student != CurrentStudent() && _students.Contains(plan.Student)) SelectStudent(plan.Student);
             if (plan.Original) UploadOriginalFile(plan.Student, plan.Files[0], true);
@@ -148,17 +152,26 @@ namespace NPIC_CARD_APP
             catch (System.Runtime.InteropServices.ExternalException) { return null; }
         }
 
-        private PhotoDropPlan MakeDropPlan(string[] files, bool shift)
+        /// <param name="studentLists">false (Ctrl+V paste): Excel / CSV files are ignored, only photos count.</param>
+        private PhotoDropPlan MakeDropPlan(string[] files, bool shift, bool studentLists = true)
         {
             var plan = new PhotoDropPlan { Files = files };
             if (_photoUploadBusy) return BusyPlan(plan);
             string[] photos = files.Where(f => UploadExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()) && File.Exists(f))
                                    .ToArray();
+            string[] lists = studentLists ? StudentListFiles(files) : new string[0];   // MainForm.StudentDrop.cs
+            if (lists.Length > 0 && photos.Length > 0)
+            {
+                plan.Title = Lang.T("Drop photos and student lists separately");
+                plan.Detail = Lang.T("Excel / CSV files import students; .jpg, .png or .bmp files upload photos");
+                return plan;
+            }
+            if (lists.Length > 0) return PlanStudentFiles(plan, lists);
             if (photos.Length == 0)
             {
                 plan.NoPhotos = true;
-                plan.Title = Lang.T("Only photos can be dropped here");
-                plan.Detail = Lang.T(".jpg, .png or .bmp files");
+                plan.Title = Lang.T("Only photos or student lists can be dropped here");
+                plan.Detail = Lang.T(".jpg, .png or .bmp photos · .xlsx or .csv student lists");
                 return plan;
             }
             if (photos.Length > 1)
@@ -220,11 +233,11 @@ namespace NPIC_CARD_APP
             {
                 _dropOverlay.Bounds = ClientRectangle;
                 _dropOverlay.TakeSnapshot(this);
-                _dropOverlay.SetMessage(plan.Ok, plan.Title, plan.Detail);
+                _dropOverlay.SetMessage(plan.Ok, plan.Title, plan.Detail, plan.Glyph);
                 _dropOverlay.BringToFront();
                 _dropOverlay.Visible = true;
             }
-            else _dropOverlay.SetMessage(plan.Ok, plan.Title, plan.Detail);
+            else _dropOverlay.SetMessage(plan.Ok, plan.Title, plan.Detail, plan.Glyph);
             _dropOverlay.FadeIn();
         }
 
@@ -260,6 +273,7 @@ namespace NPIC_CARD_APP
             private Bitmap _dimmed;     // the same, dimmed: what a fully shown overlay draws behind the zone
             private bool _ok;
             private string _title, _detail;
+            private string _glyph = Theme.IcoUpload;
 
             private readonly Timer _timer = new Timer { Interval = 15 };
             private readonly System.Diagnostics.Stopwatch _clock = new System.Diagnostics.Stopwatch();
@@ -278,10 +292,12 @@ namespace NPIC_CARD_APP
                 _timer.Tick += (s, e) => Step();
             }
 
-            public void SetMessage(bool ok, string title, string detail)
+            public void SetMessage(bool ok, string title, string detail, string glyph)
             {
-                if (ok == _ok && title == _title && detail == _detail) return;
+                glyph = glyph ?? Theme.IcoUpload;
+                if (ok == _ok && title == _title && detail == _detail && glyph == _glyph) return;
                 _ok = ok;
+                _glyph = glyph;
                 _title = title;
                 _detail = detail;
                 Invalidate(Rectangle.Ceiling(Zone()));   // the dimmed window around it stays as it is
@@ -399,7 +415,7 @@ namespace NPIC_CARD_APP
 
                 float mid = zone.Top + zone.Height / 2;
                 float icon = 64 * k;
-                Theme.DrawIcon(g, Theme.IcoUpload, icon * 0.8f, Color.FromArgb((int)(255 * a), tone),
+                Theme.DrawIcon(g, _glyph, icon * 0.8f, Color.FromArgb((int)(255 * a), tone),
                     new RectangleF(zone.Left, mid - icon - 28 * k, zone.Width, icon));
                 var line = new RectangleF(zone.Left + 24 * k, mid - 12 * k, zone.Width - 48 * k, 40 * k);
                 Theme.DrawText(g, _title, Theme.Greeting, Color.FromArgb((int)(255 * a), Theme.TextMain), line, StringAlignment.Center);
