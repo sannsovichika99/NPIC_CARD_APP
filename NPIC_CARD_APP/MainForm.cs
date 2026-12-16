@@ -60,6 +60,7 @@ namespace NPIC_CARD_APP
         private readonly GlobalDataFilter _dataFilter;
         private Control _dataBar;                              // strip under the search while the SQL data filter is on
         private Label _lblDataFilter;
+        private string _filterNameSql, _filterName;            // saved script whose SQL is the filter (looked up once per SQL)
         private ToolStripMenuItem _miDataFilter;
 
         /// <summary>Student whose card is previewed; null until one is picked (the preview stays empty until then).</summary>
@@ -2310,6 +2311,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void ReapplyDataFilter(bool refresh)
         {
+            _filterNameSql = null;   // the SQL (or a script's name) may have changed: look the name up again
             if (refresh) _dataFilter.Refresh();
             _students = _dataFilter.Apply(_loaded);
             RefreshDashboard();
@@ -2324,6 +2326,28 @@ namespace NPIC_CARD_APP
             else SetStatus(string.Format("SQL data filter off: all {0} students are used.", _loaded.Count));
         }
 
+        /// <summary>
+        /// Name of the saved script whose SQL is the data filter, for the bar's label; null when the SQL is not a saved
+        /// script (the label then shows the SQL). Kept until the SQL changes, so typing in the search reads no files.
+        /// </summary>
+        private string DataFilterName()
+        {
+            string sql = SqlScript.Normalize(_dataFilter.Sql);
+            if (_filterNameSql == sql) return _filterName;
+            _filterNameSql = sql;
+            _filterName = null;
+            try
+            {
+                SqlScript match = SqlScriptStore.List().FirstOrDefault(x => SqlScript.Normalize(x.Sql) == sql);
+                if (match != null) _filterName = match.Name;
+            }
+            catch (Exception)
+            {
+                // scripts folder unreadable: show the SQL instead
+            }
+            return _filterName;
+        }
+
         /// <summary>Shows / hides the bar under the search and ticks the Data menu command.</summary>
         private void UpdateDataFilterBar()
         {
@@ -2334,10 +2358,10 @@ namespace NPIC_CARD_APP
                 bool error = _dataFilter.Error != null;
                 _lblDataFilter.Text = error
                     ? Lang.F("SQL data filter error: {0}", _dataFilter.Error.Replace("\n", "  "))
-                    : Lang.F("SQL data filter: {0} of {1} students · {2}", _students.Count.ToString("N0"), _loaded.Count.ToString("N0"),
-                             _dataFilter.Short());
+                    : DataFilterName() ?? _dataFilter.Short();
                 _lblDataFilter.ForeColor = error ? Danger : Accent;
-                _tip.SetTip(_lblDataFilter, _dataFilter.Sql + "\n\n" + "Click to change the SQL data filter (Ctrl+Shift+Q)");
+                _tip.SetTip(_lblDataFilter, Lang.F("{0} of {1} students", _students.Count.ToString("N0"), _loaded.Count.ToString("N0"))
+                    + "\n\n" + _dataFilter.Sql + "\n\n" + "Click to change the SQL data filter (Ctrl+Shift+Q)");
                 _dataBar.Invalidate();
             }
             if (_dataBar.Visible != show) _dataBar.Visible = show;
