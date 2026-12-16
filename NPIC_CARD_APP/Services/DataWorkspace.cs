@@ -241,10 +241,6 @@ namespace NPIC_CARD_APP.Services
             s.ExcelFolder = "";
             s.RfidCsvPath = "";
             s.DataFilterOn = false;
-            // A default bot folder belongs to its workspace: the new one gets its own (a folder chosen elsewhere is kept).
-            if (AppSettings.SameFolderPath(s.TelegramBotFolder, Path.Combine(source, "TelegramBot")) ||
-                AppSettings.IsDefaultTelegramBotFolder(s.TelegramBotFolder))
-                s.TelegramBotFolder = "";
             AppSettings.WriteFile(newSettings, s);
         }
 

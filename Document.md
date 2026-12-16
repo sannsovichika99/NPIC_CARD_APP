@@ -16,6 +16,7 @@ This version adds the card start date and end date to the Student list with RFID
 * Scan & Send Photo is removed, with its QR code window and phone web page. The Mobile App link no longer answers /upload or upload-only QR codes. Use the Card Studio phone app (Mobile App…), Upload Photos or drag and drop to add photos
 * Student list with RFID: the header is always in English, whatever the language of Card Studio: RFID, NPIC-ID, Name(Khmer), Name(English), Gender, DOB, StartDate, EndDate
 * Student list with RFID: the sheet is always named Students, and Gender is always Male or Female. A gender that is neither is copied as it is in the list
+* Folders…: the Telegram bot folder row is removed, and Use Default is now for the Photo folder only. The setting is no longer saved, and the TelegramBot folder in the app data folder is no longer created. A TelegramBot folder already there is left as it is
 
 ## Known issue
 * Refresh All Data shows a load error from the web API, Google Sheets or SQL Server in the status bar only. A CSV / Excel file that cannot be read shows a message box

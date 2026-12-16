@@ -14,10 +14,10 @@ namespace NPIC_CARD_APP
 {
     /// <summary>
     /// "Folders" page: every folder the app reads from or writes to (photos, photo backups, OneDrive, app data,
-    /// QR logos, card images, program folder, folders of the signature and the last student file, the Telegram bot),
+    /// QR logos, card images, program folder, folders of the signature and the last student file),
     /// with its status and what is inside.
-    ///   Open (Enter / double-click) = show in Explorer     Change… = choose another Photo Folder / Telegram bot folder
-    ///   Use Default = Photo Folder back to %AppData%\NPIC_CARD_APP\Photos, Telegram bot folder to ...\TelegramBot
+    ///   Open (Enter / double-click) = show in Explorer     Change… = choose another Photo Folder
+    ///   Use Default = Photo Folder back to %AppData%\NPIC_CARD_APP\Photos
     ///   Create = make a missing folder                     Copy Path (Ctrl+C)     Refresh (F5)
     /// Nothing is ever deleted from here. When the Photo Folder changes, <see cref="PhotoFolderChanged"/> tells the
     /// main window to save the settings and redraw the card; <see cref="SettingsChanged"/> = any folder setting changed.
@@ -40,7 +40,7 @@ namespace NPIC_CARD_APP
         private enum FolderState { Ok, Missing, NotSet, NotCreated, Online }
 
         /// <summary>What Change… does for a row.</summary>
-        private enum ChangeKind { None, PhotoFolder, TelegramBot }
+        private enum ChangeKind { None, PhotoFolder }
 
         /// <summary>One folder of the list.</summary>
         private sealed class Entry
@@ -107,7 +107,7 @@ namespace NPIC_CARD_APP
             var tip = new ToolTip();
             tip.SetTip(_btnOpen, "Open the selected folder in Windows Explorer (Enter or double-click)");
             tip.SetTip(_btnChange, "Choose another folder for the selected row");
-            tip.SetTip(_btnDefault, "Use the default folder of the selected row (Photo folder or Telegram bot folder) in the app data folder:\n" +
+            tip.SetTip(_btnDefault, "Use the default Photo folder in the app data folder:\n" +
                 Path.GetDirectoryName(AppSettings.FilePath));
             tip.SetTip(_btnCreate, "Create the selected folder if it does not exist");
             tip.SetTip(_btnCopy, "Copy the folder path to the clipboard (Ctrl+C)");
@@ -331,11 +331,6 @@ namespace NPIC_CARD_APP
         {
             Entry x = Selected;
             if (x == null || x.Change == ChangeKind.None) return;
-            if (x.Change == ChangeKind.TelegramBot)
-            {
-                ChangeTelegramBotFolder();
-                return;
-            }
 
             using (var dlg = new FolderBrowserDialog
             {
@@ -353,42 +348,20 @@ namespace NPIC_CARD_APP
             Reload();
         }
 
-        /// <summary>Change… on the Telegram bot row: the folder the bot runs from (the card app only lists it here).</summary>
-        private void ChangeTelegramBotFolder()
-        {
-            string current = (_settings.TelegramBotFolder ?? "").Trim();
-            using (var dlg = new FolderBrowserDialog
-            {
-                Description = Lang.T("Folder of the Telegram bot (its program, uploads and data)"),
-                SelectedPath = Directory.Exists(current) ? current : "",
-                ShowNewFolderButton = true
-            })
-            {
-                if (dlg.ShowDialog(this) != DialogResult.OK) return;
-                if (string.Equals(dlg.SelectedPath, current, StringComparison.OrdinalIgnoreCase)) return;
-                _settings.TelegramBotFolder = dlg.SelectedPath;
-                SettingsChanged = true;
-            }
-            Reload();
-        }
-
         /// <summary>The setting of the row is its default folder.</summary>
         private bool IsDefault(ChangeKind kind)
         {
-            return kind == ChangeKind.PhotoFolder ? AppSettings.IsDefaultPhotoFolder(_settings.PhotoFolder)
-                : kind == ChangeKind.TelegramBot && AppSettings.IsDefaultTelegramBotFolder(_settings.TelegramBotFolder);
+            return kind == ChangeKind.PhotoFolder && AppSettings.IsDefaultPhotoFolder(_settings.PhotoFolder);
         }
 
         /// <summary>
-        /// Use Default: Photo Folder back to %AppData%\NPIC_CARD_APP\Photos, Telegram bot folder back to ...\TelegramBot
-        /// (created if missing). Files are not moved.
+        /// Use Default: Photo Folder back to %AppData%\NPIC_CARD_APP\Photos (created if missing). Files are not moved.
         /// </summary>
         private void UseDefaultFolder()
         {
             Entry x = Selected;
-            if (x == null || x.Change == ChangeKind.None) return;
-            bool photos = x.Change == ChangeKind.PhotoFolder;
-            string folder = photos ? AppSettings.DefaultPhotoFolder : AppSettings.DefaultTelegramBotFolder;
+            if (x == null || x.Change != ChangeKind.PhotoFolder) return;
+            string folder = AppSettings.DefaultPhotoFolder;
             try
             {
                 Directory.CreateDirectory(folder);
@@ -401,13 +374,8 @@ namespace NPIC_CARD_APP
             }
             if (!IsDefault(x.Change))
             {
-                if (photos)
-                {
-                    _settings.PhotoFolder = folder;
-                    PhotoFolderChanged = true;
-                }
-                else _settings.TelegramBotFolder = folder;
-                SettingsChanged = true;
+                _settings.PhotoFolder = folder;
+                PhotoFolderChanged = SettingsChanged = true;
             }
             Reload();
         }
@@ -564,17 +532,6 @@ namespace NPIC_CARD_APP
                 rfid.ChangeHint = "Change it on the RFID tab → Change….";
                 list.Add(rfid);
             }
-
-            // ---- Telegram bot ----
-            bool botDefault = AppSettings.IsDefaultTelegramBotFolder(s.TelegramBotFolder);
-            Entry bot = Make("Telegram bot", "Telegram bot folder", (s.TelegramBotFolder ?? "").Trim(),
-                "Folder of the Telegram bot: its program, the files students send it and its data. " +
-                "Default: the TelegramBot folder in the app data folder.", false, botDefault);
-            bot.Change = ChangeKind.TelegramBot;
-            if (bot.State == FolderState.Missing && !botDefault) bot.Warn = true;   // chosen, now gone (moved, or a drive not connected)
-            if (bot.State == FolderState.Ok && botDefault) bot.Contents = Lang.T("Default") + "  ·  " + bot.Contents;
-            bot.ChangeHint = "Choose another with Change…, or go back with Use Default.";
-            list.Add(bot);
 
             // Shown in the app's language (names are only compared with names from this same list).
             foreach (Entry x in list)

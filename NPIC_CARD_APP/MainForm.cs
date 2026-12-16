@@ -4312,7 +4312,7 @@ namespace NPIC_CARD_APP
                 photoFolderChanged = form.PhotoFolderChanged;
                 settingsChanged = form.SettingsChanged;
             }
-            if (settingsChanged) SaveSettings(false);   // e.g. the Telegram bot folder
+            if (settingsChanged) SaveSettings(false);
             if (!photoFolderChanged) return;
             UpdatePreview();
             SetStatus("Photo folder: " + _settings.PhotoFolder);

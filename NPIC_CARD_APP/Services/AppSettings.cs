@@ -160,13 +160,6 @@ namespace NPIC_CARD_APP.Services
 
         private static readonly byte[] DriveKeyEntropy = Encoding.UTF8.GetBytes("NPIC_CARD_APP.DriveApiKey");
 
-        // ---- Folders page ----
-        /// <summary>
-        /// Folder of the Telegram bot (its program, uploads and data), chosen on the Folders page.
-        /// Empty (older settings) = <see cref="DefaultTelegramBotFolder"/>, set on load.
-        /// </summary>
-        public string TelegramBotFolder { get; set; }
-
         // ---- Edit Photo: clothes put over the photo (PhotoEditorForm) ----
         /// <summary>File name (in <see cref="ClothesFolder"/>) of the clothes last used on Edit Photo; empty = none.</summary>
         public string PhotoClothes { get; set; }
@@ -524,7 +517,6 @@ namespace NPIC_CARD_APP.Services
             DriveFolderUrl = "";
             DriveApiKeyProtected = "";
             OneDriveFolder = "";
-            TelegramBotFolder = DefaultTelegramBotFolder;
             OneDriveClientId = "";
             OneDriveAccount = "";
             OneDriveRefreshTokenProtected = "";
@@ -613,12 +605,6 @@ namespace NPIC_CARD_APP.Services
             get { return Path.Combine(Path.GetDirectoryName(FilePath), "Clothes"); }
         }
 
-        /// <summary>%AppData%\NPIC_CARD_APP\TelegramBot — the Telegram bot folder until another one is chosen.</summary>
-        public static string DefaultTelegramBotFolder
-        {
-            get { return Path.Combine(Path.GetDirectoryName(FilePath), "TelegramBot"); }
-        }
-
         /// <summary>True when <paramref name="folder"/> is <see cref="DefaultPhotoFolder"/> (case and trailing \ ignored).</summary>
         public static bool IsDefaultPhotoFolder(string folder) { return SameFolderPath(folder, DefaultPhotoFolder); }
 
@@ -628,9 +614,6 @@ namespace NPIC_CARD_APP.Services
         /// <summary>True when <paramref name="folder"/> is <see cref="DefaultExcelFolder"/> (case and trailing \ ignored).</summary>
         public static bool IsDefaultExcelFolder(string folder) { return SameFolderPath(folder, DefaultExcelFolder); }
 
-        /// <summary>True when <paramref name="folder"/> is <see cref="DefaultTelegramBotFolder"/> (case and trailing \ ignored).</summary>
-        public static bool IsDefaultTelegramBotFolder(string folder) { return SameFolderPath(folder, DefaultTelegramBotFolder); }
-
         /// <summary>Same folder, ignoring case, spaces around and a trailing \; false when either is empty.</summary>
         public static bool SameFolderPath(string a, string b)
         {
@@ -639,7 +622,7 @@ namespace NPIC_CARD_APP.Services
         }
 
         /// <summary>
-        /// No Photo Folder / CSV folder / Excel folder / Telegram bot folder set (first run, older settings file, imported file) = the default folder
+        /// No Photo Folder / CSV folder / Excel folder set (first run, older settings file, imported file) = the default folder
         /// in %AppData%\NPIC_CARD_APP. A default folder is created when missing, so files can go into it straight away.
         /// </summary>
         private void ApplyFolderDefaults()
@@ -647,11 +630,9 @@ namespace NPIC_CARD_APP.Services
             if (string.IsNullOrWhiteSpace(PhotoFolder)) PhotoFolder = DefaultPhotoFolder;
             if (string.IsNullOrWhiteSpace(CsvFolder)) CsvFolder = DefaultCsvFolder;
             if (string.IsNullOrWhiteSpace(ExcelFolder)) ExcelFolder = DefaultExcelFolder;
-            if (string.IsNullOrWhiteSpace(TelegramBotFolder)) TelegramBotFolder = DefaultTelegramBotFolder;
             if (IsDefaultPhotoFolder(PhotoFolder)) TryCreate(PhotoFolder);
             if (IsDefaultCsvFolder(CsvFolder)) TryCreate(CsvFolder);
             if (IsDefaultExcelFolder(ExcelFolder)) TryCreate(ExcelFolder);
-            if (IsDefaultTelegramBotFolder(TelegramBotFolder)) TryCreate(TelegramBotFolder);
         }
 
         /// <summary>Creates <paramref name="folder"/>; false (no error) when Windows refuses — the Folders page shows it as missing.</summary>
@@ -716,7 +697,6 @@ namespace NPIC_CARD_APP.Services
             if (IsDefaultPhotoFolder(copy.PhotoFolder)) copy.PhotoFolder = "";
             if (IsDefaultCsvFolder(copy.CsvFolder)) copy.CsvFolder = "";
             if (IsDefaultExcelFolder(copy.ExcelFolder)) copy.ExcelFolder = "";
-            if (IsDefaultTelegramBotFolder(copy.TelegramBotFolder)) copy.TelegramBotFolder = "";
             WriteTo(path, copy);
         }
 
