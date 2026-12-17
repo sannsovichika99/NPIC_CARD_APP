@@ -15,6 +15,11 @@ This version adds Find Student, a search popup that opens with the / key anywher
 * SQL filter window: Save (Ctrl+S) saves the changes to the script being edited, without asking for a name. "Editing: name" above the SQL shows which script that is, with "changed, not saved" after a change. New SQL shows "New script (not saved)", and Save then works as Save as…
 * SQL filter window: before changes would be lost (closing the window or opening another script), Card Studio asks to save the changes to the script, or to save new SQL as a script. Yes saves, No drops the changes, Cancel stays in the window
 * SQL Data Filter bar (under the search in the main window): shows the name of the saved script when the filter is the SQL of a saved script, or the SQL when it is not. The number of students shown and the full SQL are in the tip
+* Telegram menu (new, between Report and App): Group Message Reader… (Ctrl+Shift+Y), Connect / Disconnect and Open Messages File
+* Group Message Reader: reads new text messages and photo / video / document captions from the Telegram groups and supergroups the bot is in, forum topics included, and saves them to messages.json in the Telegram folder of the data folder (one folder per data prefix). The page shows the status, the bot's @username and the saved messages, newest first, with the group, topic and sender. Search with Ctrl+F; double-click or Ctrl+C copies a message
+* Group Message Reader: an edited message updates its saved record instead of adding a new one. Stickers, joins and leaves, private chats and photos without a caption are not saved
+* Group Message Reader: the bot token is checked with Telegram before it is kept, is saved encrypted for this Windows user, and is never written to messages.json, the status line or settings exports. Connect when Card Studio starts reconnects at start-up
+* Group Message Reader: when the connection drops it retries after 2, 4, 8, 16, then every 30 seconds. It stops with a clear message when the token is wrong or revoked, or when another program or a webhook is already reading the bot. A damaged messages.json is never overwritten
 * Khmer translations for all of the above
 
 ## Change
@@ -27,6 +32,8 @@ This version adds Find Student, a search popup that opens with the / key anywher
 ## Known issue
 * / opens Find Student only when no text box, editable list or grid cell has the focus. In those, / is typed as usual
 * The user guide (F1) does not explain Find Student, Suggest words, ORDER BY FIELD or Save in the SQL filter window yet
+* Group Message Reader: only messages sent after the bot joined (with privacy mode off in @BotFather, or as a group admin) can be read; Telegram gives bots no older chat history. One reader per bot token at a time
+* The user guide (F1) does not explain the Telegram menu yet
 
 ---
 

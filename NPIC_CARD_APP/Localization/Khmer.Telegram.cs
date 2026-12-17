@@ -1,0 +1,85 @@
+namespace NPIC_CARD_APP
+{
+    // Telegram menu, Group Message Reader page (TelegramReaderForm.cs) and the messages of Services\TelegramReaderService.cs
+    // and Services\JsonStorageService.cs.
+    internal static partial class KhmerStrings
+    {
+        private static void Telegram()
+        {
+            // ---- Menu ----
+            A("Telegram", "Telegram");
+            A("Group Message Reader…", "អានសារក្រុម…");
+            A("Read new messages from your Telegram groups and forum topics through your bot, and save them to messages.json (Ctrl+Shift+Y)",
+                "អានសារថ្មីពីក្រុម Telegram និងប្រធានបទ (Topics) របស់អ្នកតាមរយៈ bot ហើយរក្សាទុកក្នុង messages.json (Ctrl+Shift+Y)");
+            A("Connect", "ភ្ជាប់");
+            A("Disconnect", "ផ្ដាច់");
+            A("Start or stop reading the groups with the saved bot token", "ចាប់ផ្ដើម ឬបញ្ឈប់ការអានក្រុម ដោយប្រើ bot token ដែលបានរក្សាទុក");
+            A("Open Messages File", "បើកឯកសារសារ");
+            A("Show messages.json, where the group messages are saved, in Windows Explorer",
+                "បង្ហាញ messages.json ដែលរក្សាទុកសារក្រុម ក្នុង Windows Explorer");
+
+            // ---- Page ----
+            A("Group Message Reader", "អានសារក្រុម Telegram");
+            A("New messages from your Telegram groups and forum topics, read by your bot",
+                "សារថ្មីពីក្រុម Telegram និងប្រធានបទ (Topics) របស់អ្នក ដែល bot បានអាន");
+            A("Bot token", "Bot token");
+            A("Bot", "Bot");
+            A("Connect when Card Studio starts", "ភ្ជាប់នៅពេល Card Studio បើក");
+            A("Paste the bot token from @BotFather, e.g. 123456789:AAH…", "បិទភ្ជាប់ bot token ពី @BotFather ឧ. 123456789:AAH…");
+            A("Add the bot to the group. So it can read every message, in @BotFather send /setprivacy → Disable, " +
+              "then remove the bot from the group and add it again (or make it a group admin). " +
+              "Only messages sent after that are read; older chat history cannot be.",
+                "បន្ថែម bot ទៅក្នុងក្រុម។ ដើម្បីឱ្យវាអានសារទាំងអស់បាន សូមផ្ញើ /setprivacy → Disable ទៅ @BotFather " +
+                "បន្ទាប់មកដក bot ចេញពីក្រុម ហើយបន្ថែមវាម្ដងទៀត (ឬដាក់វាជាអ្នកគ្រប់គ្រងក្រុម)។ " +
+                "មានតែសារដែលផ្ញើក្រោយពេលនោះប៉ុណ្ណោះដែលត្រូវបានអាន មិនអាចអានប្រវត្តិសារចាស់បានទេ។");
+            A("Messages", "សារ");
+            A("Search messages, groups, senders… (Ctrl+F)", "ស្វែងរកសារ ក្រុម អ្នកផ្ញើ… (Ctrl+F)");
+            A("Topic", "ប្រធានបទ");
+            A("Message", "សារ");
+            A("Copy Message", "ចម្លងសារ");
+            A("{0} saved", "បានរក្សាទុក {0}");
+            A("{0} of {1} match", "ត្រូវគ្នា {0} ក្នុងចំណោម {1}");
+            A("Not checked yet", "មិនទាន់បានពិនិត្យ");
+            A("● Checking the bot token…", "● កំពុងពិនិត្យ bot token…");
+            A("● Connecting…", "● កំពុងភ្ជាប់…");
+            A("● Connected — reading new group messages", "● បានភ្ជាប់ — កំពុងអានសារក្រុមថ្មី");
+            A("● Reconnecting…", "● កំពុងភ្ជាប់ឡើងវិញ…");
+            A("● Disconnecting…", "● កំពុងផ្ដាច់…");
+            A("● Stopped by a problem", "● បានឈប់ដោយសារបញ្ហា");
+            A("● Disconnected — paste the bot token and press Connect", "● បានផ្ដាច់ — បិទភ្ជាប់ bot token ហើយចុច ភ្ជាប់");
+            A("Paste the bot token from @BotFather first.", "សូមបិទភ្ជាប់ bot token ពី @BotFather ជាមុនសិន។");
+            A("The clipboard is busy. Try again.", "Clipboard កំពុងជាប់រវល់។ សូមព្យាយាមម្ដងទៀត។");
+
+            // ---- Reader messages ----
+            A("This is not a bot token. Copy it again from @BotFather: it looks like 123456789:AAH…",
+                "នេះមិនមែនជា bot token ទេ។ សូមចម្លងវាម្ដងទៀតពី @BotFather៖ វាមានរាងដូច 123456789:AAH…");
+            A("Telegram did not accept this bot token (wrong or revoked). Get the token again from @BotFather.",
+                "Telegram មិនទទួលយក bot token នេះទេ (ខុស ឬត្រូវបានដកហូត)។ សូមយក token ម្ដងទៀតពី @BotFather។");
+            A("Could not reach Telegram. Check the internet connection, then connect again.",
+                "មិនអាចភ្ជាប់ទៅ Telegram បានទេ។ សូមពិនិត្យអ៊ីនធឺណិត រួចភ្ជាប់ម្ដងទៀត។");
+            A("Telegram no longer accepts the bot token (it was revoked or changed). Get the new token from @BotFather and connect again.",
+                "Telegram លែងទទួលយក bot token នេះហើយ (ត្រូវបានដកហូត ឬប្ដូរ)។ សូមយក token ថ្មីពី @BotFather ហើយភ្ជាប់ម្ដងទៀត។");
+            A("Another program is already reading this bot's messages, or the bot has a webhook. " +
+              "Close the other reader (another Card Studio, another PC), or delete the webhook, then connect again.",
+                "មានកម្មវិធីផ្សេងកំពុងអានសាររបស់ bot នេះរួចហើយ ឬ bot មាន webhook។ " +
+                "សូមបិទកម្មវិធីអានផ្សេងនោះ (Card Studio ផ្សេង ឬកុំព្យូទ័រផ្សេង) ឬលុប webhook រួចភ្ជាប់ម្ដងទៀត។");
+            A("Telegram asked to wait {0} s (too many requests).", "Telegram ស្នើឱ្យរង់ចាំ {0} វិនាទី (សំណើច្រើនពេក)។");
+            A("Connection problem — trying again in {0} s.", "បញ្ហាការភ្ជាប់ — នឹងព្យាយាមម្ដងទៀតក្នុង {0} វិនាទី។");
+            A("Telegram: {0}", "Telegram៖ {0}");
+            A("No answer from Telegram (timed out).", "គ្មានចម្លើយពី Telegram (អស់ពេល)។");
+            A("Could not save a message to {0}:", "មិនអាចរក្សាទុកសារទៅ {0} បានទេ៖");
+            A("It will be read again the next time you connect.", "វានឹងត្រូវបានអានម្ដងទៀតនៅពេលអ្នកភ្ជាប់លើកក្រោយ។");
+            A("Cannot read {0}:", "មិនអាចអាន {0} បានទេ៖");
+            A("{0} is damaged (not a JSON list of messages). It was left as it is: " +
+              "fix it, or move it to another folder so a new one is started, then connect again.",
+                "{0} ខូច (មិនមែនជាបញ្ជីសារ JSON)។ វាត្រូវបានទុកដដែល៖ " +
+                "សូមជួសជុលវា ឬផ្លាស់វាទៅថតផ្សេង ដើម្បីចាប់ផ្ដើមឯកសារថ្មី រួចភ្ជាប់ម្ដងទៀត។");
+
+            // ---- Status line ----
+            A("Telegram group reader disconnected.", "បានផ្ដាច់កម្មវិធីអានសារក្រុម Telegram។");
+            A("Connecting to Telegram…", "កំពុងភ្ជាប់ទៅ Telegram…");
+            A("Telegram group reader connected as @{0}.", "កម្មវិធីអានសារក្រុម Telegram បានភ្ជាប់ជា @{0}។");
+            A("Telegram group reader error:", "កំហុសកម្មវិធីអានសារក្រុម Telegram៖");
+        }
+    }
+}

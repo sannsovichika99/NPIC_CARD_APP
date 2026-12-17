@@ -222,6 +222,7 @@ namespace NPIC_CARD_APP
             CheckForUpdatesQuietly();
             AutoBackupQuietly();
             StartMobileLinkQuietly();
+            StartTelegramReaderQuietly();
             StartAdminAgent();
             AutoLoadOnlineQuietly();   // last list from the web API, SQL Server or Google Sheets
             // First start of a new data prefix: no students yet, so go straight to importing them.
@@ -237,6 +238,7 @@ namespace NPIC_CARD_APP
             CancelAutoLoad();
             StopAdminAgent();
             StopMobileLink();
+            StopTelegramReader();
             SaveSettings(false);
             foreach (PreviewTile tile in _tiles) ReplaceImage(tile, null);
             base.OnFormClosing(e);
@@ -413,6 +415,7 @@ namespace NPIC_CARD_APP
             bar.Items.Add(data);
             bar.Items.Add(card);
             bar.Items.Add(report);
+            bar.Items.Add(BuildTelegramMenu());
             bar.Items.Add(app);
             return bar;
         }
@@ -3604,6 +3607,7 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Shift | Keys.D5: ShowCardStock(); return true;
                 case Keys.Control | Keys.Shift | Keys.D6: ShowStudentDashboard(); return true;
                 case Keys.Control | Keys.Shift | Keys.M: ShowMobileLink(); return true;
+                case Keys.Control | Keys.Shift | Keys.Y: ShowTelegramReader(); return true;
                 case Keys.Control | Keys.Shift | Keys.I: ShowHelp(HelpForm.Page.SystemInfo); return true;
                 case Keys.Control | Keys.U: ShowUpdates(); return true;
                 case Keys.Control | Keys.Shift | Keys.L: SwitchLanguage(!Lang.Khmer); return true;

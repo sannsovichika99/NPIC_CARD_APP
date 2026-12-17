@@ -255,6 +255,22 @@ namespace NPIC_CARD_APP.Services
 
         private static readonly byte[] MobileTokenEntropy = Encoding.UTF8.GetBytes("NPIC_CARD_APP.MobileLinkToken");
 
+        // ---- Telegram › Group Message Reader ----
+        /// <summary>Connect the Telegram group reader when Card Studio starts (turned on by Connect, off by Disconnect).</summary>
+        public bool TelegramReaderEnabled { get; set; }
+
+        /// <summary>Telegram bot token, DPAPI-encrypted. Use <see cref="TelegramBotToken"/>.</summary>
+        public string TelegramBotTokenProtected { get; set; }
+
+        [XmlIgnore]
+        public string TelegramBotToken
+        {
+            get { return Unprotect(TelegramBotTokenProtected, TelegramTokenEntropy); }
+            set { TelegramBotTokenProtected = Protect(value, TelegramTokenEntropy); }
+        }
+
+        private static readonly byte[] TelegramTokenEntropy = Encoding.UTF8.GetBytes("NPIC_CARD_APP.TelegramBotToken");
+
         /// <summary>Look for a new version (at most once a day) when Card Studio starts.</summary>
         public bool CheckUpdatesOnStartup { get; set; }
 
@@ -534,6 +550,8 @@ namespace NPIC_CARD_APP.Services
             MobileLinkEnabled = false;
             MobileLinkPort = 8765;
             MobileLinkTokenProtected = "";
+            TelegramReaderEnabled = false;
+            TelegramBotTokenProtected = "";
             CheckUpdatesOnStartup = true;
             LastUpdateCheck = DateTime.MinValue;
             SkippedUpdateVersion = "";
@@ -693,6 +711,8 @@ namespace NPIC_CARD_APP.Services
             copy.OneDriveRefreshTokenProtected = "";
             copy.OneDriveAccount = "";
             copy.MobileLinkTokenProtected = "";   // each PC pairs its own phones
+            copy.TelegramBotTokenProtected = "";   // a bot token is a secret: type it again on the other PC
+            copy.TelegramReaderEnabled = false;    // only one reader per bot may poll at a time
             // The default folders are under this Windows user's AppData: the PC that imports the file uses its own defaults.
             if (IsDefaultPhotoFolder(copy.PhotoFolder)) copy.PhotoFolder = "";
             if (IsDefaultCsvFolder(copy.CsvFolder)) copy.CsvFolder = "";
