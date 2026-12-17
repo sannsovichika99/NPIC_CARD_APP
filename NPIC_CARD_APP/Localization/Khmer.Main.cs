@@ -320,8 +320,8 @@ namespace NPIC_CARD_APP
                 "ផ្នែកនៃកាតដែល បោះពុម្ពដែលបានជ្រើស ផ្ញើទៅម៉ាស៊ីនបោះពុម្ព");
             A("Print side", "ផ្នែកបោះពុម្ព");
             A("Print Selected", "បោះពុម្ពដែលបានជ្រើស");
-            A("Print the selected students, tray load by tray load (Ctrl+P)",
-                "បោះពុម្ពនិស្សិតដែលបានជ្រើស ម្ដងមួយថាសៗ (Ctrl+P)");
+            A("Print the selected students, tray load by tray load (Ctrl+P prints the front)",
+                "បោះពុម្ពនិស្សិតដែលបានជ្រើស ម្ដងមួយថាសៗ (Ctrl+P បោះពុម្ពខាងមុខ)");
             A("Print Back…", "បោះពុម្ពខាងក្រោយ…");
             A("Print copies of the card back — the same for every student, no student needed (Ctrl+Shift+P)",
                 "បោះពុម្ពច្បាប់ចម្លងនៃខាងក្រោយកាត — ដូចគ្នាសម្រាប់និស្សិតទាំងអស់ មិនចាំបាច់ជ្រើសនិស្សិត (Ctrl+Shift+P)");

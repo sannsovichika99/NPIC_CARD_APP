@@ -684,7 +684,7 @@ namespace NPIC_CARD_APP
             back.Margin = new Padding(0, 2, 0, 2);
             actions.Controls.Add(back);
             Button print = MakeButton("Print Selected", PillKind.Primary, (s, e) => PrintSelected(),
-                "Print the selected students, tray load by tray load (Ctrl+P)");
+                "Print the selected students, tray load by tray load (Ctrl+P prints the front)");
             print.MinimumSize = new Size(132, 36);
             print.Margin = new Padding(8, 2, 0, 2);
             actions.Controls.Add(print);
@@ -3576,7 +3576,7 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Shift | Keys.D: ShowGoogleDrivePhotos(); return true;
                 case Keys.Control | Keys.Shift | Keys.O: ShowOneDrivePhotos(); return true;
                 case Keys.Control | Keys.Shift | Keys.G: ImportGoogleSheet(); return true;
-                case Keys.Control | Keys.P: PrintSelected(); return true;
+                case Keys.Control | Keys.P: _sideTabs.SelectedIndex = 0; PrintSelected(); return true;   // always the front side
                 case Keys.Control | Keys.Shift | Keys.P: PrintBacks(); return true;
                 case Keys.Control | Keys.B: RemovePhotoBackground(); return true;
                 case Keys.Control | Keys.R: EditPhoto(); return true;
