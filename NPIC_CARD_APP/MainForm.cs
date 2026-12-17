@@ -85,6 +85,10 @@ namespace NPIC_CARD_APP
         private FlowLayoutPanel _chosenBar;                   // chips of the selected students (at most MaxSelected)
         private Label _lblChosenHint;
         private readonly Label[] _capTitles = new Label[MaxSelected], _capSubs = new Label[MaxSelected];   // under the preview tiles
+        private readonly Control[] _capRows = new Control[MaxSelected];                                    // caption row of each tile
+        private readonly PillButton[] _capRfid = new PillButton[MaxSelected];   // "Copy RFID": only when the tile's student has a card
+        private readonly Label[] _capNoRfid = new Label[MaxSelected];           // red "No RFID card": the tile's student has none
+        private readonly PillButton[] _capRemoveBg = new PillButton[MaxSelected];   // "Remove BG": the tile's student's photo
         private TableLayoutPanel _studentFacts;
         private readonly Dictionary<string, Label> _factValues = new Dictionary<string, Label>();
         // One student: tile 0 | 1 = front | back. Two or more: one tile per slot (slots 3 | 4 in a second row).
@@ -356,7 +360,7 @@ namespace NPIC_CARD_APP
                 "Choose or open the folder with photos named {StudentId}.jpg / .png, " +
                 "or download photos into it from Google Drive (Ctrl+Shift+D) or OneDrive (Ctrl+Shift+O)");
             card.DropDownItems.Add(BuildUploadPhotosMenu());
-            AddCommand(card, "Remove Background…", Theme.IcoBrush, RemovePhotoBackground, "Ctrl+B",
+            AddCommand(card, "Remove Background…", Theme.IcoBrush, () => RemovePhotoBackground(), "Ctrl+B",
                 "Crop the selected student's photo and remove the wall / screen behind it (Ctrl+B)");
             AddCommand(card, "Edit Photo…", Theme.IcoEdit, EditPhoto, "Ctrl+R",
                 "Rotate, straighten, brighten, sharpen and crop the selected student's photo, and clean its background (Ctrl+R)");
@@ -1015,7 +1019,20 @@ namespace NPIC_CARD_APP
             for (int i = 0; i < MaxSelected; i++)
             {
                 tiles.Controls.Add(_tiles[i], i % 2, i / 2 * 2);
-                tiles.Controls.Add(TileCaption(out _capTitles[i], out _capSubs[i]), i % 2, i / 2 * 2 + 1);
+                int tile = i;
+                _capRfid[i] = MakeCaptionButton("Copy RFID", Theme.IcoCopy, () => CopyTileRfid(tile));
+                _capRemoveBg[i] = MakeCaptionButton("Remove BG", Theme.IcoBrush, () =>
+                {
+                    Student s = TileStudent(tile);
+                    if (s != null) RemovePhotoBackground(s);
+                });
+                _capNoRfid[i] = Lang.Keep(new Label
+                {
+                    AutoSize = true, Visible = false, Font = Theme.Small, ForeColor = Danger, Anchor = AnchorStyles.Right,
+                    Margin = new Padding(4, 0, 4, 0)
+                });
+                tiles.Controls.Add(_capRows[i] = TileCaption(out _capTitles[i], out _capSubs[i], _capRemoveBg[i], _capRfid[i], _capNoRfid[i]),
+                    i % 2, i / 2 * 2 + 1);
             }
             ShowSlotRow2(false);
 
@@ -1094,22 +1111,49 @@ namespace NPIC_CARD_APP
             for (int i = 2; i < MaxSelected; i++)
             {
                 _tiles[i].Visible = show;
-                _capTitles[i].Parent.Visible = show;
+                _capRows[i].Visible = show;
             }
             _tileGrid.ResumeLayout(true);
         }
 
         /// <summary>Caption under a preview tile: "Front  ព័ត៌មាននិស្សិត", or "Slot 1  NPIC25161 · name" (set in UpdatePreview).</summary>
-        private static Control TileCaption(out Label title, out Label sub)
+        /// <remarks><paramref name="actions"/> sit at the right end of the row (Remove BG, Copy RFID or the red "No RFID card").</remarks>
+        private static Control TileCaption(out Label title, out Label sub, params Control[] actions)
         {
-            var row = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(2, 0, 0, 0), Padding = new Padding(0) };
+            var text = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0), Padding = new Padding(0) };
             // Kept: UpdatePreview translates the fixed words itself and the student's name must stay as it is
             title = Lang.Keep(new Label { AutoSize = true, Font = Theme.NavBold, ForeColor = TextMain, Margin = new Padding(0, 6, 4, 0) });
             sub = Lang.Keep(KhmerCaption(""));
             sub.UseMnemonic = false;
-            row.Controls.Add(title);
-            row.Controls.Add(sub);
+            text.Controls.Add(title);
+            text.Controls.Add(sub);
+
+            var row = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, ColumnCount = 1 + actions.Length, RowCount = 1, Margin = new Padding(2, 0, 0, 0), Padding = new Padding(0)
+            };
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            row.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            row.Controls.Add(text, 0, 0);
+            for (int i = 0; i < actions.Length; i++)
+            {
+                row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+                row.Controls.Add(actions[i], i + 1, 0);
+            }
             return row;
+        }
+
+        /// <summary>Small pill for a tile caption (Copy RFID, Remove BG); hidden until <see cref="UpdateTileRfidButtons"/> shows it.</summary>
+        private static PillButton MakeCaptionButton(string text, string glyph, Action onClick)
+        {
+            var b = new PillButton(PillKind.Ghost)
+            {
+                Text = text, Glyph = glyph, Font = Theme.Small, AutoSize = true, Visible = false,
+                MinimumSize = new Size(0, 24), MaximumSize = new Size(0, 26), Padding = new Padding(6, 0, 6, 0),
+                Margin = new Padding(4, 1, 0, 1), Anchor = AnchorStyles.Right, TabStop = false
+            };
+            b.Click += (s, e) => onClick();
+            return b;
         }
 
         /// <summary>
@@ -2969,10 +3013,10 @@ namespace NPIC_CARD_APP
             }
         }
 
-        /// <summary>Opens the background-removal dialog for the current student's photo.</summary>
-        private void RemovePhotoBackground()
+        /// <summary>Opens the background-removal dialog for <paramref name="student"/>'s photo (null = the current student).</summary>
+        private void RemovePhotoBackground(Student student = null)
         {
-            Student s = CurrentStudent();
+            Student s = student ?? CurrentStudent();
             if (s == null)
             {
                 AppDialog.Show(this, "Search for a student first (Ctrl+F).", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -3245,6 +3289,60 @@ namespace NPIC_CARD_APP
                 SetStatus("Preview error: " + ex.Message);
             }
             UpdateTileHighlight();
+            UpdateTileRfidButtons();
+        }
+
+        /// <summary>
+        /// Student whose card <paramref name="tile"/> shows, for Copy RFID: one student = the front tile only (the back has
+        /// no student on it); two or more = each slot's student. Null = none.
+        /// </summary>
+        private Student TileStudent(int tile)
+        {
+            if (_selection.Count > 1) return tile < _selection.Count ? _selection[tile] : null;
+            return tile == 0 ? CurrentStudent() : null;
+        }
+
+        /// <summary>
+        /// Under each tile with a student: Remove BG, and Copy RFID when the RFID file has a card for them (its tooltip
+        /// names the card), else "No RFID card" in red. Nothing under a tile without a student.
+        /// </summary>
+        private void UpdateTileRfidButtons()
+        {
+            for (int i = 0; i < MaxSelected; i++)
+            {
+                PillButton b = _capRfid[i];
+                Label none = _capNoRfid[i];
+                if (b == null || none == null) continue;
+                Student s = TileStudent(i);
+                string uid = s == null ? null : RfidSearch.CardNumber(_settings, s.StudentId);
+                b.Visible = uid != null;
+                _tip.SetTip(b, uid == null ? "" : string.Format("Copy RFID card number {0} of {1} to the clipboard", uid, s.StudentId));
+                PillButton bg = _capRemoveBg[i];
+                if (bg != null)
+                {
+                    bg.Visible = s != null;
+                    _tip.SetTip(bg, s == null ? "" : string.Format("Remove the background of {0}'s photo… (Ctrl+B)", s.StudentId));
+                }
+                none.Text = Lang.T("No RFID card");
+                none.Visible = s != null && uid == null;
+                _tip.SetTip(none, none.Visible
+                    ? string.Format("No RFID card is saved for {0}. Save one on Print setup → RFID.", s.StudentId) : "");
+            }
+        }
+
+        /// <summary>Copy RFID under a tile: the card number saved for that tile's student, on the clipboard.</summary>
+        private void CopyTileRfid(int tile)
+        {
+            Student s = TileStudent(tile);
+            if (s == null) return;
+            string uid = RfidSearch.CardNumber(_settings, s.StudentId);
+            if (uid == null)
+            {
+                SetStatus(string.Format("No RFID card is saved for {0}.", s.StudentId));
+                UpdateTileRfidButtons();   // the card was removed since the button was shown
+                return;
+            }
+            CopyStudentText(s, "RFID", uid);
         }
 
         private void SetCaption(int tile, string titleText, string subText)
@@ -3352,6 +3450,10 @@ namespace NPIC_CARD_APP
                 menu.Items.Add(id.Length > 0
                     ? ThemedMenu.Item(Lang.T("Copy NPIC-ID") + "\t" + id, () => CopyStudentText(s, "NPIC-ID", id))
                     : ThemedMenu.Item(Lang.T("Copy NPIC-ID") + "\t—", () => { }, false));   // greyed out: blank ID
+                string rfid = RfidSearch.CardNumber(_settings, id);
+                menu.Items.Add(rfid != null
+                    ? ThemedMenu.Item(Lang.T("Copy RFID") + "\t" + rfid, () => CopyStudentText(s, "RFID", rfid))
+                    : ThemedMenu.Item(Lang.T("Copy RFID") + "\t—", () => { }, false));   // greyed out: no card saved
                 menu.Items.Add(name.Length > 0
                     ? ThemedMenu.Item(Lang.T("Copy Name (English)") + "\t" + name, () => CopyStudentText(s, "Name", name))
                     : ThemedMenu.Item(Lang.T("Copy Name (English)") + "\t—", () => { }, false));   // greyed out: blank name
@@ -3377,7 +3479,8 @@ namespace NPIC_CARD_APP
             }
             catch (ExternalException)
             {
-                SetStatus("Could not copy the " + what.ToLowerInvariant() + ": the clipboard is in use by another app. Try again.");
+                string named = what == "RFID" || what == "NPIC-ID" ? what : what.ToLowerInvariant();
+                SetStatus("Could not copy the " + named + ": the clipboard is in use by another app. Try again.");
             }
         }
 
@@ -4644,6 +4747,7 @@ namespace NPIC_CARD_APP
             _tip.SetTip(_lblRfidTarget, "RFID CSV file: " + path);
 
             UpdateRfidButton();
+            UpdateTileRfidButtons();   // a card saved / removed, or another RFID file
         }
 
         private void UpdateRfidButton()
@@ -4846,6 +4950,7 @@ namespace NPIC_CARD_APP
             finally
             {
                 SetRfidBusy(false);
+                UpdateTileRfidButtons();   // the student shown may now have a card to copy
                 _txtRfid.Focus();
             }
         }

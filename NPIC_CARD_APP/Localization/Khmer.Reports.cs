@@ -146,6 +146,14 @@
             A("Copy Phone", "ចម្លងលេខទូរស័ព្ទ");
             A("Copy Name (English)", "ចម្លងឈ្មោះ (អង់គ្លេស)");
             A("Copy NPIC-ID", "ចម្លងអត្តលេខ");
+            A("Copy RFID", "ចម្លង RFID");
+            A("Copy RFID card number {0} of {1} to the clipboard", "ចម្លងលេខកាត RFID {0} របស់ {1} ទៅក្ដារតម្បៀតខ្ទាស់");
+            A("No RFID card is saved for {0}.", "មិនទាន់មានកាត RFID រក្សាទុកសម្រាប់ {0} ទេ។");
+            A("No RFID card", "គ្មានកាត RFID");
+            A("Remove BG", "លុបផ្ទៃក្រោយ");
+            A("Remove the background of {0}'s photo… (Ctrl+B)", "លុបផ្ទៃខាងក្រោយរូបថតរបស់ {0}… (Ctrl+B)");
+            A("No RFID card is saved for {0}. Save one on Print setup → RFID.",
+                "មិនទាន់មានកាត RFID រក្សាទុកសម្រាប់ {0} ទេ។ រក្សាទុកនៅ Print setup → RFID។");
             A("Copy Phone · Name · ID", "ចម្លង ទូរស័ព្ទ · ឈ្មោះ · អត្តលេខ");
             A("Full info", "ព័ត៌មានពេញ");
             A("Copy Full Info", "ចម្លងព័ត៌មានពេញ");

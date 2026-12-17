@@ -23,6 +23,7 @@ namespace NPIC_CARD_APP.Services
         private static DateTime _checkedAt;              // when the file was last looked at
         private static bool _stale = true;
         private static Dictionary<string, string> _keys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private static Dictionary<string, string> _uids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // as saved
 
         static RfidSearch()
         {
@@ -56,12 +57,15 @@ namespace NPIC_CARD_APP.Services
                 if (samePath && !_stale && stamp == _stamp && length == _length) return _keys;
 
                 var keys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var uids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 try
                 {
                     foreach (RfidRecord r in RfidCardWriter.Load(path))
                     {
                         string id = (r.StudentId ?? "").Trim(), key = Key(r.RfidUid);
-                        if (id.Length > 0 && key.Length > 0) keys[id] = key;
+                        if (id.Length == 0 || key.Length == 0) continue;
+                        keys[id] = key;
+                        uids[id] = r.RfidUid.Trim();
                     }
                 }
                 catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException ||
@@ -72,7 +76,23 @@ namespace NPIC_CARD_APP.Services
                 _length = length;
                 _stale = false;
                 _keys = keys;
+                _uids = uids;
                 return keys;
+            }
+        }
+
+        /// <summary>
+        /// The RFID card number saved for <paramref name="studentId"/> in the RFID file of <paramref name="settings"/>, as it
+        /// is written there ("04:A1:B2:C3"), or null when the student has no card (or the file cannot be read).
+        /// </summary>
+        public static string CardNumber(AppSettings settings, string studentId)
+        {
+            if (string.IsNullOrWhiteSpace(studentId)) return null;
+            lock (Gate)
+            {
+                Cards(settings);   // re-reads the file when it changed
+                string uid;
+                return _uids.TryGetValue(studentId.Trim(), out uid) ? uid : null;
             }
         }
 
