@@ -55,6 +55,19 @@ namespace NPIC_CARD_APP.Services
             return string.Join("\n", markers);
         }
 
+        /// <summary>
+        /// A name to compare with: spaces and zero-width spaces left out, upper case. A name typed in Telegram rarely has
+        /// the same spacing as the student list: "សៀន  ចន្ទ" and "សៀនចន្ទ" give the same key.
+        /// </summary>
+        public static string NameKey(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "";
+            var sb = new StringBuilder(name.Length);
+            foreach (char c in name)
+                if (!char.IsWhiteSpace(c) && c != '\u200B' && c != '\u200C' && c != '\u200D' && c != '\uFEFF') sb.Append(c);
+            return sb.ToString().ToUpperInvariant();
+        }
+
         /// <summary>The name after the first intro phrase of <paramref name="text"/>, or null when none is found.</summary>
         public static string Find(string text, IList<string> markers)
         {

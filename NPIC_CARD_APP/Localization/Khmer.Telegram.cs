@@ -49,6 +49,13 @@ namespace NPIC_CARD_APP
             A("Message", "សារ");
             A("Copy Message", "ចម្លងសារ");
             A("Copy Name", "ចម្លងឈ្មោះ");
+            A("Find Student ›", "ស្វែងរកនិស្សិត ›");
+            A("Show the card of the student named in the selected message (Enter)", "បង្ហាញកាតរបស់និស្សិតដែលមានឈ្មោះក្នុងសារដែលបានជ្រើស (Enter)");
+            A("Find Student: {0}", "ស្វែងរកនិស្សិត៖ {0}");
+            A("Find Student (no name found)", "ស្វែងរកនិស្សិត (រកមិនឃើញឈ្មោះ)");
+            A("✓ Printed {0} ›", "✓ បានបោះពុម្ព {0} ›");
+            A("The card of {0} was already printed on {1}.", "កាតរបស់ {0} បានបោះពុម្ពរួចហើយ នៅ {1}។");
+            A("The card of {0} was already printed {1} times, last on {2}.", "កាតរបស់ {0} បានបោះពុម្ពរួចហើយ {1} ដង ចុងក្រោយនៅ {2}។");
             A("Copy the student name of the selected messages, found after the Name after phrases (Ctrl+Shift+C)",
                 "ចម្លងឈ្មោះនិស្សិតពីសារដែលបានជ្រើស ដែលរកឃើញនៅក្រោយឃ្លា ឈ្មោះនៅក្រោយ (Ctrl+Shift+C)");
             A("Copy the text of the selected messages (Ctrl+C)", "ចម្លងអត្ថបទនៃសារដែលបានជ្រើស (Ctrl+C)");

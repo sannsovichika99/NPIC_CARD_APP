@@ -3577,7 +3577,7 @@ namespace NPIC_CARD_APP
                 case Keys.OemQuestion:   // "/" (MainForm.QuickSearch.cs); typed as usual in a text box
                 case Keys.Divide:
                     if (IsTypingInText()) break;
-                    BeginInvoke((Action)ShowQuickSearch);   // after this key press is done, so no "/" lands in the popup
+                    BeginInvoke((Action)(() => ShowQuickSearch()));   // after this key press is done, so no "/" lands in the popup
                     return true;
                 case Keys.Control | Keys.L: ShowImportPage(); return true;
                 case Keys.Control | Keys.O: ImportCsv(); return true;
@@ -4573,7 +4573,7 @@ namespace NPIC_CARD_APP
             }
             if (view == MainView.Telegram && _telegramView == null)
             {
-                _telegramView = new TelegramReaderView(Telegram, _settings, () => SaveSettings(false)) { Dock = DockStyle.Fill, Visible = false };
+                _telegramView = new TelegramReaderView(Telegram, _settings, () => SaveSettings(false), FindStudentByName) { Dock = DockStyle.Fill, Visible = false };
                 _bodyHost.Controls.Add(_telegramView);
             }
             _bodyHost.SuspendLayout();

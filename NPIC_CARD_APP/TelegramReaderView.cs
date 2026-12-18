@@ -56,6 +56,19 @@ namespace NPIC_CARD_APP
 
         // ---- Name after: the phrases a student's name follows ("ខ្ញុំបាទឈ្មោះ", "នាងខ្ញុំ"…), one button each ----
         private const int NameColumn = 4;
+        /// <summary>"Find Student ›" on each message with a name: a click shows that student's card.</summary>
+        private const int FindColumn = 5;
+        private readonly Action<string> _findStudent;
+
+        // ---- Printed: names whose card is already in print-history.csv, shown as a note in the Student column ----
+        private sealed class PrintedInfo
+        {
+            public DateTime Last;   // the last time a side of the card was printed
+            public int Times;       // front sides printed
+        }
+        private Dictionary<string, PrintedInfo> _printed = new Dictionary<string, PrintedInfo>(StringComparer.Ordinal);
+        private string _printedPath;
+        private DateTime _printedStamp;
         private List<string> _markers;
         private readonly FlowLayoutPanel _phrases;
         private readonly TextBox _txtPhrase;
@@ -63,8 +76,10 @@ namespace NPIC_CARD_APP
         private readonly ToolTip _tip = new ToolTip();
 
         /// <param name="saveSettings">Saves <paramref name="settings"/> to disk (the main window's settings object).</param>
-        public TelegramReaderView(TelegramReaderService reader, AppSettings settings, Action saveSettings)
+        /// <param name="findStudent">Shows the student with this name on the card page (the main window's Find Student).</param>
+        public TelegramReaderView(TelegramReaderService reader, AppSettings settings, Action saveSettings, Action<string> findStudent)
         {
+            _findStudent = findStudent;
             _reader = reader;
             _settings = settings;
             _saveSettings = saveSettings;
@@ -160,12 +175,13 @@ namespace NPIC_CARD_APP
             // ---- Messages: title, topic, count | Copy Name, Copy Message, search ----
             var bar = new TableLayoutPanel
             {
-                Dock = DockStyle.Top, Height = 46, ColumnCount = 6, RowCount = 1, BackColor = Theme.Surface,
+                Dock = DockStyle.Top, Height = 46, ColumnCount = 7, RowCount = 1, BackColor = Theme.Surface,
                 Padding = new Padding(0, 4, 0, 4), Margin = new Padding(0)
             };
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 300f));
@@ -191,36 +207,55 @@ namespace NPIC_CARD_APP
                 AutoSize = true, ForeColor = Theme.TextSoft, BackColor = Theme.Surface, Margin = new Padding(0, 10, 0, 0), UseMnemonic = false
             };
             bar.Controls.Add(_lblCount, 2, 0);
+            PillButton btnFind = ModalUi.ToolButton("Find Student", (s, e) => FindStudent());
+            _tip.SetTip(btnFind, "Show the card of the student named in the selected message (Enter)");
             PillButton btnCopyName = ModalUi.ToolButton("Copy Name", (s, e) => CopyName());
             _tip.SetTip(btnCopyName, "Copy the student name of the selected messages, found after the Name after phrases (Ctrl+Shift+C)");
             PillButton btnCopyMessage = ModalUi.ToolButton("Copy Message", (s, e) => CopySelected());
             _tip.SetTip(btnCopyMessage, "Copy the text of the selected messages (Ctrl+C)");
-            bar.Controls.Add(btnCopyName, 3, 0);
-            bar.Controls.Add(btnCopyMessage, 4, 0);
+            bar.Controls.Add(btnFind, 3, 0);
+            bar.Controls.Add(btnCopyName, 4, 0);
+            bar.Controls.Add(btnCopyMessage, 5, 0);
             _txtSearch = new TextBox { Dock = DockStyle.Fill, Margin = new Padding(8, 7, 0, 0) };
             _txtSearch.HandleCreated += (s, e) => Lang.SetCueBanner(_txtSearch, "Search messages, groups, senders… (Ctrl+F)");
             _txtSearch.TextChanged += (s, e) => LoadMessages(false);
-            bar.Controls.Add(_txtSearch, 5, 0);
+            bar.Controls.Add(_txtSearch, 6, 0);
 
             _list = new ListView
             {
                 Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HideSelection = false,
                 HeaderStyle = ColumnHeaderStyle.Nonclickable, BorderStyle = BorderStyle.FixedSingle,
-                BackColor = Theme.SurfaceAlt, ForeColor = Theme.TextMain
+                BackColor = Theme.SurfaceAlt, ForeColor = Theme.TextMain, ShowItemToolTips = true
             };
             _list.Columns.Add("Received", 120);
             _list.Columns.Add("Group", 150);
             _list.Columns.Add("Topic", 130);
             _list.Columns.Add("From", 150);
             _list.Columns.Add("Name", 140);
+            _list.Columns.Add("Student", 170);
             _list.Columns.Add("Message", 400);
-            _list.Resize += (s, e) => _list.Columns[5].Width = Math.Max(160, _list.ClientSize.Width - 690 - 4);
+            _list.Resize += (s, e) => _list.Columns[6].Width = Math.Max(160, _list.ClientSize.Width - 860 - 4);
+            // The "Find Student ›" cell works like a link: a hand over it, a click shows the student.
+            _list.MouseMove += (s, e) => _list.Cursor = FindCellAt(e.Location) != null ? Cursors.Hand : Cursors.Default;
+            _list.MouseLeave += (s, e) => _list.Cursor = Cursors.Default;
+            _list.MouseClick += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Left) return;
+                ListViewItem item = FindCellAt(e.Location);
+                if (item != null) FindStudent((TelegramMessage)item.Tag);
+            };
+            _list.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode != Keys.Enter || e.Modifiers != Keys.None) return;
+                e.SuppressKeyPress = true;
+                FindStudent();
+            };
             _list.MouseDoubleClick += (s, e) =>
             {
                 // Double-click the Name cell copies the name; anywhere else, the message.
                 ListViewHitTestInfo hit = _list.HitTest(e.Location);
                 if (hit.Item != null && hit.SubItem != null && hit.Item.SubItems.IndexOf(hit.SubItem) == NameColumn) CopyName();
-                else CopySelected();
+                else if (FindCellAt(e.Location) == null) CopySelected();   // the Find cell already acted on the click
             };
             _list.MouseUp += (s, e) => { if (e.Button == MouseButtons.Right) ShowRowMenu(e.Location); };
 
@@ -258,6 +293,7 @@ namespace NPIC_CARD_APP
             base.OnVisibleChanged(e);
             if (!Visible) return;
             RefreshState();   // Connect / Disconnect of the Telegram menu may have run while another view was shown
+            if (_loaded && RefreshPrinted()) UpdateStudentCells();   // cards may have been printed on the card page meanwhile
             if (IsHandleCreated)
                 BeginInvoke(new Action(() =>
                 {
@@ -396,6 +432,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void LoadMessages(bool fromDisk)
         {
+            RefreshPrinted();
             List<TelegramMessage> all;
             string error = null;
             if (!fromDisk || _reader.IsActive)
@@ -455,13 +492,15 @@ namespace NPIC_CARD_APP
             if (live && TopicIsNew(m)) RefreshTopics();  // a new group or topic for the Topic box, or a topic's name learnt
             if (live && !Matches(m, _txtSearch.Text.Trim())) return;
             string key = m.GroupId.ToString(CultureInfo.InvariantCulture) + "/" + m.MessageId.ToString(CultureInfo.InvariantCulture);
+            string name = TelegramNameFinder.Find(m.Text, _markers);
             string[] cells =
             {
                 m.ReceivedDateLocal == DateTimeOffset.MinValue ? "" : m.ReceivedDateLocal.LocalDateTime.ToString("yyyy-MM-dd HH:mm"),
                 m.GroupTitle ?? "",
                 m.MessageThreadId.HasValue ? TopicLabel(m.GroupId, m.MessageThreadId) : "",
                 m.SenderDisplay,
-                TelegramNameFinder.Find(m.Text, _markers) ?? "",
+                name ?? "",
+                "",   // SetStudentCell
                 (m.IsEdited ? "✎ " : "") + OneLine(m.Text)
             };
 
@@ -470,9 +509,11 @@ namespace NPIC_CARD_APP
             {
                 for (int i = 0; i < cells.Length; i++) item.SubItems[i].Text = cells[i];
                 item.Tag = m;
+                SetStudentCell(item, name);
                 return;
             }
-            item = new ListViewItem(cells) { Tag = m, ToolTipText = m.Text };
+            item = new ListViewItem(cells) { Tag = m, ToolTipText = m.Text, UseItemStyleForSubItems = false };
+            SetStudentCell(item, name);
             _rows[key] = item;
             if (live)
             {
@@ -774,6 +815,129 @@ namespace NPIC_CARD_APP
             CopyToClipboard(string.Join("\r\n", names));
         }
 
+        /// <summary>Find Student (button, Enter): the student named in the first selected message.</summary>
+        private void FindStudent()
+        {
+            TelegramMessage m = SelectedMessages().FirstOrDefault();
+            if (m == null)
+            {
+                Flash(Lang.T("Select a message first."), Theme.Warning);
+                return;
+            }
+            FindStudent(m);
+        }
+
+        /// <summary>Shows the card of the student named in <paramref name="m"/>, found after the Name after phrases.</summary>
+        private void FindStudent(TelegramMessage m)
+        {
+            string name = TelegramNameFinder.Find(m.Text, _markers);
+            if (name == null)
+            {
+                Flash(Lang.T("No name found in the selected message. Add the words that come before the name under Name after."), Theme.Warning);
+                return;
+            }
+            if (_findStudent != null) _findStudent(name);
+        }
+
+        // ===================== Printed =====================
+
+        /// <summary>
+        /// Reads print-history.csv again when it changed (or the workspace did): the Khmer and English names of every
+        /// student printed, with the last time and how many times. True when it was read again.
+        /// </summary>
+        private bool RefreshPrinted()
+        {
+            string path = PrintHistory.FilePath;
+            DateTime stamp;
+            try
+            {
+                stamp = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return false;
+            }
+            if (path == _printedPath && stamp == _printedStamp) return false;
+            _printedPath = path;
+            _printedStamp = stamp;
+
+            var map = new Dictionary<string, PrintedInfo>(StringComparer.Ordinal);
+            try
+            {
+                foreach (PrintRecord r in PrintHistory.Load())
+                    foreach (string key in new[] { TelegramNameFinder.NameKey(r.NameKh), TelegramNameFinder.NameKey(r.NameEn) })
+                    {
+                        if (key.Length == 0) continue;
+                        PrintedInfo info;
+                        if (!map.TryGetValue(key, out info)) map[key] = info = new PrintedInfo();
+                        if (r.PrintedAt > info.Last) info.Last = r.PrintedAt;
+                        if (r.IsFront) info.Times++;
+                    }
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
+            {
+                // No note rather than no reader: the print history page shows what is wrong with the file.
+            }
+            _printed = map;
+            return true;
+        }
+
+        /// <summary>
+        /// The Student cell of a row: "Find Student ›" (blue) for a name not printed yet, "✓ Printed 2026-12-10 ›" (orange)
+        /// for a name whose card is already in the print history, with when and how often in the row's tooltip.
+        /// </summary>
+        private void SetStudentCell(ListViewItem item, string name)
+        {
+            var m = (TelegramMessage)item.Tag;
+            ListViewItem.ListViewSubItem cell = item.SubItems[FindColumn];
+            PrintedInfo printed;
+            if (name == null)
+            {
+                cell.Text = "";
+                item.ToolTipText = m.Text;
+            }
+            else if (_printed.TryGetValue(TelegramNameFinder.NameKey(name), out printed))
+            {
+                int times = Math.Max(1, printed.Times);
+                cell.Text = Lang.F("✓ Printed {0} ›", printed.Last.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                cell.ForeColor = Theme.Warning;
+                string when = printed.Last.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                item.ToolTipText = (times == 1
+                        ? Lang.F("The card of {0} was already printed on {1}.", name, when)
+                        : Lang.F("The card of {0} was already printed {1} times, last on {2}.", name, times, when))
+                    + "\n\n" + m.Text;
+            }
+            else
+            {
+                cell.Text = Lang.T("Find Student ›");
+                cell.ForeColor = Theme.Accent;   // reads as a link
+                item.ToolTipText = m.Text;
+            }
+        }
+
+        /// <summary>The Student cells of every row again, after the print history changed.</summary>
+        private void UpdateStudentCells()
+        {
+            _list.BeginUpdate();
+            try
+            {
+                foreach (ListViewItem row in _list.Items)
+                    SetStudentCell(row, TelegramNameFinder.Find(((TelegramMessage)row.Tag).Text, _markers));
+            }
+            finally
+            {
+                _list.EndUpdate();
+            }
+        }
+
+        /// <summary>The row whose "Find Student ›" cell is at <paramref name="at"/>; null elsewhere or on a row without a name.</summary>
+        private ListViewItem FindCellAt(Point at)
+        {
+            ListViewHitTestInfo hit = _list.HitTest(at);
+            if (hit.Item == null || hit.SubItem == null || hit.Item.SubItems.IndexOf(hit.SubItem) != FindColumn) return null;
+            return hit.SubItem.Text.Length > 0 ? hit.Item : null;
+        }
+
         private void CopyToClipboard(string text)
         {
             if (string.IsNullOrEmpty(text)) return;
@@ -808,6 +972,8 @@ namespace NPIC_CARD_APP
             var m = (TelegramMessage)item.Tag;
             string name = TelegramNameFinder.Find(m.Text, _markers);
             ContextMenuStrip menu = ThemedMenu.Create();
+            menu.Items.Add(ThemedMenu.Item(name != null ? Lang.F("Find Student: {0}", name) : Lang.T("Find Student (no name found)"),
+                () => FindStudent(m), name != null));
             menu.Items.Add(ThemedMenu.Item(name != null ? Lang.F("Copy Name: {0}", name) : Lang.T("Copy Name (none found)"),
                 CopyName, name != null));
             menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Message"), CopySelected));

@@ -45,7 +45,8 @@ namespace NPIC_CARD_APP
         /// <param name="search">The matches for the text typed (all students for an empty text), in list order.</param>
         /// <param name="selected">Students already selected to print: marked with ✓.</param>
         /// <param name="total">How many students are loaded.</param>
-        public StudentSearchForm(Func<string, IList<Student>> search, ICollection<Student> selected, int total)
+        /// <param name="query">Text already in the search box (e.g. a name from a Telegram message); null = empty.</param>
+        public StudentSearchForm(Func<string, IList<Student>> search, ICollection<Student> selected, int total, string query = null)
         {
             _search = search;
             _selected = selected ?? new Student[0];
@@ -92,7 +93,8 @@ namespace NPIC_CARD_APP
             Controls.Add(_field);
             Controls.Add(_lblHint);
 
-            Fill();
+            if (!string.IsNullOrEmpty(query)) _box.Text = query;   // TextChanged fills the list
+            else Fill();
         }
 
         protected override void OnShown(EventArgs e)

@@ -27,8 +27,8 @@ namespace NPIC_CARD_APP
             return grid != null && grid.IsCurrentCellInEditMode;
         }
 
-        /// <summary>Opens the Find Student popup; the student picked is previewed on the card page.</summary>
-        private void ShowQuickSearch()
+        /// <summary>Opens the Find Student popup (with <paramref name="query"/> typed in); the student picked is previewed on the card page.</summary>
+        private void ShowQuickSearch(string query = null)
         {
             if (!Visible || WindowState == FormWindowState.Minimized) return;
 
@@ -37,15 +37,46 @@ namespace NPIC_CARD_APP
             {
                 if (string.IsNullOrEmpty(q)) return _students;
                 string card = RfidSearch.QueryKey(q);
-                return _students.Where(s => Matches(s, q) || RfidSearch.Matches(cards, s.StudentId, card)).ToList();
+                return _students.Where(s => Matches(s, q) || SameName(s, q) || RfidSearch.Matches(cards, s.StudentId, card)).ToList();
             };
 
             Student picked;
-            using (var form = new StudentSearchForm(search, _selection.ToList(), _students.Count))
+            using (var form = new StudentSearchForm(search, _selection.ToList(), _students.Count, query))
             {
                 if (form.ShowDialog(this) != DialogResult.OK) return;
                 picked = form.Picked;
             }
+            ShowFoundStudent(picked);
+        }
+
+        /// <summary>
+        /// Group Message Reader → Find Student ›: the student with this name (from a Telegram message) on the card page. One
+        /// student with that name is shown at once; none or several open Find Student with the name typed in, to pick one.
+        /// </summary>
+        private void FindStudentByName(string name)
+        {
+            name = (name ?? "").Trim();
+            if (name.Length == 0) return;
+            List<Student> found = _students.Where(s => SameName(s, name)).ToList();
+            if (found.Count == 1) ShowFoundStudent(found[0]);
+            else ShowQuickSearch(name);
+        }
+
+        /// <summary>
+        /// The Khmer or English name holds <paramref name="name"/>, spaces and zero-width spaces left out (a name typed in
+        /// Telegram rarely has the same spacing as the student list), case ignored.
+        /// </summary>
+        private static bool SameName(Student s, string name)
+        {
+            string q = TelegramNameFinder.NameKey(name);
+            if (q.Length == 0) return false;
+            return TelegramNameFinder.NameKey(s.NameKh).IndexOf(q, StringComparison.Ordinal) >= 0
+                || TelegramNameFinder.NameKey(s.NameEn).IndexOf(q, StringComparison.Ordinal) >= 0;
+        }
+
+        /// <summary>Shows <paramref name="picked"/> on the card page and selects it to print.</summary>
+        private void ShowFoundStudent(Student picked)
+        {
             if (picked == null || !_students.Contains(picked)) return;   // the list was reloaded meanwhile
 
             if (ListShown || DashboardShown || TelegramShown) _viewTabs.SelectedIndex = (int)MainView.Cards;
