@@ -345,6 +345,7 @@
     <Compile Include="Services\StudentTags.cs" />
     <Compile Include="Services\MobileLinkServer.cs" />
     <Compile Include="Services\TelegramModels.cs" />
+    <Compile Include="Services\TelegramNameFinder.cs" />
     <Compile Include="Services\SecureTokenProvider.cs" />
     <Compile Include="Services\JsonStorageService.cs" />
     <Compile Include="Services\TelegramReaderService.cs" />

@@ -34,6 +34,14 @@ namespace NPIC_CARD_APP
         private readonly Dictionary<string, ListViewItem> _rows = new Dictionary<string, ListViewItem>(StringComparer.Ordinal);
         private bool _busy;
 
+        // ---- Name after: the phrases a student's name follows ("ខ្ញុំបាទឈ្មោះ", "នាងខ្ញុំ"…), one button each ----
+        private const int NameColumn = 4;
+        private List<string> _markers;
+        private readonly FlowLayoutPanel _phrases;
+        private readonly TextBox _txtPhrase;
+        private readonly PillButton _btnAddPhrase, _btnResetPhrases;
+        private readonly ToolTip _tip = new ToolTip();
+
         /// <param name="saveSettings">Saves <paramref name="settings"/> to disk (the main window's settings object).</param>
         public TelegramReaderForm(TelegramReaderService reader, AppSettings settings, Action saveSettings)
         {
@@ -100,6 +108,26 @@ namespace NPIC_CARD_APP
                        "Only messages sent after that are read; older chat history cannot be."
             };
 
+            // ---- Name after ----
+            _markers = TelegramNameFinder.ParseMarkers(settings.TelegramNameMarkers);
+            _phrases = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true,
+                BackColor = Theme.Surface, Padding = new Padding(22, 0, 22, 6)
+            };
+            _txtPhrase = new TextBox { Width = 170, Margin = new Padding(6, 5, 6, 0) };
+            _txtPhrase.HandleCreated += (s, e) => SetCueBanner(_txtPhrase, "New phrase, e.g. ខ្ញុំបាទឈ្មោះ");
+            _txtPhrase.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode != Keys.Enter) return;
+                e.SuppressKeyPress = true;
+                AddPhrase();
+            };
+            _btnAddPhrase = ModalUi.ToolButton("Add", (s, e) => AddPhrase());
+            _btnResetPhrases = ModalUi.ToolButton("Reset", (s, e) => ResetPhrases());
+            _tip.SetToolTip(_btnResetPhrases, Lang.T("Put back the phrases Card Studio starts with"));
+            BuildPhraseButtons();
+
             // ---- Messages ----
             var bar = new TableLayoutPanel
             {
@@ -127,12 +155,20 @@ namespace NPIC_CARD_APP
                 BackColor = Theme.SurfaceAlt, ForeColor = Theme.TextMain
             };
             _list.Columns.Add("Received", 120);
-            _list.Columns.Add("Group", 170);
-            _list.Columns.Add("Topic", 60);
-            _list.Columns.Add("From", 170);
+            _list.Columns.Add("Group", 150);
+            _list.Columns.Add("Topic", 55);
+            _list.Columns.Add("From", 150);
+            _list.Columns.Add("Name", 140);
             _list.Columns.Add("Message", 400);
-            _list.Resize += (s, e) => _list.Columns[4].Width = Math.Max(160, _list.ClientSize.Width - 520 - 4);
-            _list.DoubleClick += (s, e) => CopySelected();
+            _list.Resize += (s, e) => _list.Columns[5].Width = Math.Max(160, _list.ClientSize.Width - 615 - 4);
+            _list.MouseDoubleClick += (s, e) =>
+            {
+                // Double-click the Name cell copies the name; anywhere else, the message.
+                ListViewHitTestInfo hit = _list.HitTest(e.Location);
+                if (hit.Item != null && hit.SubItem != null && hit.Item.SubItems.IndexOf(hit.SubItem) == NameColumn) CopyName();
+                else CopySelected();
+            };
+            _list.MouseUp += (s, e) => { if (e.Button == MouseButtons.Right) ShowRowMenu(e.Location); };
             var listHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Surface, Padding = new Padding(22, 0, 22, 10) };
             listHost.Controls.Add(_list);
 
@@ -143,11 +179,13 @@ namespace NPIC_CARD_APP
             footer.Controls.Add(btnClose);
             footer.Controls.Add(_btnConnect);
             footer.Controls.Add(ModalUi.Button("Open Messages File", PillKind.Secondary, (s, e) => OpenFile()));
+            footer.Controls.Add(ModalUi.Button("Copy Name", PillKind.Secondary, (s, e) => CopyName()));
             footer.Controls.Add(ModalUi.Button("Copy Message", PillKind.Ghost, (s, e) => CopySelected()));
 
             // Docking runs in reverse add order: the fill control first, the edges last.
             Controls.Add(listHost);
             Controls.Add(bar);
+            Controls.Add(_phrases);
             Controls.Add(hint);
             Controls.Add(top);
             Controls.Add(footer);
@@ -170,6 +208,7 @@ namespace NPIC_CARD_APP
         {
             _reader.StatusChanged -= OnStatusChanged;
             _reader.MessageReceived -= OnMessageReceived;
+            _tip.Dispose();
             base.OnFormClosed(e);
         }
 
@@ -184,6 +223,9 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.C:
                     if (ActiveControl == _list) { CopySelected(); return true; }
                     break;
+                case Keys.Control | Keys.Shift | Keys.C:
+                    CopyName();
+                    return true;
             }
             return base.ProcessCmdKey(ref msg, keyData);
         }
@@ -351,6 +393,7 @@ namespace NPIC_CARD_APP
                 m.GroupTitle ?? "",
                 m.MessageThreadId.HasValue ? "#" + m.MessageThreadId.Value.ToString(CultureInfo.InvariantCulture) : "",
                 m.SenderDisplay,
+                TelegramNameFinder.Find(m.Text, _markers) ?? "",
                 (m.IsEdited ? "✎ " : "") + OneLine(m.Text)
             };
 
@@ -395,27 +438,163 @@ namespace NPIC_CARD_APP
             return (text ?? "").Replace("\r\n", " ⏎ ").Replace('\n', ' ').Replace('\r', ' ');
         }
 
+        // ===================== Name after =====================
+
+        /// <summary>The "Name after:" row: one button per phrase, then the box and buttons to add or reset them.</summary>
+        private void BuildPhraseButtons()
+        {
+            _phrases.SuspendLayout();
+            _phrases.Controls.Remove(_txtPhrase);
+            _phrases.Controls.Remove(_btnAddPhrase);
+            _phrases.Controls.Remove(_btnResetPhrases);
+            foreach (Control old in _phrases.Controls.Cast<Control>().ToList()) old.Dispose();
+
+            _phrases.Controls.Add(new Label
+            {
+                Text = "Name after:", AutoSize = true, ForeColor = Theme.TextSoft, Margin = new Padding(0, 9, 8, 0)
+            });
+            foreach (string marker in _markers)
+            {
+                string phrase = marker;
+                PillButton chip = ModalUi.ToolButton(phrase + "  ▾", null);
+                chip.UseMnemonic = false;
+                chip.Click += (s, e) => ShowPhraseMenu(chip, phrase);
+                _tip.SetToolTip(chip, Lang.F("Copy the name after \"{0}\" in the selected message, or remove this phrase", phrase));
+                _phrases.Controls.Add(chip);
+            }
+            if (_markers.Count == 0)
+                _phrases.Controls.Add(new Label
+                {
+                    Text = "No phrases: add the words that come before a student's name", AutoSize = true,
+                    ForeColor = Theme.Warning, Margin = new Padding(0, 9, 8, 0)
+                });
+            _phrases.Controls.Add(_txtPhrase);
+            _phrases.Controls.Add(_btnAddPhrase);
+            _phrases.Controls.Add(_btnResetPhrases);
+            _phrases.ResumeLayout(true);
+        }
+
+        private void ShowPhraseMenu(Control chip, string phrase)
+        {
+            ContextMenuStrip menu = ThemedMenu.Create();
+            TelegramMessage selected = SelectedMessages().FirstOrDefault();
+            string name = selected == null ? null : TelegramNameFinder.Find(selected.Text, new[] { phrase });
+            menu.Items.Add(ThemedMenu.Item(
+                name != null ? Lang.F("Copy \"{0}\"", name) : Lang.T("Copy the name after this phrase (select a message that has it)"),
+                () => CopyToClipboard(name), name != null));
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(ThemedMenu.Item(Lang.F("Remove \"{0}\"", phrase), () => RemovePhrase(phrase)));
+            menu.Closed += (s, e) => BeginInvoke((Action)menu.Dispose);
+            menu.Show(chip, new Point(0, chip.Height + 2));
+        }
+
+        private void AddPhrase()
+        {
+            string phrase = _txtPhrase.Text.Trim();
+            if (phrase.Length == 0)
+            {
+                _txtPhrase.Focus();
+                return;
+            }
+            if (!_markers.Any(m => string.Equals(m, phrase, StringComparison.OrdinalIgnoreCase))) _markers.Add(phrase);
+            _txtPhrase.Clear();
+            PhrasesChanged();
+            _txtPhrase.Focus();
+        }
+
+        private void RemovePhrase(string phrase)
+        {
+            _markers.RemoveAll(m => string.Equals(m, phrase, StringComparison.OrdinalIgnoreCase));
+            PhrasesChanged();
+        }
+
+        private void ResetPhrases()
+        {
+            _markers = TelegramNameFinder.DefaultMarkers.ToList();
+            PhrasesChanged();
+        }
+
+        /// <summary>Saves the phrases, rebuilds their buttons and finds the names of the listed messages again.</summary>
+        private void PhrasesChanged()
+        {
+            _settings.TelegramNameMarkers = TelegramNameFinder.JoinMarkers(_markers);
+            _saveSettings();
+            BuildPhraseButtons();
+            LoadMessages(false);
+        }
+
         // ===================== Actions =====================
+
+        private List<TelegramMessage> SelectedMessages()
+        {
+            return _list.SelectedItems.Cast<ListViewItem>().Select(i => (TelegramMessage)i.Tag).ToList();
+        }
 
         /// <summary>Copies the text of the selected messages (one per paragraph) to the clipboard.</summary>
         private void CopySelected()
         {
-            List<TelegramMessage> picked = _list.SelectedItems.Cast<ListViewItem>().Select(i => (TelegramMessage)i.Tag).ToList();
+            List<TelegramMessage> picked = SelectedMessages();
             if (picked.Count == 0) return;
-            var sb = new StringBuilder();
-            foreach (TelegramMessage m in picked)
+            CopyToClipboard(string.Join("\r\n\r\n", picked.Select(m => m.Text)));
+        }
+
+        /// <summary>Copies the student name of the selected messages (one per line), found after the "Name after" phrases.</summary>
+        private void CopyName()
+        {
+            List<TelegramMessage> picked = SelectedMessages();
+            if (picked.Count == 0)
             {
-                if (sb.Length > 0) sb.Append("\r\n\r\n");
-                sb.Append(m.Text);
+                Flash(Lang.T("Select a message first."), Theme.Warning);
+                return;
             }
+            List<string> names = picked.Select(m => TelegramNameFinder.Find(m.Text, _markers)).Where(n => n != null).ToList();
+            if (names.Count == 0)
+            {
+                Flash(Lang.T("No name found in the selected message. Add the words that come before the name under Name after."), Theme.Warning);
+                return;
+            }
+            CopyToClipboard(string.Join("\r\n", names));
+        }
+
+        private void CopyToClipboard(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
             try
             {
-                Clipboard.SetText(sb.ToString());
+                Clipboard.SetText(text);
+                Flash(Lang.F("Copied: {0}", OneLine(text.Length > 80 ? text.Substring(0, 80) + "…" : text)), Theme.Success);
             }
             catch (ExternalException)
             {
                 AppDialog.Show(this, "The clipboard is busy. Try again.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
+        }
+
+        /// <summary>A short note in place of the message count, until the list changes.</summary>
+        private void Flash(string text, Color color)
+        {
+            _lblCount.Text = text;
+            _lblCount.ForeColor = color;
+        }
+
+        /// <summary>Right-click on a message: copy its name or its text.</summary>
+        private void ShowRowMenu(Point at)
+        {
+            ListViewItem item = _list.GetItemAt(at.X, at.Y);
+            if (item == null) return;
+            if (!item.Selected)
+            {
+                _list.SelectedItems.Clear();
+                item.Selected = true;
+            }
+            var m = (TelegramMessage)item.Tag;
+            string name = TelegramNameFinder.Find(m.Text, _markers);
+            ContextMenuStrip menu = ThemedMenu.Create();
+            menu.Items.Add(ThemedMenu.Item(name != null ? Lang.F("Copy Name: {0}", name) : Lang.T("Copy Name (none found)"),
+                CopyName, name != null));
+            menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Message"), CopySelected));
+            menu.Closed += (s, e) => BeginInvoke((Action)menu.Dispose);
+            menu.Show(_list, at);
         }
 
         private void OpenFile()

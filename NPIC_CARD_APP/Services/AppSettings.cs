@@ -271,6 +271,12 @@ namespace NPIC_CARD_APP.Services
 
         private static readonly byte[] TelegramTokenEntropy = Encoding.UTF8.GetBytes("NPIC_CARD_APP.TelegramBotToken");
 
+        /// <summary>
+        /// Phrases a student's name follows in a group message ("ខ្ញុំបាទឈ្មោះ", "នាងខ្ញុំ"…), one per line: Copy Name of the
+        /// Group Message Reader copies the words after them. See <see cref="TelegramNameFinder"/>.
+        /// </summary>
+        public string TelegramNameMarkers { get; set; }
+
         /// <summary>Look for a new version (at most once a day) when Card Studio starts.</summary>
         public bool CheckUpdatesOnStartup { get; set; }
 
@@ -552,6 +558,7 @@ namespace NPIC_CARD_APP.Services
             MobileLinkTokenProtected = "";
             TelegramReaderEnabled = false;
             TelegramBotTokenProtected = "";
+            TelegramNameMarkers = TelegramNameFinder.JoinMarkers(TelegramNameFinder.DefaultMarkers);
             CheckUpdatesOnStartup = true;
             LastUpdateCheck = DateTime.MinValue;
             SkippedUpdateVersion = "";
