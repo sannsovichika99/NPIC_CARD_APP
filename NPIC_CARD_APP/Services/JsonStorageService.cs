@@ -168,6 +168,34 @@ namespace NPIC_CARD_APP.Services
             }
         }
 
+        /// <summary>
+        /// Removes the saved messages with the same group and message id as <paramref name="messages"/> and saves the file.
+        /// Returns how many were removed. Throws IOException / UnauthorizedAccessException when the file cannot be written
+        /// (the list in memory is then unchanged), InvalidDataException when the file cannot be read.
+        /// </summary>
+        public int Remove(IEnumerable<TelegramMessage> messages)
+        {
+            if (messages == null) throw new ArgumentNullException("messages");
+            lock (_gate)
+            {
+                if (!_loaded) Load();
+                var keys = new HashSet<string>(messages.Where(m => m != null).Select(Key), StringComparer.Ordinal);
+                List<TelegramMessage> kept = _items.Where(m => !keys.Contains(Key(m))).ToList();
+                int removed = _items.Count - kept.Count;
+                if (removed == 0) return 0;
+
+                WriteAtomic(FilePath, ToJson(kept));
+                _items.Clear();
+                _index.Clear();
+                foreach (TelegramMessage m in kept)
+                {
+                    _index[Key(m)] = _items.Count;
+                    _items.Add(m);
+                }
+                return removed;
+            }
+        }
+
         /// <summary>Whether <paramref name="incoming"/> should replace <paramref name="saved"/> (same group and message).</summary>
         private static bool IsNewer(TelegramMessage incoming, TelegramMessage saved)
         {

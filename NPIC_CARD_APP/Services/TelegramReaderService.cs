@@ -324,14 +324,132 @@ namespace NPIC_CARD_APP.Services
             }
         }
 
+        // ===================== Forum topics =====================
+
+        /// <summary>Longest text of one Telegram message.</summary>
+        public const int MaxMessageLength = 4096;
+
+        /// <summary>Longest name of a forum topic.</summary>
+        public const int MaxTopicNameLength = 128;
+
+        /// <summary>
+        /// Creates the forum topic <paramref name="name"/> in the group <paramref name="chatId"/> (createForumTopic). Works
+        /// whether or not the reader is connected. The group must have Topics turned on and the bot must be an admin there
+        /// with the "Manage topics" right. Throws <see cref="TelegramApiException"/>, HttpRequestException /
+        /// TaskCanceledException (no answer).
+        /// </summary>
+        /// <returns>The new topic's message_thread_id.</returns>
+        public async Task<long> CreateTopicAsync(string token, long chatId, string name, CancellationToken ct)
+        {
+            token = CheckToken(token);
+            name = (name ?? "").Trim();
+            if (name.Length == 0) throw new ArgumentException("A topic needs a name.", "name");
+            if (name.Length > MaxTopicNameLength) name = name.Substring(0, MaxTopicNameLength);
+
+            var topic = await CallAsync(token, "createForumTopic", ct, new FormUrlEncodedContent(new[]
+            {
+                new KeyValuePair<string, string>("chat_id", chatId.ToString(CultureInfo.InvariantCulture)),
+                new KeyValuePair<string, string>("name", name)
+            })).ConfigureAwait(false) as Dictionary<string, object>;
+            long? threadId = TelegramMessage.Json.Long(topic, "message_thread_id");
+            if (!threadId.HasValue) throw new TelegramApiException(0, "createForumTopic: no message_thread_id in the answer.", 0);
+            return threadId.Value;
+        }
+
+        /// <summary>
+        /// Posts <paramref name="text"/> in the forum topic <paramref name="threadId"/> of the group (sendMessage, split at
+        /// line ends into messages of at most <see cref="MaxMessageLength"/>). Throws like <see cref="CreateTopicAsync"/>;
+        /// <see cref="IsTopicGone"/> tells when the topic no longer exists.
+        /// </summary>
+        public async Task PostToTopicAsync(string token, long chatId, long threadId, string text, CancellationToken ct)
+        {
+            token = CheckToken(token);
+            foreach (string part in SplitMessage(text))
+                await CallAsync(token, "sendMessage", ct, new FormUrlEncodedContent(new[]
+                {
+                    new KeyValuePair<string, string>("chat_id", chatId.ToString(CultureInfo.InvariantCulture)),
+                    new KeyValuePair<string, string>("message_thread_id", threadId.ToString(CultureInfo.InvariantCulture)),
+                    new KeyValuePair<string, string>("text", part)
+                })).ConfigureAwait(false);
+        }
+
+        /// <summary>Telegram answered that the forum topic posted to does not exist (any more): it was deleted.</summary>
+        public static bool IsTopicGone(Exception ex)
+        {
+            var api = ex as TelegramApiException;
+            if (api == null) return false;
+            string d = api.Message ?? "";
+            return d.IndexOf("thread not found", StringComparison.OrdinalIgnoreCase) >= 0
+                || d.IndexOf("TOPIC_DELETED", StringComparison.OrdinalIgnoreCase) >= 0
+                || d.IndexOf("TOPIC_ID_INVALID", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static string CheckToken(string token)
+        {
+            token = (token ?? "").Trim();
+            if (!SecureTokenProvider.LooksValid(token))
+                throw new TelegramApiException(401, Lang.T("This is not a bot token. Copy it again from @BotFather: it looks like 123456789:AAH…"), 0);
+            return token;
+        }
+
+        /// <summary>The text in parts of at most <see cref="MaxMessageLength"/>, cut at line ends where it can; no empty parts.</summary>
+        private static List<string> SplitMessage(string text)
+        {
+            var parts = new List<string>();
+            string rest = (text ?? "").Trim();
+            while (rest.Length > MaxMessageLength)
+            {
+                int cut = rest.LastIndexOf('\n', MaxMessageLength - 1);
+                if (cut <= 0) cut = MaxMessageLength;
+                parts.Add(rest.Substring(0, cut).TrimEnd());
+                rest = rest.Substring(cut).TrimStart();
+            }
+            if (rest.Length > 0) parts.Add(rest);
+            return parts;
+        }
+
+        /// <summary>The reason a Bot API call failed, for the user (translated, redacted).</summary>
+        public static string Explain(Exception ex)
+        {
+            var api = ex as TelegramApiException;
+            if (api != null)
+            {
+                string d = api.Message ?? "";
+                if (api.ErrorCode == 401 || api.ErrorCode == 404)
+                    return Lang.T("Telegram did not accept this bot token (wrong or revoked). Get the token again from @BotFather.");
+                if (d.IndexOf("not a forum", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return Lang.T("Topics are not turned on in this group. In the group's settings turn on Topics, then try again.");
+                if (d.IndexOf("not enough rights", StringComparison.OrdinalIgnoreCase) >= 0
+                    || d.IndexOf("ADMIN_REQUIRED", StringComparison.OrdinalIgnoreCase) >= 0
+                    || d.IndexOf("RIGHT_FORBIDDEN", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return Lang.T("The bot cannot create topics in this group. Make it a group admin with the Manage topics right, then try again.");
+                if (d.IndexOf("TOPIC_CLOSED", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return Lang.T("This topic is closed. Reopen it in Telegram, or type another topic name, then try again.");
+                if (d.IndexOf("chat not found", StringComparison.OrdinalIgnoreCase) >= 0
+                    || d.IndexOf("kicked", StringComparison.OrdinalIgnoreCase) >= 0
+                    || d.IndexOf("not a member", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return Lang.T("The bot is no longer in this group. Add it to the group again, then try again.");
+                if (api.ErrorCode == 429)
+                    return Lang.F("Telegram asked to wait {0} s (too many requests).", Math.Max(1, api.RetryAfter));
+                return Lang.F("Telegram: {0}", api.Message);
+            }
+            if (ex is TaskCanceledException || ex is HttpRequestException || ex is WebException || ex is IOException)
+                return Lang.T("Could not reach Telegram. Check the internet connection, then connect again.") + " " + Describe(ex);
+            return SecureTokenProvider.Redact(ex.Message);
+        }
+
         /// <summary>
         /// One Bot API call: the "result" of an ok answer, else <see cref="TelegramApiException"/>. HttpClient timeouts come
-        /// out as TaskCanceledException without <paramref name="ct"/> being cancelled.
+        /// out as TaskCanceledException without <paramref name="ct"/> being cancelled. With <paramref name="form"/>, a POST
+        /// of those fields (text of any length and script); without, a GET.
         /// </summary>
-        private async Task<object> CallAsync(string token, string methodAndQuery, CancellationToken ct)
+        private async Task<object> CallAsync(string token, string methodAndQuery, CancellationToken ct, HttpContent form = null)
         {
             string url = "https://api.telegram.org/bot" + token + "/" + methodAndQuery;
-            using (HttpResponseMessage response = await _http.GetAsync(url, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false))
+            using (form)
+            using (HttpResponseMessage response = form == null
+                ? await _http.GetAsync(url, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false)
+                : await _http.PostAsync(url, form, ct).ConfigureAwait(false))
             {
                 string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 Dictionary<string, object> json = null;

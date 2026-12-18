@@ -65,6 +65,7 @@ namespace NPIC_CARD_APP
         {
             public DateTime Last;   // the last time a side of the card was printed
             public int Times;       // front sides printed
+            public string StudentId, NameKh, NameEn;   // of the last print
         }
         private Dictionary<string, PrintedInfo> _printed = new Dictionary<string, PrintedInfo>(StringComparer.Ordinal);
         private string _printedPath;
@@ -107,6 +108,9 @@ namespace NPIC_CARD_APP
             Button btnBot = ModalUi.Button("Bot Settings…", PillKind.Secondary, (s, e) => ShowBotSettings());
             btnBot.Margin = new Padding(8, 0, 0, 0);
             _tip.SetTip(btnBot, "The bot token, connecting when Card Studio starts, and where the messages are saved");
+            Button btnHistory = ModalUi.Button("Sent History…", PillKind.Secondary, (s, e) => ShowSentHistory());
+            btnHistory.Margin = new Padding(8, 0, 0, 0);
+            _tip.SetTip(btnHistory, "The students the bot posted in forum topics with Create Topic…: when, the group and the topic");
             Button btnFile = ModalUi.Button("Open Messages File", PillKind.Secondary, (s, e) => OpenFile());
             btnFile.Margin = new Padding(8, 0, 0, 0);
             _tip.SetTip(btnFile, "Show messages.json, where the group messages are saved, in Windows Explorer");
@@ -118,6 +122,7 @@ namespace NPIC_CARD_APP
                 BackColor = Theme.Surface, Margin = new Padding(12, 0, 0, 0)
             };
             actions.Controls.Add(btnBot);
+            actions.Controls.Add(btnHistory);
             actions.Controls.Add(btnFile);
             actions.Controls.Add(_btnConnect);
 
@@ -172,15 +177,17 @@ namespace NPIC_CARD_APP
             _tip.SetToolTip(_btnResetPhrases, Lang.T("Put back the phrases Card Studio starts with"));
             BuildPhraseButtons();
 
-            // ---- Messages: title, topic, count | Copy Name, Copy Message, search ----
+            // ---- Messages: title, topic, count | Find Student, Copy Name, Copy Message, Create Topic, Clear, search ----
             var bar = new TableLayoutPanel
             {
-                Dock = DockStyle.Top, Height = 46, ColumnCount = 7, RowCount = 1, BackColor = Theme.Surface,
+                Dock = DockStyle.Top, Height = 46, ColumnCount = 9, RowCount = 1, BackColor = Theme.Surface,
                 Padding = new Padding(0, 4, 0, 4), Margin = new Padding(0)
             };
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -216,10 +223,16 @@ namespace NPIC_CARD_APP
             bar.Controls.Add(btnFind, 3, 0);
             bar.Controls.Add(btnCopyName, 4, 0);
             bar.Controls.Add(btnCopyMessage, 5, 0);
+            PillButton btnClear = ModalUi.ToolButton("Clear", (s, e) => ClearMessages());
+            _tip.SetTip(btnClear, "Delete the messages shown in the list (of the topic and search in use) from messages.json");
+            PillButton btnTopic = ModalUi.ToolButton("Create Topic…", (s, e) => CreateTopic());
+            _tip.SetTip(btnTopic, "The bot creates a forum topic in a group and posts the students of the selected messages whose card is printed");
+            bar.Controls.Add(btnTopic, 6, 0);
+            bar.Controls.Add(btnClear, 7, 0);
             _txtSearch = new TextBox { Dock = DockStyle.Fill, Margin = new Padding(8, 7, 0, 0) };
             _txtSearch.HandleCreated += (s, e) => Lang.SetCueBanner(_txtSearch, "Search messages, groups, senders… (Ctrl+F)");
             _txtSearch.TextChanged += (s, e) => LoadMessages(false);
-            bar.Controls.Add(_txtSearch, 6, 0);
+            bar.Controls.Add(_txtSearch, 8, 0);
 
             _list = new ListView
             {
@@ -304,7 +317,7 @@ namespace NPIC_CARD_APP
 
         /// <summary>
         /// Main window keys while the reader is shown: Ctrl+F goes to the search, Ctrl+C copies the selected messages,
-        /// Ctrl+Shift+C their names, F5 reads messages.json again, Esc clears the search (and when there is none, the main
+        /// Ctrl+Shift+C their names, Delete deletes them (after asking), F5 reads messages.json again, Esc clears the search (and when there is none, the main
         /// window goes back to the cards).
         /// </summary>
         public bool HandleKey(Keys keyData)
@@ -321,6 +334,10 @@ namespace NPIC_CARD_APP
                     return true;
                 case Keys.Control | Keys.Shift | Keys.C:
                     CopyName();
+                    return true;
+                case Keys.Delete:
+                    if (!_list.Focused) return false;   // a text box deletes its own text
+                    DeleteSelected();
                     return true;
                 case Keys.F5:
                     LoadMessages(true);
@@ -839,6 +856,281 @@ namespace NPIC_CARD_APP
             if (_findStudent != null) _findStudent(name);
         }
 
+        /// <summary>
+        /// Clear: deletes from messages.json, after asking, every message the list shows — of the bot, topic and search in
+        /// use (also those past the <see cref="MaxRows"/> shown). Messages that arrive afterwards are kept.
+        /// </summary>
+        private void ClearMessages()
+        {
+            string query = _txtSearch.Text.Trim();
+            List<TelegramMessage> doomed = _reader.Store.Snapshot().Where(ForActiveBot).Where(m => Matches(m, query)).ToList();
+            if (doomed.Count == 0)
+            {
+                Flash(Lang.T("No messages to clear."), Theme.Warning);
+                return;
+            }
+            bool everything = query.Length == 0 && _topicFilter.Length == 0;
+            string count = doomed.Count.ToString("N0");
+            string ask = everything
+                ? Lang.F("Delete all {0} saved messages from messages.json?", count)
+                : Lang.F("Delete the {0} messages shown (of the topic and search in use) from messages.json?", count);
+            ask += "\n\n" + Lang.T("This cannot be undone.");
+            int removed = DeleteMessages(doomed, ask);
+            if (removed >= 0) Flash(Lang.F("{0} messages cleared.", removed.ToString("N0")), Theme.Success);
+        }
+
+        /// <summary>Delete Message (right-click): deletes the selected messages from messages.json, after asking.</summary>
+        private void DeleteSelected()
+        {
+            List<TelegramMessage> picked = SelectedMessages();
+            if (picked.Count == 0) return;
+            string ask = picked.Count == 1
+                ? Lang.F("Delete this message from messages.json?\n\n{0}", OneLine(Shorten(picked[0].Text, 200)))
+                : Lang.F("Delete the {0} selected messages from messages.json?", picked.Count.ToString("N0"));
+            ask += "\n\n" + Lang.T("This cannot be undone.");
+            int removed = DeleteMessages(picked, ask);
+            if (removed >= 0) Flash(Lang.F("{0} messages deleted.", removed.ToString("N0")), Theme.Success);
+        }
+
+        /// <summary>
+        /// Asks <paramref name="ask"/> (No by default), then deletes <paramref name="messages"/> from messages.json and fills
+        /// the list again. How many were deleted; -1 when not asked to or the file could not be saved (the user was told).
+        /// </summary>
+        private int DeleteMessages(List<TelegramMessage> messages, string ask)
+        {
+            if (AppDialog.Show(this, ask, Lang.T(Caption), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return -1;
+
+            int removed;
+            try
+            {
+                removed = _reader.Store.Remove(messages);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
+            {
+                AppDialog.Show(this, ex.Message, Lang.T(Caption), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return -1;
+            }
+            LoadMessages(false);
+            return removed;
+        }
+
+        private static string Shorten(string text, int max)
+        {
+            text = text ?? "";
+            return text.Length > max ? text.Substring(0, max) + "…" : text;
+        }
+
+        // ===================== Create Topic =====================
+
+        /// <summary>
+        /// Create Topic…: the students named in the selected messages whose card is printed (once each, in list order), posted
+        /// in a forum topic of a group chosen on <see cref="TelegramCreateTopicForm"/>: the topic with that name when the group
+        /// has it, else a new one the bot creates.
+        /// </summary>
+        private void CreateTopic()
+        {
+            List<TelegramMessage> picked = _list.SelectedItems.Cast<ListViewItem>().OrderBy(i => i.Index)
+                .Select(i => (TelegramMessage)i.Tag).ToList();
+            if (picked.Count == 0)
+            {
+                Flash(Lang.T("Select the messages of the students first."), Theme.Warning);
+                return;
+            }
+            if (string.IsNullOrEmpty(_settings.TelegramBotToken))
+            {
+                ShowBotSettings();   // no bot yet: paste its token there
+                return;
+            }
+
+            RefreshPrinted();
+            var students = new List<TelegramCreateTopicForm.StudentEntry>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var notPrinted = new List<string>();
+            int noName = 0;
+            foreach (TelegramMessage m in picked)
+            {
+                string name = TelegramNameFinder.Find(m.Text, _markers);
+                if (name == null)
+                {
+                    noName++;
+                    continue;
+                }
+                PrintedInfo info;
+                if (!_printed.TryGetValue(TelegramNameFinder.NameKey(name), out info))
+                {
+                    if (!notPrinted.Contains(name)) notPrinted.Add(name);
+                    continue;
+                }
+                string id = string.IsNullOrWhiteSpace(info.StudentId) ? TelegramNameFinder.NameKey(name) : info.StudentId.Trim();
+                if (!seen.Add(id)) continue;
+                students.Add(new TelegramCreateTopicForm.StudentEntry { Key = id, Text = StudentLine(info, name) });
+            }
+
+            if (students.Count == 0)
+            {
+                Flash(notPrinted.Count > 0
+                    ? Lang.T("None of the selected students has a printed card yet.")
+                    : Lang.T("No name found in the selected message. Add the words that come before the name under Name after."),
+                    Theme.Warning);
+                return;
+            }
+
+            List<TelegramCreateTopicForm.GroupChoice> groups = _reader.Store.Snapshot().Where(ForActiveBot)
+                .OrderBy(m => m.ReceivedDateLocal)
+                .GroupBy(m => m.GroupId)
+                .Select(g => new TelegramCreateTopicForm.GroupChoice
+                {
+                    Id = g.Key,
+                    Title = g.Select(m => m.GroupTitle).LastOrDefault(t => !string.IsNullOrEmpty(t)) ?? g.Key.ToString(CultureInfo.InvariantCulture)
+                })
+                .OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+            TelegramPostLog log;
+            try
+            {
+                log = TelegramPostLog.Load(_reader.Store.FilePath);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                // Without it, students already posted could be posted again: do not send.
+                AppDialog.Show(this, Lang.F("Cannot read {0}:", Path.Combine(Path.GetDirectoryName(_reader.Store.FilePath) ?? "", "posted-students.tsv"))
+                    + " " + ex.Message, Lang.T(Caption), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            var notes = new List<string>();
+            if (notPrinted.Count > 0)
+                notes.Add(Lang.F("Left out, card not printed yet: {0}", string.Join(", ", notPrinted)));
+            if (noName > 0)
+                notes.Add(Lang.F("Left out, no name found: {0} messages", noName));
+            string topicName = Lang.F("Printed cards {0}", DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+
+            long? bot = ActiveBotId();
+            using (var form = new TelegramCreateTopicForm(_reader, _settings.TelegramBotToken, groups, picked[0].GroupId,
+                KnownTopics(bot), (g, t, n) => RememberTopic(bot, g, t, n), (g, t) => ForgetTopic(bot, g, t),
+                log, topicName, Lang.T("Student cards printed and ready to collect:"), students,
+                notes.Count == 0 ? null : string.Join("\n", notes)))
+            {
+                if (form.ShowDialog(FindForm()) == DialogResult.OK && !IsDisposed) Flash(form.Result, Theme.Success);
+            }
+        }
+
+        /// <summary>Sent History…: every student posted with Create Topic…, newest first.</summary>
+        private void ShowSentHistory()
+        {
+            TelegramPostLog log;
+            try
+            {
+                log = TelegramPostLog.Load(_reader.Store.FilePath);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                AppDialog.Show(this, Lang.F("Cannot read {0}:", Path.Combine(Path.GetDirectoryName(_reader.Store.FilePath) ?? "", "posted-students.tsv"))
+                    + " " + ex.Message, Lang.T(Caption), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            // Names for the lines written before the log kept them: the newest the saved messages and made topics know.
+            var groupTitles = new Dictionary<long, string>();
+            foreach (TelegramMessage m in _reader.Store.Snapshot().OrderBy(x => x.ReceivedDateLocal))
+                if (!string.IsNullOrEmpty(m.GroupTitle)) groupTitles[m.GroupId] = m.GroupTitle;
+            var topicNames = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (TelegramCreateTopicForm.KnownTopic t in KnownTopics(null).AsEnumerable().Reverse())   // newest wins
+                topicNames[t.GroupId.ToString(CultureInfo.InvariantCulture) + "/" + t.ThreadId.ToString(CultureInfo.InvariantCulture)] = t.Name;
+
+            using (var form = new TelegramSentHistoryForm(log, groupTitles, topicNames)) form.ShowDialog(FindForm());
+        }
+
+        /// <summary>One topic Create Topic… made, as kept in <see cref="AppSettings.TelegramCreatedTopics"/>.</summary>
+        private sealed class CreatedTopic
+        {
+            public long? BotId;
+            public long GroupId, ThreadId;
+            public string Name;
+            public bool Gone;   // found deleted in Telegram: never posted to again, though old messages still name it
+        }
+
+        private List<CreatedTopic> CreatedTopics()
+        {
+            var list = new List<CreatedTopic>();
+            foreach (string line in (_settings.TelegramCreatedTopics ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] f = line.Split('\t');
+                long bot, group, thread;
+                if (f.Length < 4 || !long.TryParse(f[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out group)
+                    || !long.TryParse(f[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out thread))
+                    continue;
+                list.Add(new CreatedTopic
+                {
+                    BotId = long.TryParse(f[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out bot) ? bot : (long?)null,
+                    GroupId = group, ThreadId = thread, Name = f[3], Gone = f.Length > 4 && f[4] == "gone"
+                });
+            }
+            return list;
+        }
+
+        private void SaveCreatedTopics(List<CreatedTopic> list)
+        {
+            _settings.TelegramCreatedTopics = string.Join("\n", list.Select(t =>
+                (t.BotId.HasValue ? t.BotId.Value.ToString(CultureInfo.InvariantCulture) : "") + "\t"
+                + t.GroupId.ToString(CultureInfo.InvariantCulture) + "\t" + t.ThreadId.ToString(CultureInfo.InvariantCulture) + "\t"
+                + (t.Name ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ') + (t.Gone ? "\tgone" : "")));
+            _saveSettings();
+        }
+
+        /// <summary>
+        /// The forum topics known in the bot's groups, newest first: those Create Topic… made (newest first), then those of
+        /// the saved messages (by their newest message). A topic renamed in Telegram goes by the name its messages bring.
+        /// </summary>
+        private List<TelegramCreateTopicForm.KnownTopic> KnownTopics(long? bot)
+        {
+            var fromMessages = _reader.Store.Snapshot()
+                .Where(m => ForActiveBot(m) && m.MessageThreadId.HasValue && !string.IsNullOrEmpty(m.TopicName))
+                .OrderByDescending(m => m.ReceivedDateLocal)
+                .GroupBy(m => new { m.GroupId, Thread = m.MessageThreadId.Value })
+                .Select(g => new TelegramCreateTopicForm.KnownTopic { GroupId = g.Key.GroupId, ThreadId = g.Key.Thread, Name = g.First().TopicName })
+                .ToList();
+            List<CreatedTopic> created = CreatedTopics();
+            fromMessages.RemoveAll(k => created.Any(t => t.Gone && t.GroupId == k.GroupId && t.ThreadId == k.ThreadId));
+            var known = created
+                .Where(t => !t.Gone && (!bot.HasValue || !t.BotId.HasValue || t.BotId == bot))
+                .Where(t => !fromMessages.Any(k => k.GroupId == t.GroupId && k.ThreadId == t.ThreadId))
+                .Select(t => new TelegramCreateTopicForm.KnownTopic { GroupId = t.GroupId, ThreadId = t.ThreadId, Name = t.Name })
+                .ToList();
+            known.AddRange(fromMessages);
+            return known;
+        }
+
+        private void RememberTopic(long? bot, long groupId, long threadId, string name)
+        {
+            List<CreatedTopic> list = CreatedTopics();
+            list.RemoveAll(t => t.GroupId == groupId && t.ThreadId == threadId);
+            list.Insert(0, new CreatedTopic { BotId = bot, GroupId = groupId, ThreadId = threadId, Name = name });
+            SaveCreatedTopics(list);
+        }
+
+        /// <summary>A known topic was found deleted in Telegram: kept, marked, so it is not tried again.</summary>
+        private void ForgetTopic(long? bot, long groupId, long threadId)
+        {
+            List<CreatedTopic> list = CreatedTopics();
+            list.RemoveAll(t => t.GroupId == groupId && t.ThreadId == threadId);
+            list.Add(new CreatedTopic { BotId = bot, GroupId = groupId, ThreadId = threadId, Name = "", Gone = true });
+            SaveCreatedTopics(list);
+        }
+
+        /// <summary>"សុខ ដារ៉ា — SOK DARA (e20240012)": the names and ID of the last print, else the name found in the message.</summary>
+        private static string StudentLine(PrintedInfo info, string found)
+        {
+            var names = new List<string>();
+            if (!string.IsNullOrWhiteSpace(info.NameKh)) names.Add(info.NameKh.Trim());
+            if (!string.IsNullOrWhiteSpace(info.NameEn)) names.Add(info.NameEn.Trim());
+            if (names.Count == 0) names.Add(found);
+            string line = string.Join(" — ", names);
+            if (!string.IsNullOrWhiteSpace(info.StudentId)) line += " (" + info.StudentId.Trim() + ")";
+            return line;
+        }
+
         // ===================== Printed =====================
 
         /// <summary>
@@ -870,7 +1162,13 @@ namespace NPIC_CARD_APP
                         if (key.Length == 0) continue;
                         PrintedInfo info;
                         if (!map.TryGetValue(key, out info)) map[key] = info = new PrintedInfo();
-                        if (r.PrintedAt > info.Last) info.Last = r.PrintedAt;
+                        if (r.PrintedAt >= info.Last)
+                        {
+                            info.Last = r.PrintedAt;
+                            info.StudentId = r.StudentId;
+                            info.NameKh = r.NameKh;
+                            info.NameEn = r.NameEn;
+                        }
                         if (r.IsFront) info.Times++;
                     }
             }
@@ -959,7 +1257,7 @@ namespace NPIC_CARD_APP
             _lblCount.ForeColor = color;
         }
 
-        /// <summary>Right-click on a message: copy its name or its text.</summary>
+        /// <summary>Right-click on a message: find the student, copy its name or its text, or delete it.</summary>
         private void ShowRowMenu(Point at)
         {
             ListViewItem item = _list.GetItemAt(at.X, at.Y);
@@ -977,6 +1275,12 @@ namespace NPIC_CARD_APP
             menu.Items.Add(ThemedMenu.Item(name != null ? Lang.F("Copy Name: {0}", name) : Lang.T("Copy Name (none found)"),
                 CopyName, name != null));
             menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Message"), CopySelected));
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(ThemedMenu.Item(Lang.T("Create Topic for Printed Students…"), CreateTopic));
+            menu.Items.Add(new ToolStripSeparator());
+            int selected = _list.SelectedItems.Count;
+            menu.Items.Add(ThemedMenu.Item((selected == 1 ? Lang.T("Delete Message")
+                : Lang.F("Delete {0} Messages", selected.ToString("N0"))) + "\tDel", DeleteSelected));
             menu.Closed += (s, e) => BeginInvoke((Action)menu.Dispose);
             menu.Show(_list, at);
         }

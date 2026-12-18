@@ -277,6 +277,12 @@ namespace NPIC_CARD_APP.Services
         /// </summary>
         public string TelegramNameMarkers { get; set; }
 
+        /// <summary>
+        /// Forum topics Create Topic… made, one per line: "bot id TAB group id TAB topic id TAB name". Telegram cannot list
+        /// a group's topics, so a topic made by the bot is found here (and in the saved messages) to post in it again.
+        /// </summary>
+        public string TelegramCreatedTopics { get; set; }
+
         /// <summary>Look for a new version (at most once a day) when Card Studio starts.</summary>
         public bool CheckUpdatesOnStartup { get; set; }
 
@@ -559,6 +565,7 @@ namespace NPIC_CARD_APP.Services
             TelegramReaderEnabled = false;
             TelegramBotTokenProtected = "";
             TelegramNameMarkers = TelegramNameFinder.JoinMarkers(TelegramNameFinder.DefaultMarkers);
+            TelegramCreatedTopics = "";
             CheckUpdatesOnStartup = true;
             LastUpdateCheck = DateTime.MinValue;
             SkippedUpdateVersion = "";

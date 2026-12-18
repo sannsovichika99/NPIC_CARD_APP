@@ -49,6 +49,89 @@ namespace NPIC_CARD_APP
             A("Message", "សារ");
             A("Copy Message", "ចម្លងសារ");
             A("Copy Name", "ចម្លងឈ្មោះ");
+            A("Delete the messages shown in the list (of the topic and search in use) from messages.json",
+                "លុបសារដែលបង្ហាញក្នុងបញ្ជី (នៃប្រធានបទ និងការស្វែងរកដែលកំពុងប្រើ) ចេញពី messages.json");
+            A("No messages to clear.", "គ្មានសារដើម្បីសម្អាតទេ។");
+            A("Delete all {0} saved messages from messages.json?", "លុបសារដែលបានរក្សាទុកទាំង {0} ចេញពី messages.json?");
+            A("Delete the {0} messages shown (of the topic and search in use) from messages.json?",
+                "លុបសារ {0} ដែលបង្ហាញ (នៃប្រធានបទ និងការស្វែងរកដែលកំពុងប្រើ) ចេញពី messages.json?");
+            A("This cannot be undone.", "សកម្មភាពនេះមិនអាចត្រឡប់វិញបានទេ។");
+            A("{0} messages cleared.", "បានសម្អាតសារ {0}។");
+            A("Delete Message", "លុបសារ");
+            A("Delete {0} Messages", "លុបសារ {0}");
+            A("Delete this message from messages.json?\n\n{0}", "លុបសារនេះចេញពី messages.json?\n\n{0}");
+            A("Delete the {0} selected messages from messages.json?", "លុបសារ {0} ដែលបានជ្រើស ចេញពី messages.json?");
+            A("{0} messages deleted.", "បានលុបសារ {0}។");
+
+            // ---- Create Topic (TelegramCreateTopicForm.cs) ----
+            A("Create Topic…", "បង្កើតប្រធានបទ…");
+            A("Create Topic", "បង្កើតប្រធានបទ");
+            A("Create Topic for Printed Students…", "បង្កើតប្រធានបទសម្រាប់និស្សិតដែលបានបោះពុម្ព…");
+            A("The bot creates a forum topic in a group and posts the students of the selected messages whose card is printed",
+                "bot បង្កើតប្រធានបទ (Topic) ក្នុងក្រុម ហើយផ្ញើបញ្ជីនិស្សិតពីសារដែលបានជ្រើស ដែលកាតត្រូវបានបោះពុម្ពរួច");
+            A("Select the messages of the students first.", "សូមជ្រើសសាររបស់និស្សិតជាមុនសិន។");
+            A("None of the selected students has a printed card yet.", "គ្មាននិស្សិតណាម្នាក់ក្នុងសារដែលបានជ្រើស មានកាតបានបោះពុម្ពរួចទេ។");
+            A("Student cards printed and ready to collect:", "កាតនិស្សិតបានបោះពុម្ពរួច អាចមកយកបាន៖");
+            A("Left out, card not printed yet: {0}", "មិនបានដាក់ចូល ព្រោះកាតមិនទាន់បោះពុម្ព៖ {0}");
+            A("Left out, no name found: {0} messages", "មិនបានដាក់ចូល ព្រោះរកមិនឃើញឈ្មោះ៖ សារ {0}");
+            A("Printed cards {0}", "កាតបានបោះពុម្ព {0}");
+            A("Topic name", "ឈ្មោះប្រធានបទ");
+            A("The bot posts the printed students in a forum topic of the group, made first when the group does not have it",
+                "bot ផ្ញើបញ្ជីនិស្សិតដែលបានបោះពុម្ពកាត ទៅក្នុងប្រធានបទ (Topic) នៃក្រុម ហើយបង្កើតវាជាមុន ប្រសិនបើក្រុមមិនទាន់មាន");
+            A("The group already has this topic: the list is posted in it, no new topic is made.",
+                "ក្រុមមានប្រធានបទនេះរួចហើយ៖ បញ្ជីនឹងត្រូវផ្ញើទៅក្នុងនោះ មិនបង្កើតប្រធានបទថ្មីទេ។");
+            A("A new topic with this name is made in the group.", "ប្រធានបទថ្មីដែលមានឈ្មោះនេះ នឹងត្រូវបង្កើតក្នុងក្រុម។");
+            A("Post to Topic", "ផ្ញើទៅប្រធានបទ");
+            A("Sending…", "កំពុងផ្ញើ…");
+
+            // ---- Sent History (TelegramSentHistoryForm.cs) ----
+            A("Sent History", "ប្រវត្តិការផ្ញើ");
+            A("Sent History…", "ប្រវត្តិការផ្ញើ…");
+            A("The students the bot posted in forum topics with Create Topic…: when, the group and the topic",
+                "និស្សិតដែល bot បានផ្ញើទៅប្រធានបទ (Topics) ដោយ បង្កើតប្រធានបទ…៖ ពេលវេលា ក្រុម និងប្រធានបទ");
+            A("The students the bot posted in forum topics with Create Topic…, newest first",
+                "និស្សិតដែល bot បានផ្ញើទៅប្រធានបទ (Topics) ដោយ បង្កើតប្រធានបទ… ថ្មីបំផុតមុន");
+            A("Sent", "បានផ្ញើ");
+            A("Search students, groups, topics… (Ctrl+F)", "ស្វែងរកនិស្សិត ក្រុម ប្រធានបទ… (Ctrl+F)");
+            A("{0} students sent", "បានផ្ញើនិស្សិត {0}");
+            A("Delete the {0} selected rows from the sent history?", "លុបជួរដែលបានជ្រើស {0} ចេញពីប្រវត្តិការផ្ញើ?");
+            A("No rows are selected. Delete the whole sent history ({0} rows)?", "មិនបានជ្រើសជួរណាទេ។ លុបប្រវត្តិការផ្ញើទាំងអស់ ({0} ជួរ)?");
+            A("No rows are selected. Delete the {0} rows shown from the sent history?", "មិនបានជ្រើសជួរណាទេ។ លុបជួរ {0} ដែលបង្ហាញ ចេញពីប្រវត្តិការផ្ញើ?");
+            A("Telegram keeps the messages already posted. Create Topic… will no longer know these students were posted, " +
+              "so they can be posted in the same topic again.",
+                "សារដែលបានផ្ញើរួចនៅតែមានក្នុង Telegram។ បង្កើតប្រធានបទ… នឹងលែងដឹងថានិស្សិតទាំងនេះត្រូវបានផ្ញើហើយ " +
+                "ដូច្នេះពួកគេអាចត្រូវផ្ញើក្នុងប្រធានបទដដែលម្ដងទៀត។");
+            A("{0} rows deleted.", "បានលុប {0} ជួរ។");
+            A("Nothing sent yet: Create Topic… posts the printed students and they are listed here.",
+                "មិនទាន់បានផ្ញើអ្វីទេ៖ បង្កើតប្រធានបទ… ផ្ញើនិស្សិតដែលបានបោះពុម្ពកាត ហើយពួកគេនឹងបង្ហាញនៅទីនេះ។");
+            A("In this topic", "ក្នុងប្រធានបទនេះ");
+            A("Already posted", "បានផ្ញើរួចហើយ");
+            A("Already posted {0}", "បានផ្ញើរួចហើយ {0}");
+            A("{0} of {1} students will be posted.", "និស្សិត {0} ក្នុងចំណោម {1} នឹងត្រូវផ្ញើ។");
+            A("{0} of {1} students will be posted; {2} already posted in this topic are not sent again.",
+                "និស្សិត {0} ក្នុងចំណោម {1} នឹងត្រូវផ្ញើ។ និស្សិត {2} ដែលបានផ្ញើក្នុងប្រធានបទនេះរួចហើយ នឹងមិនផ្ញើម្ដងទៀតទេ។");
+            A("Every student here was already posted in this topic: nothing new to send.",
+                "និស្សិតទាំងអស់នេះត្រូវបានផ្ញើក្នុងប្រធានបទនេះរួចហើយ៖ គ្មានអ្វីថ្មីត្រូវផ្ញើទេ។");
+            A("Tick at least one student to post.", "សូមធីកនិស្សិតយ៉ាងហោចណាស់ម្នាក់ ដើម្បីផ្ញើ។");
+            A("{0} students posted in the topic \"{1}\" of {2}.", "បានផ្ញើនិស្សិត {0} ទៅប្រធានបទ \"{1}\" នៃ {2}។");
+            A("Topic \"{0}\" created in {1} with {2} students.", "បានបង្កើតប្រធានបទ \"{0}\" ក្នុង {1} ជាមួយនិស្សិត {2}។");
+            A("{0} students were posted, but the rest could not be:", "បានផ្ញើនិស្សិត {0} ប៉ុន្តែមិនអាចផ្ញើនិស្សិតដែលនៅសល់បានទេ៖");
+            A("Press Post to Topic to send the students not posted yet.", "ចុច ផ្ញើទៅប្រធានបទ ដើម្បីផ្ញើនិស្សិតដែលមិនទាន់បានផ្ញើ។");
+            A("Posted, but could not record it in {0}, so these students could be posted again later:",
+                "បានផ្ញើហើយ ប៉ុន្តែមិនអាចកត់ត្រាក្នុង {0} បានទេ ដូច្នេះនិស្សិតទាំងនេះអាចត្រូវផ្ញើម្ដងទៀតនៅពេលក្រោយ៖");
+            A("This topic is closed. Reopen it in Telegram, or type another topic name, then try again.",
+                "ប្រធានបទនេះត្រូវបានបិទ។ សូមបើកវាឡើងវិញក្នុង Telegram ឬវាយឈ្មោះប្រធានបទផ្សេង រួចព្យាយាមម្ដងទៀត។");
+            A("The group must have Topics turned on, and the bot must be a group admin with the Manage topics right.",
+                "ក្រុមត្រូវបើក Topics ហើយ bot ត្រូវជាអ្នកគ្រប់គ្រងក្រុម ដែលមានសិទ្ធិ Manage topics។");
+            A("Type a name for the topic.", "សូមវាយឈ្មោះប្រធានបទ។");
+            A("The topic \"{0}\" was created in {1}, but the list could not be posted in it:",
+                "ប្រធានបទ \"{0}\" ត្រូវបានបង្កើតក្នុង {1} ប៉ុន្តែមិនអាចផ្ញើបញ្ជីទៅក្នុងនោះបានទេ៖");
+            A("Topics are not turned on in this group. In the group's settings turn on Topics, then try again.",
+                "ក្រុមនេះមិនទាន់បើក Topics ទេ។ សូមបើក Topics ក្នុងការកំណត់ក្រុម រួចព្យាយាមម្ដងទៀត។");
+            A("The bot cannot create topics in this group. Make it a group admin with the Manage topics right, then try again.",
+                "bot មិនអាចបង្កើតប្រធានបទក្នុងក្រុមនេះបានទេ។ សូមដាក់វាជាអ្នកគ្រប់គ្រងក្រុម ដែលមានសិទ្ធិ Manage topics រួចព្យាយាមម្ដងទៀត។");
+            A("The bot is no longer in this group. Add it to the group again, then try again.",
+                "bot លែងនៅក្នុងក្រុមនេះហើយ។ សូមបន្ថែមវាទៅក្រុមម្ដងទៀត រួចព្យាយាមម្ដងទៀត។");
             A("Find Student ›", "ស្វែងរកនិស្សិត ›");
             A("Show the card of the student named in the selected message (Enter)", "បង្ហាញកាតរបស់និស្សិតដែលមានឈ្មោះក្នុងសារដែលបានជ្រើស (Enter)");
             A("Find Student: {0}", "ស្វែងរកនិស្សិត៖ {0}");

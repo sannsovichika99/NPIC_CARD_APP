@@ -156,6 +156,12 @@
     <Compile Include="TelegramBotSettingsForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="TelegramCreateTopicForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="TelegramSentHistoryForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="TelegramReaderView.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -352,6 +358,7 @@
     <Compile Include="Services\SecureTokenProvider.cs" />
     <Compile Include="Services\JsonStorageService.cs" />
     <Compile Include="Services\TelegramReaderService.cs" />
+    <Compile Include="Services\TelegramPostLog.cs" />
     <Compile Include="Services\AdminProtocol.cs" />
     <Compile Include="Services\AdminAgent.cs" />
     <Compile Include="Services\SqlStudentLoader.cs" />
