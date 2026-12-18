@@ -62,8 +62,27 @@ namespace NPIC_CARD_APP.Services
         {
             if (store == null) throw new ArgumentNullException("store");
             Store = store;
+            Corrections = new StudentCorrectionStore(store.FilePath);
             _http = new HttpClient { Timeout = TimeSpan.FromSeconds(PollTimeoutSeconds + 15) };
         }
+
+        /// <summary>Finds a student of the loaded list by NPIC-ID (null = not found); <paramref name="listLoaded"/> false when no list is loaded.</summary>
+        public delegate Models.Student StudentFinder(string studentId, out bool listLoaded);
+
+        /// <summary>
+        /// Called on the reader's background thread for each /update request, to show the student's values now and to
+        /// tell the student when the NPIC-ID is not in the list. Null = no check.
+        /// </summary>
+        public StudentFinder FindStudent { get; set; }
+
+        /// <summary>The /update requests of the students (student-corrections.json / .xlsx next to messages.json).</summary>
+        public StudentCorrectionStore Corrections { get; private set; }
+
+        /// <summary>
+        /// A student sent a correction with /update and it was saved (request, and why student-corrections.xlsx could not be
+        /// written — already translated — or null when it was).
+        /// </summary>
+        public event Action<StudentCorrection, string> CorrectionReceived;
 
         /// <summary>Status changed (new status, a line for the user — already redacted, may be empty).</summary>
         public event Action<ReaderStatus, string> StatusChanged;
@@ -158,6 +177,8 @@ namespace NPIC_CARD_APP.Services
                 Fail(cts, Lang.T("Could not reach Telegram. Check the internet connection, then connect again.") + "\n" + Describe(ex));
                 return false;
             }
+
+            await RegisterUpdateCommandAsync(token, ct).ConfigureAwait(false);
 
             lock (_gate)
             {
@@ -305,6 +326,7 @@ namespace NPIC_CARD_APP.Services
                         }
                         if (changed) Raise(MessageReceived, saved);
                     }
+                    if (!await HandleStudentCommandAsync(token, update, cts).ConfigureAwait(false)) return;
                     _offset = updateId.Value + 1;   // confirmed to Telegram by the next getUpdates
                 }
             }
@@ -321,6 +343,268 @@ namespace NPIC_CARD_APP.Services
             catch (OperationCanceledException)
             {
                 return false;
+            }
+        }
+
+        // ===================== Student corrections (/update) =====================
+
+        /// <summary>
+        /// Students correct their information by sending /update to the bot (in a private chat, or in a group) with a
+        /// filled-in form (<see cref="StudentCorrectionParser.Template"/>). In a private chat the form alone works too, and
+        /// /start or /help (or any other message) gets the form back. A request is saved in <see cref="Corrections"/> (JSON
+        /// first, then the workbook), the student gets an answer and <see cref="CorrectionReceived"/> is raised.
+        /// False when the request could not be saved: the reader then stops, and the update is read again on the next connect.
+        /// </summary>
+        private async Task<bool> HandleStudentCommandAsync(string token, Dictionary<string, object> update, CancellationTokenSource cts)
+        {
+            CancellationToken ct = cts.Token;
+            var msg = TelegramMessage.Json.Obj(update, "message");
+            bool edited = false;
+            if (msg == null)
+            {
+                msg = TelegramMessage.Json.Obj(update, "edited_message");
+                edited = msg != null;
+            }
+            if (msg == null) return true;
+
+            var chat = TelegramMessage.Json.Obj(msg, "chat");
+            string chatType = TelegramMessage.Json.Str(chat, "type");
+            bool isPrivate = chatType == "private";
+            if (!isPrivate && chatType != "group" && chatType != "supergroup") return true;
+            long? chatId = TelegramMessage.Json.Long(chat, "id"), messageId = TelegramMessage.Json.Long(msg, "message_id");
+            if (!chatId.HasValue || !messageId.HasValue) return true;
+
+            var from = TelegramMessage.Json.Obj(msg, "from");
+            if (TelegramMessage.Json.Bool(from, "is_bot")) return true;
+            string text = TelegramMessage.Json.Str(msg, "text");
+            if (string.IsNullOrWhiteSpace(text)) text = TelegramMessage.Json.Str(msg, "caption");
+            if (string.IsNullOrWhiteSpace(text)) return true;
+
+            long? thread = TelegramMessage.Json.Bool(msg, "is_topic_message") ? TelegramMessage.Json.Long(msg, "message_thread_id") : null;
+            Func<string, Task> reply = answer => edited ? Task.FromResult(0)
+                : ReplyQuietlyAsync(token, chatId.Value, thread, messageId.Value, answer, ct);
+
+            string command = StudentCorrectionParser.CommandOf(text);
+            bool isUpdate = StudentCorrectionParser.IsUpdateCommand(command)
+                || isPrivate && command == null && StudentCorrectionParser.LooksLikeForm(text);
+            if (!isUpdate)
+            {
+                // In a private chat every other message gets the instructions; in a group only the bot's own commands do.
+                if (isPrivate || command == "start" || command == "help") await reply(BotText.Welcome).ConfigureAwait(false);
+                return true;
+            }
+
+            var c = new StudentCorrection
+            {
+                ChatId = chatId.Value,
+                ChatTitle = isPrivate ? "" : TelegramMessage.Json.Str(chat, "title") ?? "",
+                MessageId = messageId.Value,
+                ThreadId = thread,
+                SenderId = TelegramMessage.Json.Long(from, "id"),
+                SenderName = ((TelegramMessage.Json.Str(from, "first_name") ?? "") + " " + (TelegramMessage.Json.Str(from, "last_name") ?? "")).Trim(),
+                SenderUsername = TelegramMessage.Json.Str(from, "username"),
+                ReceivedLocal = DateTime.Now,
+                Text = text
+            };
+            if (!StudentCorrectionParser.Parse(text, c))
+            {
+                await reply(BotText.SendForm).ConfigureAwait(false);   // "/update" alone: the form to fill in
+                return true;
+            }
+            if (string.IsNullOrWhiteSpace(c.StudentId))
+            {
+                await reply(BotText.NoId).ConfigureAwait(false);
+                return true;
+            }
+            if (c.Changes().Count == 0)
+            {
+                await reply(BotText.NothingToChange).ConfigureAwait(false);
+                return true;
+            }
+
+            bool listLoaded = false;
+            StudentFinder find = FindStudent;
+            if (find != null)
+            {
+                try { StudentCorrectionStore.FillCurrent(c, find(c.StudentId, out listLoaded)); }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine("FindStudent: " + ex.Message); }
+            }
+
+            try
+            {
+                Corrections.Upsert(c);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Fail(cts, Lang.F("Could not save a student's correction to {0}:", Corrections.FilePath) + " " + ex.Message
+                    + "\n" + Lang.T("It will be read again the next time you connect."));
+                return false;
+            }
+
+            string excelProblem = null;
+            try
+            {
+                Corrections.WriteExcel();
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                excelProblem = Lang.F("{0} could not be written (is it open in Excel?). The request is saved and will be in it next time.",
+                    Path.GetFileName(Corrections.ExcelPath)) + " " + ex.Message;
+            }
+
+            await reply(BotText.Received(c, listLoaded)).ConfigureAwait(false);
+            Action<StudentCorrection, string> handler = CorrectionReceived;
+            if (handler != null)
+            {
+                try { handler(c, excelProblem); }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine("Telegram CorrectionReceived handler: " + ex.Message); }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Tells the student, as an answer to their /update message, that their information was corrected
+        /// (<paramref name="updated"/>) or that the request was not accepted. Works whether or not the reader is connected.
+        /// Throws like <see cref="PostToTopicAsync"/>; <see cref="Explain"/> gives the reason for the user.
+        /// </summary>
+        public async Task NotifyStudentAsync(string token, StudentCorrection c, bool updated, CancellationToken ct)
+        {
+            token = CheckToken(token);
+            string text = updated ? BotText.Updated(c) : BotText.Rejected(c);
+            var fields = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("chat_id", c.ChatId.ToString(CultureInfo.InvariantCulture)),
+                new KeyValuePair<string, string>("text", text),
+                new KeyValuePair<string, string>("reply_parameters",
+                    "{\"message_id\":" + c.MessageId.ToString(CultureInfo.InvariantCulture) + ",\"allow_sending_without_reply\":true}")
+            };
+            if (c.ThreadId.HasValue)
+                fields.Add(new KeyValuePair<string, string>("message_thread_id", c.ThreadId.Value.ToString(CultureInfo.InvariantCulture)));
+            await CallAsync(token, "sendMessage", ct, new FormUrlEncodedContent(fields)).ConfigureAwait(false);
+        }
+
+        /// <summary>Answers a student's message; a failure (network, the student blocked the bot…) is only logged.</summary>
+        private async Task ReplyQuietlyAsync(string token, long chatId, long? threadId, long replyTo, string text, CancellationToken ct)
+        {
+            var fields = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("chat_id", chatId.ToString(CultureInfo.InvariantCulture)),
+                new KeyValuePair<string, string>("text", text),
+                new KeyValuePair<string, string>("reply_parameters",
+                    "{\"message_id\":" + replyTo.ToString(CultureInfo.InvariantCulture) + ",\"allow_sending_without_reply\":true}")
+            };
+            if (threadId.HasValue)
+                fields.Add(new KeyValuePair<string, string>("message_thread_id", threadId.Value.ToString(CultureInfo.InvariantCulture)));
+            try
+            {
+                await CallAsync(token, "sendMessage", ct, new FormUrlEncodedContent(fields)).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+            catch (Exception ex) when (IsTransient(ex))
+            {
+                System.Diagnostics.Debug.WriteLine("Telegram reply: " + SecureTokenProvider.Redact(ex.Message));
+            }
+        }
+
+        /// <summary>
+        /// Adds /update (and /start) to the bot's command menu in Telegram, keeping the commands it already has. Best effort:
+        /// a failure does not stop the reader.
+        /// </summary>
+        private async Task RegisterUpdateCommandAsync(string token, CancellationToken ct)
+        {
+            try
+            {
+                var existing = await CallAsync(token, "getMyCommands", ct).ConfigureAwait(false) as object[] ?? new object[0];
+                var commands = new List<Dictionary<string, object>>();
+                bool hasUpdate = false, hasStart = false;
+                foreach (object o in existing)
+                {
+                    var cmd = o as Dictionary<string, object>;
+                    string name = TelegramMessage.Json.Str(cmd, "command");
+                    if (string.IsNullOrEmpty(name)) continue;
+                    hasUpdate |= name == "update";
+                    hasStart |= name == "start";
+                    commands.Add(new Dictionary<string, object> { { "command", name }, { "description", TelegramMessage.Json.Str(cmd, "description") ?? name } });
+                }
+                if (hasUpdate) return;
+                commands.Insert(0, new Dictionary<string, object> { { "command", "update" }, { "description", BotText.UpdateCommandDescription } });
+                if (!hasStart) commands.Add(new Dictionary<string, object> { { "command", "start" }, { "description", BotText.StartCommandDescription } });
+                await CallAsync(token, "setMyCommands", ct, new FormUrlEncodedContent(new[]
+                {
+                    new KeyValuePair<string, string>("commands", new JavaScriptSerializer().Serialize(commands))
+                })).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+            catch (Exception ex) when (IsTransient(ex))
+            {
+                System.Diagnostics.Debug.WriteLine("Telegram setMyCommands: " + SecureTokenProvider.Redact(ex.Message));
+            }
+        }
+
+        /// <summary>What the bot answers students — always in Khmer, whatever language Card Studio is shown in.</summary>
+        private static class BotText
+        {
+            public const string UpdateCommandDescription = "កែព័ត៌មានដែលខុស (ឈ្មោះ ថ្ងៃខែឆ្នាំកំណើត…)";
+            public const string StartCommandDescription = "របៀបកែព័ត៌មាន";
+
+            private const string HowTo =
+                "សូមចម្លងទម្រង់ខាងក្រោម បំពេញតែព័ត៌មានដែលខុស (ទុកចោលបន្ទាត់ដែលត្រឹមត្រូវ) រួចផ្ញើមកវិញ។\n" +
+                "ថ្ងៃខែឆ្នាំកំណើត សរសេរជា ថ្ងៃ-ខែ-ឆ្នាំ ឧ. 15-03-2007\n\n";
+
+            public static string Welcome
+            {
+                get
+                {
+                    return "សួស្ដី! 👋 Bot នេះទទួលសំណើកែព័ត៌មាននិស្សិតដែលខុស ដូចជា ឈ្មោះខ្មែរ ឈ្មោះឡាតាំង ភេទ ថ្ងៃខែឆ្នាំកំណើត។\n\n"
+                        + HowTo + StudentCorrectionParser.Template;
+                }
+            }
+
+            public static string SendForm
+            {
+                get { return "📝 " + HowTo + StudentCorrectionParser.Template; }
+            }
+
+            public static string NoId
+            {
+                get { return "⚠️ សូមបញ្ចូលអត្តលេខ (NPIC-ID) របស់អ្នក ដើម្បីយើងស្គាល់ថាជានិស្សិតណា។\n\n" + StudentCorrectionParser.Template; }
+            }
+
+            public static string NothingToChange
+            {
+                get { return "⚠️ មិនមានព័ត៌មានត្រូវកែទេ។ សូមបំពេញយ៉ាងហោចណាស់មួយបន្ទាត់ ក្រៅពីអត្តលេខ។\n\n" + StudentCorrectionParser.Template; }
+            }
+
+            public static string Received(StudentCorrection c, bool listLoaded)
+            {
+                var sb = new System.Text.StringBuilder("✅ បានទទួលសំណើកែព័ត៌មានរបស់អ្នក\n\n");
+                sb.Append(StudentCorrectionParser.LabelId).Append(": ").Append(c.StudentId).Append('\n');
+                foreach (KeyValuePair<string, string> change in c.Changes())
+                    sb.Append(change.Key).Append(": ").Append(change.Value).Append('\n');
+                if (listLoaded && !c.StudentFound)
+                    sb.Append("\n⚠️ រកមិនឃើញអត្តលេខនេះក្នុងបញ្ជីនិស្សិតទេ។ សូមពិនិត្យអត្តលេខម្ដងទៀត ហើយផ្ញើ /update ថ្មី ប្រសិនបើខុស។\n");
+                if (c.DateOfBirthUnclear)
+                    sb.Append("\n⚠️ មិនអាចអានថ្ងៃខែឆ្នាំកំណើតបានច្បាស់ទេ។ សូមសរសេរជា ថ្ងៃ-ខែ-ឆ្នាំ ឧ. 15-03-2007\n");
+                sb.Append("\nបុគ្គលិកនឹងពិនិត្យ និងកែប្រែឱ្យឆាប់ៗ។ អរគុណ! 🙏");
+                return sb.ToString();
+            }
+
+            /// <summary>The fields written to the student's record (from <paramref name="c"/>, as applied).</summary>
+            public static string Updated(StudentCorrection c)
+            {
+                var sb = new System.Text.StringBuilder("✅ ព័ត៌មានរបស់អ្នកត្រូវបានកែរួចរាល់ហើយ\n\n");
+                sb.Append(StudentCorrectionParser.LabelId).Append(": ").Append(c.StudentId).Append('\n');
+                foreach (KeyValuePair<string, string> change in c.Changes())
+                    if (change.Key != StudentCorrectionParser.LabelPhone && change.Key != StudentCorrectionParser.LabelNote)
+                        sb.Append(change.Key).Append(": ").Append(change.Value).Append('\n');
+                sb.Append("\nអរគុណ! 🙏");
+                return sb.ToString();
+            }
+
+            public static string Rejected(StudentCorrection c)
+            {
+                return "❌ សំណើកែព័ត៌មានរបស់អ្នក (" + StudentCorrectionParser.LabelId + ": " + c.StudentId + ") មិនត្រូវបានទទួលយកទេ។\n" +
+                       "សូមពិនិត្យព័ត៌មានម្ដងទៀត ហើយផ្ញើ /update ថ្មី ឬទាក់ទងការិយាល័យដោយផ្ទាល់។";
             }
         }
 

@@ -68,6 +68,7 @@
     <Compile Include="Localization\Khmer.Services.cs" />
     <Compile Include="Localization\Khmer.Mobile.cs" />
     <Compile Include="Localization\Khmer.Telegram.cs" />
+    <Compile Include="Localization\Khmer.Corrections.cs" />
     <Compile Include="Localization\Khmer.Reports.cs" />
     <Compile Include="..\Version.cs">
       <Link>Version.cs</Link>
@@ -160,6 +161,12 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="TelegramSentHistoryForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="TelegramCorrectionToast.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="TelegramCorrectionsForm.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="TelegramReaderView.cs">
@@ -359,6 +366,7 @@
     <Compile Include="Services\JsonStorageService.cs" />
     <Compile Include="Services\TelegramReaderService.cs" />
     <Compile Include="Services\TelegramPostLog.cs" />
+    <Compile Include="Services\StudentCorrections.cs" />
     <Compile Include="Services\AdminProtocol.cs" />
     <Compile Include="Services\AdminAgent.cs" />
     <Compile Include="Services\SqlStudentLoader.cs" />
