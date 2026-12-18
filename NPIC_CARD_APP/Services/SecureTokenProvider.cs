@@ -24,5 +24,15 @@ namespace NPIC_CARD_APP.Services
         {
             return !string.IsNullOrEmpty(token) && WholeToken.IsMatch(token);
         }
+
+        /// <summary>The bot's id: the number before the ":" of its token (123456789:AA… → 123456789); null when it has none.</summary>
+        public static long? BotIdOf(string token)
+        {
+            token = (token ?? "").Trim();
+            int colon = token.IndexOf(':');
+            long id;
+            return colon > 0 && long.TryParse(token.Substring(0, colon), System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out id) ? id : (long?)null;
+        }
     }
 }

@@ -140,6 +140,8 @@ namespace NPIC_CARD_APP.Services
                     message.ReceivedDateLocal = old.ReceivedDateLocal;
                     message.MessageDateUtc = old.MessageDateUtc;
                 }
+                if (old != null && string.IsNullOrEmpty(message.TopicName)) message.TopicName = old.TopicName;   // an edit may not carry it
+                if (old != null && !message.BotId.HasValue) message.BotId = old.BotId;
 
                 if (exists) _items[at] = saved;
                 else
@@ -207,10 +209,12 @@ namespace NPIC_CARD_APP.Services
             {
                 TelegramMessage m = items[i];
                 sb.Append(i == 0 ? "\n" : ",\n").Append("  {\n");
+                Prop(sb, "bot_id", m.BotId.HasValue ? Num(m.BotId.Value) : "null", false);
                 Prop(sb, "group_id", Num(m.GroupId), false);
                 Prop(sb, "group_title", Quote(m.GroupTitle), false);
                 Prop(sb, "chat_type", Quote(m.ChatType), false);
                 Prop(sb, "message_thread_id", m.MessageThreadId.HasValue ? Num(m.MessageThreadId.Value) : "null", false);
+                Prop(sb, "topic_name", Quote(m.TopicName), false);
                 Prop(sb, "message_id", Num(m.MessageId), false);
                 Prop(sb, "update_id", Num(m.UpdateId), false);
                 Prop(sb, "sender_id", m.SenderId.HasValue ? Num(m.SenderId.Value) : "null", false);
@@ -273,10 +277,12 @@ namespace NPIC_CARD_APP.Services
             if (!groupId.HasValue || !messageId.HasValue) return null;
             return new TelegramMessage
             {
+                BotId = TelegramMessage.Json.Long(o, "bot_id"),
                 GroupId = groupId.Value,
                 GroupTitle = TelegramMessage.Json.Str(o, "group_title") ?? "",
                 ChatType = TelegramMessage.Json.Str(o, "chat_type") ?? "",
                 MessageThreadId = TelegramMessage.Json.Long(o, "message_thread_id"),
+                TopicName = TelegramMessage.Json.Str(o, "topic_name"),
                 MessageId = messageId.Value,
                 UpdateId = TelegramMessage.Json.Long(o, "update_id") ?? 0,
                 SenderId = TelegramMessage.Json.Long(o, "sender_id"),

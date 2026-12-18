@@ -1,6 +1,6 @@
 namespace NPIC_CARD_APP
 {
-    // Telegram menu, Group Message Reader page (TelegramReaderForm.cs) and the messages of Services\TelegramReaderService.cs
+    // Telegram menu, Group Message Reader in the main window (TelegramReaderView.cs, the Telegram tab) and the messages of Services\TelegramReaderService.cs
     // and Services\JsonStorageService.cs.
     internal static partial class KhmerStrings
     {
@@ -8,9 +8,14 @@ namespace NPIC_CARD_APP
         {
             // ---- Menu ----
             A("Telegram", "Telegram");
-            A("Group Message Reader…", "អានសារក្រុម…");
-            A("Read new messages from your Telegram groups and forum topics through your bot, and save them to messages.json (Ctrl+Shift+Y)",
-                "អានសារថ្មីពីក្រុម Telegram និងប្រធានបទ (Topics) របស់អ្នកតាមរយៈ bot ហើយរក្សាទុកក្នុង messages.json (Ctrl+Shift+Y)");
+            A("Show the messages of your Telegram groups and forum topics in the main window instead of the cards: read by your bot " +
+              "and saved to messages.json (Ctrl+Shift+Y)",
+                "បង្ហាញសារពីក្រុម Telegram និងប្រធានបទ (Topics) របស់អ្នកក្នុងផ្ទាំងមេ ជំនួសកាត៖ អានដោយ bot របស់អ្នក " +
+                "ហើយរក្សាទុកក្នុង messages.json (Ctrl+Shift+Y)");
+            A("Cards: the card preview, the student and the print setup  ·  Students: every loaded student as a list  ·  " +
+              "Dashboard: charts of the students (Ctrl+Shift+6)  ·  Telegram: the group messages read by your bot (Ctrl+Shift+Y)",
+                "កាត៖ មើលកាតជាមុន និស្សិត និងការកំណត់បោះពុម្ព  ·  និស្សិត៖ បញ្ជីនិស្សិតដែលបានផ្ទុកទាំងអស់  ·  " +
+                "ផ្ទាំងវិភាគ៖ ក្រាហ្វិកនិស្សិត (Ctrl+Shift+6)  ·  Telegram៖ សារក្រុមដែល bot របស់អ្នកបានអាន (Ctrl+Shift+Y)");
             A("Connect", "ភ្ជាប់");
             A("Disconnect", "ផ្ដាច់");
             A("Start or stop reading the groups with the saved bot token", "ចាប់ផ្ដើម ឬបញ្ឈប់ការអានក្រុម ដោយប្រើ bot token ដែលបានរក្សាទុក");
@@ -35,9 +40,18 @@ namespace NPIC_CARD_APP
             A("Messages", "សារ");
             A("Search messages, groups, senders… (Ctrl+F)", "ស្វែងរកសារ ក្រុម អ្នកផ្ញើ… (Ctrl+F)");
             A("Topic", "ប្រធានបទ");
+            A("All groups and topics", "គ្រប់ក្រុម និងប្រធានបទ");
+            A("All topics", "គ្រប់ប្រធានបទ");
+            A("(no topic)", "(គ្មានប្រធានបទ)");
+            A("All groups and topics of @{0}", "គ្រប់ក្រុម និងប្រធានបទរបស់ @{0}");
+            A("Show the messages of every group, of one group, or of one forum topic of a group read by the bot in use",
+                "បង្ហាញសារនៃគ្រប់ក្រុម ក្រុមមួយ ឬប្រធានបទមួយនៃក្រុម ដែល bot កំពុងប្រើបានអាន");
             A("Message", "សារ");
             A("Copy Message", "ចម្លងសារ");
             A("Copy Name", "ចម្លងឈ្មោះ");
+            A("Copy the student name of the selected messages, found after the Name after phrases (Ctrl+Shift+C)",
+                "ចម្លងឈ្មោះនិស្សិតពីសារដែលបានជ្រើស ដែលរកឃើញនៅក្រោយឃ្លា ឈ្មោះនៅក្រោយ (Ctrl+Shift+C)");
+            A("Copy the text of the selected messages (Ctrl+C)", "ចម្លងអត្ថបទនៃសារដែលបានជ្រើស (Ctrl+C)");
             A("Name after:", "ឈ្មោះនៅក្រោយ៖");
             A("New phrase, e.g. ខ្ញុំបាទឈ្មោះ", "ឃ្លាថ្មី ឧ. ខ្ញុំបាទឈ្មោះ");
             A("Put back the phrases Card Studio starts with", "ដាក់ឃ្លាដើមរបស់ Card Studio វិញ");

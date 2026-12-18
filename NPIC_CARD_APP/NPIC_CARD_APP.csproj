@@ -153,8 +153,8 @@
     <Compile Include="MobileLinkForm.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="TelegramReaderForm.cs">
-      <SubType>Form</SubType>
+    <Compile Include="TelegramReaderView.cs">
+      <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="StudentGalleryForm.cs">
       <SubType>Form</SubType>

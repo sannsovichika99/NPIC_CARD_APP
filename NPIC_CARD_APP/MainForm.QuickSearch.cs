@@ -48,7 +48,7 @@ namespace NPIC_CARD_APP
             }
             if (picked == null || !_students.Contains(picked)) return;   // the list was reloaded meanwhile
 
-            if (ListShown || DashboardShown) _viewTabs.SelectedIndex = (int)MainView.Cards;
+            if (ListShown || DashboardShown || TelegramShown) _viewTabs.SelectedIndex = (int)MainView.Cards;
 
             // The card-page search or a Gallery pick may hide this student: show every student again, as Ctrl+F would find them.
             if (!_view.Contains(picked))

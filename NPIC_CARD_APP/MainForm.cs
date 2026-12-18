@@ -111,16 +111,19 @@ namespace NPIC_CARD_APP
         private Label _sumStudents, _sumSelected, _sumPrinted;   // summary line under the greeting
         private TableLayoutPanel _dashboard;
 
-        // Cards | Students | Dashboard in the greeting row: the card preview with the student and print setup, the student
-        // list or the Student Dashboard in the same place (the list and the dashboard are made the first time they are shown).
-        private enum MainView { Cards = 0, Students = 1, Dashboard = 2 }
+        // Cards | Students | Dashboard | Telegram in the greeting row: the card preview with the student and print setup, the
+        // student list, the Student Dashboard or the Telegram Group Message Reader in the same place (the list, the dashboard
+        // and the reader are made the first time they are shown).
+        private enum MainView { Cards = 0, Students = 1, Dashboard = 2, Telegram = 3 }
         private PillTabs _viewTabs;
         private Panel _bodyHost;
         private Control _cardsBody;
         private StudentListView _listView;
         private StudentDashboardView _dashView;
+        private TelegramReaderView _telegramView;
         private bool ListShown { get { return _listView != null && _listView.Visible; } }
         private bool DashboardShown { get { return _dashView != null && _dashView.Visible; } }
+        private bool TelegramShown { get { return _telegramView != null && _telegramView.Visible; } }
         private bool _refreshOnActivate;   // photo folder opened in Explorer: re-read photos when the user comes back
 
         /// <summary>
@@ -609,12 +612,12 @@ namespace NPIC_CARD_APP
 
             header.Controls.Add(titles, 0, 0);
 
-            // Cards | Students | Dashboard: what the space under the greeting shows.
+            // Cards | Students | Dashboard | Telegram: what the space under the greeting shows.
             header.ColumnCount = 2;
             header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            _viewTabs = new PillTabs("Cards", "Students", "Dashboard") { Margin = new Padding(0) };
+            _viewTabs = new PillTabs("Cards", "Students", "Dashboard", "Telegram") { Margin = new Padding(0) };
             _tip.SetTip(_viewTabs, "Cards: the card preview, the student and the print setup  ·  Students: every loaded student as a list  ·  " +
-                                   "Dashboard: charts of the students (Ctrl+Shift+6)");
+                                   "Dashboard: charts of the students (Ctrl+Shift+6)  ·  Telegram: the group messages read by your bot (Ctrl+Shift+Y)");
             _viewTabs.SelectedIndexChanged += (s, e) => ShowView((MainView)Math.Max(0, _viewTabs.SelectedIndex));
             var track = new RoundTrack { Anchor = AnchorStyles.Right, Margin = new Padding(0) };
             track.Controls.Add(_viewTabs);
@@ -3556,6 +3559,11 @@ namespace NPIC_CARD_APP
                 if (_listView.HandleKey(keyData)) return true;
                 if (keyData == Keys.Escape) { _viewTabs.SelectedIndex = (int)MainView.Cards; return true; }
             }
+            if (TelegramShown)
+            {
+                if (_telegramView.HandleKey(keyData)) return true;
+                if (keyData == Keys.Escape) { _viewTabs.SelectedIndex = (int)MainView.Cards; return true; }
+            }
             switch (keyData)
             {
                 case Keys.F1: ShowHelp(_students.Count == 0 ? HelpForm.Page.QuickStart : HelpForm.Page.Overview); return true;
@@ -4542,8 +4550,9 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>
-        /// Shows the card preview with the student and print setup, the student list or the Student Dashboard under the
-        /// greeting. The list and the dashboard read the students, photos and print history again each time they are shown.
+        /// Shows the card preview with the student and print setup, the student list, the Student Dashboard or the Telegram
+        /// Group Message Reader under the greeting. The list and the dashboard read the students, photos and print history
+        /// again each time they are shown; the reader shows its messages live.
         /// </summary>
         private void ShowView(MainView view)
         {
@@ -4561,14 +4570,21 @@ namespace NPIC_CARD_APP
                 _listView.TagsOpened += s => ShowStudentTags(s.StudentId);
                 _bodyHost.Controls.Add(_listView);
             }
+            if (view == MainView.Telegram && _telegramView == null)
+            {
+                _telegramView = new TelegramReaderView(Telegram, _settings, () => SaveSettings(false)) { Dock = DockStyle.Fill, Visible = false };
+                _bodyHost.Controls.Add(_telegramView);
+            }
             _bodyHost.SuspendLayout();
             // The new view first, then the others hidden, so the space under the greeting never flashes empty.
             if (view == MainView.Cards) _cardsBody.Visible = true;
             if (view == MainView.Students) _listView.Visible = true;
             if (view == MainView.Dashboard) _dashView.Visible = true;
+            if (view == MainView.Telegram) _telegramView.Visible = true;
             if (view != MainView.Cards) _cardsBody.Visible = false;
             if (view != MainView.Students && _listView != null) _listView.Visible = false;
             if (view != MainView.Dashboard && _dashView != null) _dashView.Visible = false;
+            if (view != MainView.Telegram && _telegramView != null) _telegramView.Visible = false;
             if (view == MainView.Students) _listView.ShowStudents(_students);
             if (view == MainView.Dashboard) _dashView.ShowStudents(_students);
             _bodyHost.ResumeLayout(true);

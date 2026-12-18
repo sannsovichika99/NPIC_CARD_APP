@@ -7,8 +7,9 @@ using NPIC_CARD_APP.Services;
 namespace NPIC_CARD_APP
 {
     /// <summary>
-    /// Main window ↔ Telegram group reader (Telegram menu). The reader runs for the whole session once connected, also
-    /// while the Group Message Reader page is closed; with "Connect when Card Studio starts" on it connects at start-up.
+    /// Main window ↔ Telegram group reader (Telegram menu, and the Telegram tab in the greeting row, which shows the Group
+    /// Message Reader in place of the cards: <see cref="TelegramReaderView"/>). The reader runs for the whole session once
+    /// connected, also while another view is shown; with "Connect when Card Studio starts" on it connects at start-up.
     /// Its events arrive on background threads and are marshalled with BeginInvoke.
     /// </summary>
     public partial class MainForm
@@ -31,8 +32,9 @@ namespace NPIC_CARD_APP
         private ToolStripMenuItem BuildTelegramMenu()
         {
             ToolStripMenuItem telegram = TopMenu("Telegram");
-            AddCommand(telegram, "Group Message Reader…", Theme.IcoMessage, ShowTelegramReader, "Ctrl+Shift+Y",
-                "Read new messages from your Telegram groups and forum topics through your bot, and save them to messages.json (Ctrl+Shift+Y)");
+            AddCommand(telegram, "Group Message Reader", Theme.IcoMessage, ShowTelegramReader, "Ctrl+Shift+Y",
+                "Show the messages of your Telegram groups and forum topics in the main window instead of the cards: read by your bot " +
+                "and saved to messages.json (Ctrl+Shift+Y)");
             _miTelegramConnect = AddCommand(telegram, "Connect", Theme.IcoSend, ToggleTelegramReader, null,
                 "Start or stop reading the groups with the saved bot token");
             telegram.DropDownItems.Add(new ToolStripSeparator());
@@ -49,10 +51,10 @@ namespace NPIC_CARD_APP
             _miTelegramConnect.Text = Lang.T(active ? "Disconnect" : "Connect");
         }
 
+        /// <summary>Telegram → Group Message Reader (Ctrl+Shift+Y): the reader in the main window; again, back to the cards.</summary>
         private void ShowTelegramReader()
         {
-            using (var form = new TelegramReaderForm(Telegram, _settings, () => SaveSettings(false)))
-                form.ShowDialog(this);
+            _viewTabs.SelectedIndex = (int)(TelegramShown ? MainView.Cards : MainView.Telegram);
         }
 
         /// <summary>Connect / Disconnect of the menu: with no saved token, opens the page to type one.</summary>
@@ -69,7 +71,7 @@ namespace NPIC_CARD_APP
             string token = _settings.TelegramBotToken;
             if (string.IsNullOrEmpty(token))
             {
-                ShowTelegramReader();
+                _viewTabs.SelectedIndex = (int)MainView.Telegram;   // the reader's page, to paste the token
                 return;
             }
             SetStatus("Connecting to Telegram…");

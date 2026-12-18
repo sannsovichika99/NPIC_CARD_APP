@@ -90,6 +90,9 @@ namespace NPIC_CARD_APP.Services
         /// <summary>@username of the bot (from getMe), once a token was accepted.</summary>
         public string BotUsername { get; private set; }
 
+        /// <summary>Id of the bot being read (from getMe) once a token was accepted; null while checking a new one.</summary>
+        public long? BotId { get; private set; }
+
         /// <summary>True from Start until the reader stops (Validating, Connecting, Connected, Reconnecting).</summary>
         public bool IsActive
         {
@@ -123,6 +126,7 @@ namespace NPIC_CARD_APP.Services
                 return false;
             }
 
+            BotId = null;   // the previous bot's, until getMe answers for this token
             SetStatus(ReaderStatus.Validating, "");
             try
             {
@@ -138,6 +142,7 @@ namespace NPIC_CARD_APP.Services
             {
                 var me = await CallAsync(token, "getMe", ct).ConfigureAwait(false) as Dictionary<string, object>;
                 BotUsername = TelegramMessage.Json.Str(me, "username") ?? "";
+                BotId = TelegramMessage.Json.Long(me, "id") ?? SecureTokenProvider.BotIdOf(token);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -285,6 +290,7 @@ namespace NPIC_CARD_APP.Services
                     TelegramMessage message = TelegramMessage.FromUpdate(update, DateTimeOffset.Now);
                     if (message != null)
                     {
+                        message.BotId = BotId;
                         TelegramMessage saved;
                         bool changed;
                         try

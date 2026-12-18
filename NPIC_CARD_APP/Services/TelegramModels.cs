@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace NPIC_CARD_APP.Services
 {
-    /// <summary>Where the Telegram group reader is (Telegram › Group Message Reader…).</summary>
+    /// <summary>Where the Telegram group reader is (Telegram › Group Message Reader).</summary>
     public enum ReaderStatus { Disconnected, Validating, Connecting, Connected, Reconnecting, Stopping, Error }
 
     /// <summary>
@@ -13,12 +13,19 @@ namespace NPIC_CARD_APP.Services
     /// </summary>
     public sealed class TelegramMessage
     {
+        /// <summary>Id of the bot that read the message (from getMe); null for messages saved before it was recorded.</summary>
+        public long? BotId { get; set; }
         public long GroupId { get; set; }
         public string GroupTitle { get; set; }
         /// <summary>"group" or "supergroup".</summary>
         public string ChatType { get; set; }
         /// <summary>Forum topic of the message (supergroups with Topics on); null outside topics.</summary>
         public long? MessageThreadId { get; set; }
+        /// <summary>
+        /// Name of the forum topic, when Telegram sent it with this message: only a message posted in a topic without
+        /// replying to another one carries it (as the "topic created" message it answers). Null otherwise.
+        /// </summary>
+        public string TopicName { get; set; }
         public long MessageId { get; set; }
         public long UpdateId { get; set; }
         public long? SenderId { get; set; }
@@ -83,6 +90,13 @@ namespace NPIC_CARD_APP.Services
                 IsEdited = edited,
                 EditedDateUtc = edited ? Json.UnixUtc(Json.Long(msg, "edit_date")) ?? receivedLocal.UtcDateTime : (DateTime?)null
             };
+
+            // Forum topic name: a message of a topic that replies to nothing "replies" to the topic's creation message.
+            if (Json.Bool(msg, "is_topic_message"))
+            {
+                string topic = Json.Str(Json.Obj(Json.Obj(msg, "reply_to_message"), "forum_topic_created"), "name");
+                if (!string.IsNullOrWhiteSpace(topic)) m.TopicName = topic.Trim();
+            }
 
             // Sender: the user, or — when Telegram sends none (anonymous admin, linked channel) — the chat it was sent as.
             var from = Json.Obj(msg, "from");
