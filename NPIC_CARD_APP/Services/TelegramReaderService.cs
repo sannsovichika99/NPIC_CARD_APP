@@ -38,11 +38,12 @@ namespace NPIC_CARD_APP.Services
     /// </para>
     /// <para>The events are raised on background threads: subscribers marshal to the UI thread themselves.</para>
     /// </summary>
-    public sealed class TelegramReaderService : IDisposable
+    public sealed partial class TelegramReaderService : IDisposable
     {
         public const int PollTimeoutSeconds = 50;
         private static readonly int[] BackoffSeconds = { 2, 4, 8, 16, 30 };
-        private static readonly string AllowedUpdates = Uri.EscapeDataString("[\"message\",\"edited_message\"]");
+        // callback_query: the buttons of /update (TelegramReaderService.UpdateButtons.cs).
+        private static readonly string AllowedUpdates = Uri.EscapeDataString("[\"message\",\"edited_message\",\"callback_query\"]");
 
         private readonly HttpClient _http;
         private readonly object _gate = new object();
@@ -351,13 +352,18 @@ namespace NPIC_CARD_APP.Services
         /// <summary>
         /// Students correct their information by sending /update to the bot (in a private chat, or in a group) with a
         /// filled-in form (<see cref="StudentCorrectionParser.Template"/>). In a private chat the form alone works too, and
-        /// /start or /help (or any other message) gets the form back. A request is saved in <see cref="Corrections"/> (JSON
+        /// /update alone, /start (or any other message) opens the buttons instead: one per field, each asking for the new
+        /// value, with a Back button (<see cref="StartButtonsAsync"/>). In a group, /update alone gets the form and a button
+        /// that opens the buttons in a private chat with the bot. A request is saved in <see cref="Corrections"/> (JSON
         /// first, then the workbook), the student gets an answer and <see cref="CorrectionReceived"/> is raised.
         /// False when the request could not be saved: the reader then stops, and the update is read again on the next connect.
         /// </summary>
         private async Task<bool> HandleStudentCommandAsync(string token, Dictionary<string, object> update, CancellationTokenSource cts)
         {
             CancellationToken ct = cts.Token;
+            var button = TelegramMessage.Json.Obj(update, "callback_query");
+            if (button != null) return await HandleButtonAsync(token, button, cts).ConfigureAwait(false);
+
             var msg = TelegramMessage.Json.Obj(update, "message");
             bool edited = false;
             if (msg == null)
@@ -383,14 +389,29 @@ namespace NPIC_CARD_APP.Services
             long? thread = TelegramMessage.Json.Bool(msg, "is_topic_message") ? TelegramMessage.Json.Long(msg, "message_thread_id") : null;
             Func<string, Task> reply = answer => edited ? Task.FromResult(0)
                 : ReplyQuietlyAsync(token, chatId.Value, thread, messageId.Value, answer, ct);
+            // In a group: the answer, with a button that opens the /update buttons in a private chat with the bot.
+            Func<string, Task> groupReply = answer => edited ? Task.FromResult(0)
+                : ReplyQuietlyAsync(token, chatId.Value, thread, messageId.Value, answer, ct, OpenBotMarkup());
 
             string command = StudentCorrectionParser.CommandOf(text);
+
+            // Buttons (private chat): the value the student types for the field they picked.
+            if (isPrivate && !edited && command == null && AwaitsTypedValue(chatId.Value) && !StudentCorrectionParser.LooksLikeForm(text))
+            {
+                await TypedValueAsync(token, chatId.Value, text, ct).ConfigureAwait(false);
+                return true;
+            }
+
             bool isUpdate = StudentCorrectionParser.IsUpdateCommand(command)
                 || isPrivate && command == null && StudentCorrectionParser.LooksLikeForm(text);
             if (!isUpdate)
             {
-                // In a private chat every other message gets the instructions; in a group only the bot's own commands do.
-                if (isPrivate || command == "start" || command == "help") await reply(BotText.Welcome).ConfigureAwait(false);
+                // In a private chat every other message opens the buttons; in a group only the bot's own commands get an answer.
+                if (isPrivate)
+                {
+                    if (!edited) await StartButtonsAsync(token, chatId.Value, null, true, ct).ConfigureAwait(false);
+                }
+                else if (command == "start" || command == "help") await groupReply(BotText.Welcome).ConfigureAwait(false);
                 return true;
             }
 
@@ -408,7 +429,12 @@ namespace NPIC_CARD_APP.Services
             };
             if (!StudentCorrectionParser.Parse(text, c))
             {
-                await reply(BotText.SendForm).ConfigureAwait(false);   // "/update" alone: the form to fill in
+                // "/update" alone (or "/update NPIC-0012"): the buttons in a private chat, the form to fill in in a group.
+                if (isPrivate)
+                {
+                    if (!edited) await StartButtonsAsync(token, chatId.Value, UpdateArgument(text), false, ct).ConfigureAwait(false);
+                }
+                else await groupReply(BotText.SendForm).ConfigureAwait(false);
                 return true;
             }
             if (string.IsNullOrWhiteSpace(c.StudentId))
@@ -421,7 +447,15 @@ namespace NPIC_CARD_APP.Services
                 await reply(BotText.NothingToChange).ConfigureAwait(false);
                 return true;
             }
+            return await SaveCorrectionAsync(c, reply, cts).ConfigureAwait(false);
+        }
 
+        /// <summary>
+        /// Saves a request (typed form or buttons): the student's values now, the JSON file, the workbook, then the answer
+        /// (<paramref name="reply"/>) and <see cref="CorrectionReceived"/>. False when it could not be saved: the reader stops.
+        /// </summary>
+        private async Task<bool> SaveCorrectionAsync(StudentCorrection c, Func<string, Task> reply, CancellationTokenSource cts)
+        {
             bool listLoaded = false;
             StudentFinder find = FindStudent;
             if (find != null)
@@ -484,7 +518,8 @@ namespace NPIC_CARD_APP.Services
         }
 
         /// <summary>Answers a student's message; a failure (network, the student blocked the bot…) is only logged.</summary>
-        private async Task ReplyQuietlyAsync(string token, long chatId, long? threadId, long replyTo, string text, CancellationToken ct)
+        private async Task ReplyQuietlyAsync(string token, long chatId, long? threadId, long replyTo, string text, CancellationToken ct,
+                                             string replyMarkup = null)
         {
             var fields = new List<KeyValuePair<string, string>>
             {
@@ -495,6 +530,7 @@ namespace NPIC_CARD_APP.Services
             };
             if (threadId.HasValue)
                 fields.Add(new KeyValuePair<string, string>("message_thread_id", threadId.Value.ToString(CultureInfo.InvariantCulture)));
+            if (replyMarkup != null) fields.Add(new KeyValuePair<string, string>("reply_markup", replyMarkup));
             try
             {
                 await CallAsync(token, "sendMessage", ct, new FormUrlEncodedContent(fields)).ConfigureAwait(false);

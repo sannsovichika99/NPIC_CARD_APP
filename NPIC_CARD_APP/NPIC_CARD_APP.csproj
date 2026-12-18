@@ -365,6 +365,9 @@
     <Compile Include="Services\SecureTokenProvider.cs" />
     <Compile Include="Services\JsonStorageService.cs" />
     <Compile Include="Services\TelegramReaderService.cs" />
+    <Compile Include="Services\TelegramReaderService.UpdateButtons.cs">
+      <DependentUpon>TelegramReaderService.cs</DependentUpon>
+    </Compile>
     <Compile Include="Services\TelegramPostLog.cs" />
     <Compile Include="Services\StudentCorrections.cs" />
     <Compile Include="Services\AdminProtocol.cs" />
