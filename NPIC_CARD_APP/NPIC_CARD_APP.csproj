@@ -153,6 +153,9 @@
     <Compile Include="MobileLinkForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="TelegramBotSettingsForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="TelegramReaderView.cs">
       <SubType>UserControl</SubType>
     </Compile>

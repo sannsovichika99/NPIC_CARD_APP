@@ -13,10 +13,11 @@ namespace NPIC_CARD_APP
 {
     /// <summary>
     /// Group Message Reader, shown in the main window in place of the card preview (Cards | … | Telegram in the greeting
-    /// row, Telegram → Group Message Reader, Ctrl+Shift+Y), like the Student Dashboard: the bot token (masked),
-    /// Connect / Disconnect, the reader's status, and the messages saved in messages.json — newest first, updated live while
-    /// connected, with the group, forum topic and sender of each. The Topic box shows every message, one group, or one
-    /// group › forum topic. The reader keeps running while another view is shown.
+    /// row, Telegram → Group Message Reader, Ctrl+Shift+Y), like the Student Dashboard: Connect / Disconnect, the reader's
+    /// status, and the messages saved in messages.json — newest first, updated live while connected, with the group, forum
+    /// topic and sender of each. The Topic box shows every message, one group, or one group › forum topic. The bot itself
+    /// (token, auto-connect, where messages are saved) is set up on <see cref="TelegramBotSettingsForm"/> (Bot Settings…).
+    /// The reader keeps running while another view is shown.
     /// </summary>
     internal sealed class TelegramReaderView : UserControl
     {
@@ -28,14 +29,12 @@ namespace NPIC_CARD_APP
         private readonly AppSettings _settings;
         private readonly Action _saveSettings;
 
-        private readonly TextBox _txtToken, _txtSearch;
-        private readonly CheckBox _chkShowToken, _chkAutoStart;
-        private readonly Label _lblState, _lblDetail, _lblBot, _lblFile, _lblCount;
+        private readonly TextBox _txtSearch;
+        private readonly Label _lblState, _lblDetail, _lblBot, _lblCount;
         private readonly ListView _list;
         private readonly PillButton _btnConnect;
         private readonly Dictionary<string, ListViewItem> _rows = new Dictionary<string, ListViewItem>(StringComparer.Ordinal);
         private bool _busy;
-        private bool _syncing;   // the auto-start box follows the settings: no save
 
         // ---- Topic: all messages, one group, or one group › topic ----
         private const int TopicColumn = 2;
@@ -90,6 +89,9 @@ namespace NPIC_CARD_APP
                 Font = Theme.Small, ForeColor = Theme.TextSoft, BackColor = Theme.Surface, Margin = new Padding(0, 2, 0, 0)
             });
 
+            Button btnBot = ModalUi.Button("Bot Settings…", PillKind.Secondary, (s, e) => ShowBotSettings());
+            btnBot.Margin = new Padding(8, 0, 0, 0);
+            _tip.SetTip(btnBot, "The bot token, connecting when Card Studio starts, and where the messages are saved");
             Button btnFile = ModalUi.Button("Open Messages File", PillKind.Secondary, (s, e) => OpenFile());
             btnFile.Margin = new Padding(8, 0, 0, 0);
             _tip.SetTip(btnFile, "Show messages.json, where the group messages are saved, in Windows Explorer");
@@ -100,6 +102,7 @@ namespace NPIC_CARD_APP
                 Anchor = AnchorStyles.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false,
                 BackColor = Theme.Surface, Margin = new Padding(12, 0, 0, 0)
             };
+            actions.Controls.Add(btnBot);
             actions.Controls.Add(btnFile);
             actions.Controls.Add(_btnConnect);
 
@@ -114,74 +117,25 @@ namespace NPIC_CARD_APP
             headerRow.Controls.Add(titles, 0, 0);
             headerRow.Controls.Add(actions, 1, 0);
 
-            // ---- Connection: token and status at the left, bot and file at the right ----
-            var top = new TableLayoutPanel
-            {
-                Dock = DockStyle.Top, AutoSize = true, ColumnCount = 4, RowCount = 4, BackColor = Theme.Surface,
-                Padding = new Padding(0, 4, 0, 0), Margin = new Padding(0)
-            };
-            top.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96f));
-            top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55f));
-            top.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90f));
-            top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45f));
-            for (int i = 0; i < 4; i++) top.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-
-            _txtToken = new TextBox
-            {
-                Width = 380, UseSystemPasswordChar = true, Text = settings.TelegramBotToken, Margin = new Padding(0, 4, 10, 4)
-            };
-            _txtToken.HandleCreated += (s, e) => Lang.SetCueBanner(_txtToken, "Paste the bot token from @BotFather, e.g. 123456789:AAH…");
-            _chkShowToken = new CheckBox { Text = "Show", AutoSize = true, Margin = new Padding(0, 6, 0, 0), ForeColor = Theme.TextMain, BackColor = Theme.Surface };
-            _chkShowToken.CheckedChanged += (s, e) => _txtToken.UseSystemPasswordChar = !_chkShowToken.Checked;
-            var tokenRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), BackColor = Theme.Surface };
-            tokenRow.Controls.Add(_txtToken);
-            tokenRow.Controls.Add(_chkShowToken);
-
+            // ---- Status: "● Connected — reading new group messages   @bot", the last problem under it ----
             _lblState = Value(true);
+            _lblBot = Value(false);
+            _lblBot.Margin = new Padding(14, 6, 0, 6);
             _lblDetail = Value(false);
             _lblDetail.MaximumSize = new Size(900, 0);
-            _lblBot = Value(false);
-            // The path is data, and long: cut with "…", the whole of it in the tooltip.
-            _lblFile = Lang.Keep(new Label
+            var stateRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), BackColor = Theme.Surface };
+            stateRow.Controls.Add(_lblState);
+            stateRow.Controls.Add(_lblBot);
+            var top = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, AutoSize = false, Height = 26, AutoEllipsis = true, UseMnemonic = false,
-                TextAlign = ContentAlignment.MiddleLeft, Cursor = Cursors.Hand, ForeColor = Theme.Accent,
-                BackColor = Theme.Surface, Margin = new Padding(0, 3, 0, 3)
-            });
-            _lblFile.Click += (s, e) => OpenFile();
-            _chkAutoStart = new CheckBox
-            {
-                Text = "Connect when Card Studio starts", AutoSize = true, Checked = settings.TelegramReaderEnabled,
-                Margin = new Padding(0, 4, 0, 6), ForeColor = Theme.TextMain, BackColor = Theme.Surface
+                Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 2, BackColor = Theme.Surface,
+                Padding = new Padding(0, 4, 0, 2), Margin = new Padding(0)
             };
-            _chkAutoStart.CheckedChanged += (s, e) =>
-            {
-                if (_syncing) return;
-                _settings.TelegramReaderEnabled = _chkAutoStart.Checked;
-                _saveSettings();
-            };
-
-            top.Controls.Add(CaptionLabel("Bot token"), 0, 0);
-            top.Controls.Add(tokenRow, 1, 0);
-            top.Controls.Add(CaptionLabel("Bot"), 2, 0);
-            top.Controls.Add(_lblBot, 3, 0);
-            top.Controls.Add(CaptionLabel("Status"), 0, 1);
-            top.Controls.Add(_lblState, 1, 1);
-            top.Controls.Add(CaptionLabel("Saved to"), 2, 1);
-            top.Controls.Add(_lblFile, 3, 1);
-            top.Controls.Add(_lblDetail, 1, 2);
-            top.SetColumnSpan(_lblDetail, 3);
-            top.Controls.Add(_chkAutoStart, 1, 3);
-            top.SetColumnSpan(_chkAutoStart, 3);
-
-            var hint = new Label
-            {
-                Dock = DockStyle.Top, AutoSize = false, Height = 40, BackColor = Theme.Surface, ForeColor = Theme.TextSoft,
-                Font = Theme.Small, UseMnemonic = false, Padding = new Padding(0, 2, 0, 4),
-                Text = "Add the bot to the group. So it can read every message, in @BotFather send /setprivacy → Disable, " +
-                       "then remove the bot from the group and add it again (or make it a group admin). " +
-                       "Only messages sent after that are read; older chat history cannot be."
-            };
+            top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            top.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            top.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            top.Controls.Add(stateRow, 0, 0);
+            top.Controls.Add(_lblDetail, 0, 1);
 
             // ---- Name after ----
             _markers = TelegramNameFinder.ParseMarkers(settings.TelegramNameMarkers);
@@ -276,7 +230,6 @@ namespace NPIC_CARD_APP
             card.Controls.Add(bar);
             card.Controls.Add(_phrases);
             card.Controls.Add(Hairline());
-            card.Controls.Add(hint);
             card.Controls.Add(top);
             card.Controls.Add(Gap(6));
             card.Controls.Add(Hairline());
@@ -309,8 +262,7 @@ namespace NPIC_CARD_APP
                 BeginInvoke(new Action(() =>
                 {
                     if (!Visible || IsDisposed) return;
-                    if (_txtToken.TextLength == 0) _txtToken.Focus();
-                    else _list.Focus();
+                    _list.Focus();
                 }));
         }
 
@@ -362,22 +314,18 @@ namespace NPIC_CARD_APP
                     return;
                 }
 
-                string token = _txtToken.Text.Trim();
-                if (token.Length == 0)
+                string token = _settings.TelegramBotToken;
+                if (string.IsNullOrEmpty(token))
                 {
-                    AppDialog.Show(this, "Paste the bot token from @BotFather first.", Lang.T(Caption), MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    _txtToken.Focus();
+                    ShowBotSettings();   // no bot yet: paste its token there
                     return;
                 }
 
                 if (await _reader.StartAsync(token))
                 {
-                    // Kept only once Telegram accepted it, DPAPI-encrypted for this Windows user.
-                    _settings.TelegramBotToken = token;
                     _settings.TelegramReaderEnabled = true;
                     _saveSettings();
                     if (IsDisposed) return;
-                    _txtToken.Text = token;
                     LoadMessages(false);
                 }
             }
@@ -403,46 +351,34 @@ namespace NPIC_CARD_APP
         {
             ReaderStatus status = _reader.Status;
             string detail = _reader.StatusDetail;
-            switch (status)
-            {
-                case ReaderStatus.Validating: SetState(_lblState, "● Checking the bot token…", Theme.Warning); break;
-                case ReaderStatus.Connecting: SetState(_lblState, "● Connecting…", Theme.Warning); break;
-                case ReaderStatus.Connected: SetState(_lblState, "● Connected — reading new group messages", Theme.Success); break;
-                case ReaderStatus.Reconnecting: SetState(_lblState, "● Reconnecting…", Theme.Warning); break;
-                case ReaderStatus.Stopping: SetState(_lblState, "● Disconnecting…", Theme.TextMuted); break;
-                case ReaderStatus.Error: SetState(_lblState, "● Stopped by a problem", Theme.Danger); break;
-                default: SetState(_lblState, "● Disconnected — paste the bot token and press Connect", Theme.TextMuted); break;
-            }
+            Color color;
+            string text = TelegramBotSettingsForm.StatusText(status, out color);
+            if (status == ReaderStatus.Disconnected)
+                text = string.IsNullOrEmpty(_settings.TelegramBotToken)
+                    ? "● No bot set up yet — open Bot Settings… and paste its token"
+                    : "● Disconnected — press Connect to read the groups";
+            _lblState.Text = Lang.T(text);
+            _lblState.ForeColor = color;
             _lblDetail.Text = detail ?? "";
             _lblDetail.ForeColor = status == ReaderStatus.Error ? Theme.Danger : Theme.TextSoft;
             _lblDetail.Visible = !string.IsNullOrEmpty(detail);
 
             bool active = _reader.IsActive;
-            _lblBot.Text = string.IsNullOrEmpty(_reader.BotUsername) ? Lang.T("Not checked yet") : "@" + _reader.BotUsername;
-            _lblBot.ForeColor = string.IsNullOrEmpty(_reader.BotUsername) ? Theme.TextSoft : Theme.TextMain;
-            _lblFile.Text = _reader.Store.FilePath;
-            _tip.SetToolTip(_lblFile, _reader.Store.FilePath);
+            _lblBot.Text = string.IsNullOrEmpty(_reader.BotUsername) ? "" : "@" + _reader.BotUsername;
+            _lblBot.Visible = _lblBot.Text.Length > 0;
             _btnConnect.Text = Lang.T(active || status == ReaderStatus.Stopping ? "Disconnect" : "Connect");
             _btnConnect.Enabled = !_busy && status != ReaderStatus.Stopping;
-            _txtToken.ReadOnly = active;
 
             // Another bot connected: its groups and topics in the Topic box, its messages in the list.
             if (_loaded && ActiveBotId() != _shownBotId) LoadMessages(false);
             else if (_loaded && _cboTopic.Items.Count > 0 && _cboTopic.Items[0].ToString() != AllChoiceText()) RefreshTopics();
-
-            // Connect / Disconnect (here or in the Telegram menu) turns "Connect when Card Studio starts" on or off.
-            if (_chkAutoStart.Checked != _settings.TelegramReaderEnabled)
-            {
-                _syncing = true;
-                try { _chkAutoStart.Checked = _settings.TelegramReaderEnabled; }
-                finally { _syncing = false; }
-            }
         }
 
-        private static void SetState(Label label, string text, Color color)
+        /// <summary>Bot Settings…: the token, auto-connect and file of the bot (Settings &amp; Help → Telegram Bot…).</summary>
+        private void ShowBotSettings()
         {
-            label.Text = Lang.T(text);
-            label.ForeColor = color;
+            using (var form = new TelegramBotSettingsForm(_reader, _settings, _saveSettings)) form.ShowDialog(FindForm());
+            if (!IsDisposed) RefreshState();
         }
 
         // ===================== Messages =====================
@@ -906,14 +842,6 @@ namespace NPIC_CARD_APP
             // The app's UI font: Control.DefaultFont has no Khmer letters, so bold Khmer came out small and clipped.
             if (bold) l.Font = Theme.UiFont(9.75f, true);
             return l;
-        }
-
-        private static Label CaptionLabel(string caption)
-        {
-            return new Label
-            {
-                Text = caption, AutoSize = true, ForeColor = Theme.TextSoft, BackColor = Theme.Surface, Margin = new Padding(0, 6, 8, 6)
-            };
         }
 
         private static Panel Hairline()

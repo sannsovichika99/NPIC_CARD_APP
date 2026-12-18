@@ -37,6 +37,8 @@ namespace NPIC_CARD_APP
                 "and saved to messages.json (Ctrl+Shift+Y)");
             _miTelegramConnect = AddCommand(telegram, "Connect", Theme.IcoSend, ToggleTelegramReader, null,
                 "Start or stop reading the groups with the saved bot token");
+            AddCommand(telegram, "Bot Settings…", Theme.IcoSettings, ShowTelegramBotSettings, null,
+                "The bot token, connecting when Card Studio starts, and where the messages are saved");
             telegram.DropDownItems.Add(new ToolStripSeparator());
             AddCommand(telegram, "Open Messages File", Theme.IcoOpenFolder, OpenTelegramMessagesFolder, null,
                 "Show messages.json, where the group messages are saved, in Windows Explorer");
@@ -57,7 +59,20 @@ namespace NPIC_CARD_APP
             _viewTabs.SelectedIndex = (int)(TelegramShown ? MainView.Cards : MainView.Telegram);
         }
 
-        /// <summary>Connect / Disconnect of the menu: with no saved token, opens the page to type one.</summary>
+        /// <summary>Settings &amp; Help → Telegram Bot…, Telegram → Bot Settings…: the bot token, auto-connect and messages file.</summary>
+        private void ShowTelegramBotSettings()
+        {
+            using (var form = new TelegramBotSettingsForm(Telegram, _settings, () => SaveSettings(false))) form.ShowDialog(this);
+        }
+
+        /// <summary>The reader's state for the Settings &amp; Help page; null when no bot token is saved yet.</summary>
+        private ReaderStatus? TelegramHubStatus()
+        {
+            if (_telegram != null && _telegram.Status != ReaderStatus.Disconnected) return _telegram.Status;
+            return string.IsNullOrEmpty(_settings.TelegramBotToken) ? (ReaderStatus?)null : ReaderStatus.Disconnected;
+        }
+
+        /// <summary>Connect / Disconnect of the menu: with no saved token, opens Bot Settings to paste one.</summary>
         private async void ToggleTelegramReader()
         {
             if (_telegram != null && _telegram.IsActive)
@@ -71,7 +86,7 @@ namespace NPIC_CARD_APP
             string token = _settings.TelegramBotToken;
             if (string.IsNullOrEmpty(token))
             {
-                _viewTabs.SelectedIndex = (int)MainView.Telegram;   // the reader's page, to paste the token
+                ShowTelegramBotSettings();   // no bot yet: paste its token there
                 return;
             }
             SetStatus("Connecting to Telegram…");

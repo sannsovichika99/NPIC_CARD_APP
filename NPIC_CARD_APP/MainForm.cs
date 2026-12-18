@@ -4257,7 +4257,7 @@ namespace NPIC_CARD_APP
         {
             SettingsHubChoice choice;
             using (var form = new SettingsHubForm(_settings.AccentColor, _settings.DimBehindPopups, SetDimBehindPopups,
-                       _settings.AutoLoadOnStartup, SetAutoLoadOnStartup))
+                       _settings.AutoLoadOnStartup, SetAutoLoadOnStartup, TelegramHubStatus()))
             {
                 if (form.ShowDialog(this) != DialogResult.OK) return;
                 choice = form.Choice;
@@ -4276,6 +4276,7 @@ namespace NPIC_CARD_APP
                 case SettingsHubChoice.Updates: ShowUpdates(); break;
                 case SettingsHubChoice.HelpAbout: ShowHelp(HelpForm.Page.Overview); break;
                 case SettingsHubChoice.License: ShowLicense(); break;
+                case SettingsHubChoice.TelegramBot: ShowTelegramBotSettings(); break;
             }
         }
 

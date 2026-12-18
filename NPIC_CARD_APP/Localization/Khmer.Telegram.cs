@@ -76,6 +76,25 @@ namespace NPIC_CARD_APP
             A("● Stopped by a problem", "● បានឈប់ដោយសារបញ្ហា");
             A("● Disconnected — paste the bot token and press Connect", "● បានផ្ដាច់ — បិទភ្ជាប់ bot token ហើយចុច ភ្ជាប់");
             A("Paste the bot token from @BotFather first.", "សូមបិទភ្ជាប់ bot token ពី @BotFather ជាមុនសិន។");
+            A("● No bot set up yet — open Bot Settings… and paste its token", "● មិនទាន់មាន bot — បើក ការកំណត់ Bot… ហើយបិទភ្ជាប់ token របស់វា");
+            A("● Disconnected — press Connect to read the groups", "● បានផ្ដាច់ — ចុច ភ្ជាប់ ដើម្បីអានក្រុម");
+
+            // ---- Bot settings (Settings & Help → Telegram Bot…, Bot Settings… on the reader) ----
+            A("Telegram Bot", "Telegram Bot");
+            A("Telegram Bot…", "Telegram Bot…");
+            A("TELEGRAM", "TELEGRAM");
+            A("Bot Settings…", "ការកំណត់ Bot…");
+            A("The bot that reads your Telegram groups and forum topics for the Group Message Reader",
+                "bot ដែលអានក្រុម Telegram និងប្រធានបទ (Topics) របស់អ្នក សម្រាប់ អានសារក្រុម Telegram");
+            A("The bot token, connecting when Card Studio starts, and where the messages are saved",
+                "bot token ការភ្ជាប់នៅពេល Card Studio បើក និងកន្លែងរក្សាទុកសារ");
+            A("The bot that reads your Telegram groups for the Group Message Reader: its token, connect or disconnect, " +
+              "connect when Card Studio starts, and where the messages are saved.",
+                "bot ដែលអានក្រុម Telegram របស់អ្នក សម្រាប់ អានសារក្រុម Telegram៖ token របស់វា ការភ្ជាប់ ឬផ្ដាច់ " +
+                "ការភ្ជាប់នៅពេល Card Studio បើក និងកន្លែងរក្សាទុកសារ។");
+            A("Not set up", "មិនទាន់កំណត់");
+            A("Connecting", "កំពុងភ្ជាប់");
+            A("Disconnected", "បានផ្ដាច់");
             A("The clipboard is busy. Try again.", "Clipboard កំពុងជាប់រវល់។ សូមព្យាយាមម្ដងទៀត។");
 
             // ---- Reader messages ----
