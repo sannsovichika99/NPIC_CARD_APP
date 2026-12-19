@@ -82,6 +82,7 @@ namespace NPIC_CARD_APP
         /// <summary>Upload Photos › Photo for Selected Student: a picture file becomes the current student's photo.</summary>
         private void UploadStudentPhoto()
         {
+            if (!Allow(Permission.EditPhotos)) return;   // MainForm.Roles.cs
             Student s = CurrentStudent();
             string file = PickPhotoFile(s, "Upload photo for {0}");
             if (file != null) UploadPhotoFile(s, file, false);
@@ -102,6 +103,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private async void UploadPhotoFile(Student s, string file, bool asIs)
         {
+            if (!Allow(Permission.EditPhotos)) return;   // MainForm.Roles.cs
             string id, folder;
             if (!PrepareUpload(s, out id, out folder) || !BeginPhotoUpload()) return;
             try
@@ -247,6 +249,7 @@ namespace NPIC_CARD_APP
         /// <param name="asIs">Dropped photos: saved exactly as they are, without the clothes added automatically.</param>
         private async void UploadPhotoFiles(string[] files, bool asIs)
         {
+            if (!Allow(Permission.EditPhotos)) return;   // MainForm.Roles.cs
             string folder = PhotoFolderForUpload();
             if (folder == null || !BeginPhotoUpload()) return;
             try { await UploadPhotoFilesCore(files, asIs, folder); }

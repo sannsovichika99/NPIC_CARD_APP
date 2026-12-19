@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
+using NPIC_CARD_APP.Services;
 using ComTypes = System.Runtime.InteropServices.ComTypes;
 
 namespace NPIC_CARD_APP
@@ -43,6 +44,8 @@ namespace NPIC_CARD_APP
         private bool PastePhotoFromClipboard(bool fromMenu)
         {
             if (!fromMenu && TypingFocused()) return false;
+            // Without Upload & Edit Photos, Ctrl+V pastes as usual and nothing is said; the menu command tells why not.
+            if (!Session.Can(Permission.EditPhotos)) return fromMenu && !Allow(Permission.EditPhotos);
 
             IDataObject data;
             try { data = Clipboard.GetDataObject(); }

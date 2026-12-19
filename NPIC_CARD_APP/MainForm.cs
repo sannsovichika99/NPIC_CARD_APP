@@ -343,7 +343,7 @@ namespace NPIC_CARD_APP
             _miDataFilter = AddCommand(data, "SQL Data Filter…", Theme.IcoDatabase, EditDataFilter, "Ctrl+Shift+Q",
                 "Choose the students the whole app works with by a SQL condition, e.g.  faculty = 'IT' AND HasPhoto = true ORDER BY name_en. " +
                 "Search, Gallery, previews, PDF, RFID and the phone app then show only them, until it is turned off (Ctrl+Shift+Q)");
-            data.DropDownItems.Add(BuildScriptsMenu());
+            data.DropDownItems.Add(Gate(BuildScriptsMenu(), Permission.ImportData));
             AddCommand(data, "Data Workspaces…", Theme.IcoGroup, ShowWorkspaces, "Ctrl+Shift+W",
                 "Add a data prefix (e.g. 2026) with its own students, photos, designs and print history, or switch between them. " +
                 "The app restarts in the chosen prefix; a new one starts empty so you import the data again (Ctrl+Shift+W)");
@@ -364,7 +364,7 @@ namespace NPIC_CARD_APP
             AddCommand(card, "Photo Folder…", Theme.IcoFolder, ShowPhotoFolderPage, null,
                 "Choose or open the folder with photos named {StudentId}.jpg / .png, " +
                 "or download photos into it from Google Drive (Ctrl+Shift+D) or OneDrive (Ctrl+Shift+O)");
-            card.DropDownItems.Add(BuildUploadPhotosMenu());
+            card.DropDownItems.Add(Gate(BuildUploadPhotosMenu(), Permission.EditPhotos));
             AddCommand(card, "Remove Background…", Theme.IcoBrush, () => RemovePhotoBackground(), "Ctrl+B",
                 "Crop the selected student's photo and remove the wall / screen behind it (Ctrl+B)");
             AddCommand(card, "Edit Photo…", Theme.IcoEdit, EditPhoto, "Ctrl+R",
@@ -414,12 +414,14 @@ namespace NPIC_CARD_APP
                 Lang.F("{0}, Theme Color, Language (Ctrl+Shift+L), Folders (Ctrl+Shift+F), All Settings (Ctrl+,), " +
                 "Epson Driver Setup (Ctrl+Shift+E), System Info (Ctrl+Shift+I), Check for Updates (Ctrl+U) and Help & About (F1) " +
                 "in one page", Lang.T(Theme.Dark ? "Light Mode" : "Dark Mode")));
+            AddAccountCommands(app);   // Change Password…, Sign Out (MainForm.Roles.cs)
 
             bar.Items.Add(data);
             bar.Items.Add(card);
             bar.Items.Add(report);
-            bar.Items.Add(BuildTelegramMenu());
+            bar.Items.Add(Gate(BuildTelegramMenu(), Permission.Telegram));
             bar.Items.Add(app);
+            TidyMenus(bar);   // separators and menus left empty by the commands this user may not use
             return bar;
         }
 
@@ -445,6 +447,7 @@ namespace NPIC_CARD_APP
                                              string tooltip)
         {
             ToolStripMenuItem item = ThemedMenu.Item(text, action);
+            GateCommand(item, text);   // left out when the signed-in user may not use it (MainForm.Roles.cs)
             item.Tag = shortcut;
             item.ShortcutKeyDisplayString = shortcut;
             item.ToolTipText = tooltip;
@@ -618,7 +621,13 @@ namespace NPIC_CARD_APP
             _viewTabs = new PillTabs("Cards", "Students", "Dashboard", "Telegram") { Margin = new Padding(0) };
             _tip.SetTip(_viewTabs, "Cards: the card preview, the student and the print setup  ·  Students: every loaded student as a list  ·  " +
                                    "Dashboard: charts of the students (Ctrl+Shift+6)  ·  Telegram: the group messages read by your bot (Ctrl+Shift+Y)");
-            _viewTabs.SelectedIndexChanged += (s, e) => ShowView((MainView)Math.Max(0, _viewTabs.SelectedIndex));
+            _viewTabs.SelectedIndexChanged += (s, e) =>
+            {
+                var view = (MainView)Math.Max(0, _viewTabs.SelectedIndex);
+                // Dashboard / Telegram without the permission: back to the tab of the view still shown.
+                if (!AllowView(view)) { _viewTabs.SelectedIndex = (int)CurrentView; return; }
+                ShowView(view);
+            };
             var track = new RoundTrack { Anchor = AnchorStyles.Right, Margin = new Padding(0) };
             track.Controls.Add(_viewTabs);
             header.Controls.Add(track, 1, 0);
@@ -655,6 +664,8 @@ namespace NPIC_CARD_APP
             actions.Controls.Add(_btnRefreshAll);
             actions.Controls.Add(BarDivider());
 
+            actions.Controls.Add(BuildUserChip());   // who is signed in: Change Password…, Sign Out
+
             _bell = new NotificationBell { Margin = new Padding(0, 0, 2, 0) };
             _bell.Click += (s, e) => ShowNotifications();
             _tip.SetTip(_bell, "Notifications: warnings, errors and finished jobs (Ctrl+Shift+N)");
@@ -669,6 +680,7 @@ namespace NPIC_CARD_APP
             Control language = BuildLanguageSwitch();
             language.Margin = new Padding(0, 4, 0, 4);
             actions.Controls.Add(language);
+            int printGroup = actions.Controls.Count;   // divider, print side and the print buttons: hidden without Print Cards
             actions.Controls.Add(BarDivider());
 
             actions.Controls.Add(new Label
@@ -694,6 +706,8 @@ namespace NPIC_CARD_APP
             print.MinimumSize = new Size(132, 36);
             print.Margin = new Padding(8, 2, 0, 2);
             actions.Controls.Add(print);
+            if (!Session.Can(Permission.PrintCards))
+                for (int i = printGroup; i < actions.Controls.Count; i++) actions.Controls[i].Visible = false;
 
             // Centre every control vertically in the row (Anchor None), whatever the display scaling makes their heights.
             foreach (Control c in actions.Controls)
@@ -714,7 +728,8 @@ namespace NPIC_CARD_APP
         {
             int hour = DateTime.Now.Hour;
             string part = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-            string user = Environment.UserName ?? "";
+            // The signed-in user's name; Windows' user name only when nobody is signed in.
+            string user = Session.Current != null ? Session.Current.Name : Environment.UserName ?? "";
             if (user.Length == 0) return part;
             return part + ", " + char.ToUpperInvariant(user[0]) + user.Substring(1);
         }
@@ -2212,6 +2227,7 @@ namespace NPIC_CARD_APP
         /// <param name="initial">The SQL the editor opens with ("" = empty, for a new script); null = the filter's own SQL.</param>
         private void EditDataFilter(string initial)
         {
+            if (!Allow(Permission.ImportData)) return;   // MainForm.Roles.cs
             if (_loaded.Count == 0)
             {
                 AppDialog.Show(this, "Load a student list first (Import Students…, Ctrl+L): the SQL data filter chooses from its students.",
@@ -2281,6 +2297,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void ShowScriptCards()
         {
+            if (!Allow(Permission.ImportData)) return;   // MainForm.Roles.cs
             _dataFilter.Refresh();   // HasPhoto / Printed as they are now, also in the cards' counts
             string sql;
             ScriptChoice choice = ScriptGalleryForm.Ask(this, true, _loaded, _dataFilter.Columns(_loaded),
@@ -2573,6 +2590,7 @@ namespace NPIC_CARD_APP
         /// <summary>Opens the Import Students page; the source picked there is imported with the usual dialog.</summary>
         private void ShowImportPage()
         {
+            if (!Allow(Permission.ImportData)) return;   // MainForm.Roles.cs
             ImportSource choice;
             using (var form = new ImportStudentsForm(_students.Count, _source))
             {
@@ -2593,6 +2611,7 @@ namespace NPIC_CARD_APP
 
         private void ImportCsv()
         {
+            if (!Allow(Permission.ImportData)) return;   // MainForm.Roles.cs
             using (var dlg = new OpenFileDialog { Filter = "CSV UTF-8 (*.csv)|*.csv", Title = Lang.T("Import students") })
             {
                 if (dlg.ShowDialog(this) == DialogResult.OK) LoadStudents(dlg.FileName);
@@ -2602,6 +2621,7 @@ namespace NPIC_CARD_APP
         /// <summary>Asks for the API address and token, downloads the students and shows them in the list.</summary>
         private void ImportApi()
         {
+            if (!Allow(Permission.ImportData)) return;   // MainForm.Roles.cs
             List<Student> loaded = null;
             string url = null;
 
@@ -2762,6 +2782,7 @@ namespace NPIC_CARD_APP
         /// <summary>Opens the Google Sheets page; on Import the list is replaced by the sheet's students.</summary>
         private void ImportGoogleSheet()
         {
+            if (!Allow(Permission.ImportData)) return;   // MainForm.Roles.cs
             List<Student> loaded;
             using (var form = new GoogleSheetForm(_settings))
             {
@@ -2791,6 +2812,7 @@ namespace NPIC_CARD_APP
         /// <summary>Opens the SQL Server connection page; on Load Students the list is replaced by the database's students.</summary>
         private void ConnectSqlServer()
         {
+            if (!Allow(Permission.ImportData)) return;   // MainForm.Roles.cs
             List<Student> loaded;
             string source;
             using (var form = new SqlServerForm(_settings))
@@ -2930,6 +2952,7 @@ namespace NPIC_CARD_APP
         /// <summary>Photo Folder page: shows the current folder and lets the user choose another one or open it.</summary>
         private void ShowPhotoFolderPage()
         {
+            if (!Allow(Permission.EditPhotos)) return;   // MainForm.Roles.cs
             PhotoFolderAction choice;
             using (var form = new PhotoFolderForm(_settings.PhotoFolder, _students))
             {
@@ -2965,12 +2988,14 @@ namespace NPIC_CARD_APP
         /// <summary>Opens the Google Drive Photos page; downloaded photos show on the cards straight away.</summary>
         private void ShowGoogleDrivePhotos()
         {
+            if (!Allow(Permission.EditPhotos)) return;   // MainForm.Roles.cs
             ShowPhotoSync(new GoogleDrivePhotoSource(_settings));
         }
 
         /// <summary>Opens the OneDrive Photos page (a OneDrive folder synced to this PC).</summary>
         private void ShowOneDrivePhotos()
         {
+            if (!Allow(Permission.EditPhotos)) return;   // MainForm.Roles.cs
             ShowPhotoSync(new OneDrivePhotoSource(_settings));
         }
 
@@ -3022,6 +3047,7 @@ namespace NPIC_CARD_APP
         /// <summary>Opens the background-removal dialog for <paramref name="student"/>'s photo (null = the current student).</summary>
         private void RemovePhotoBackground(Student student = null)
         {
+            if (!Allow(Permission.EditPhotos)) return;   // MainForm.Roles.cs
             Student s = student ?? CurrentStudent();
             if (s == null)
             {
@@ -3061,6 +3087,7 @@ namespace NPIC_CARD_APP
         /// <summary>Opens the Edit Photo page (rotate, adjust, crop, background) for the current student's photo.</summary>
         private void EditPhoto()
         {
+            if (!Allow(Permission.EditPhotos)) return;   // MainForm.Roles.cs
             Student s = CurrentStudent();
             if (s == null)
             {
@@ -3101,6 +3128,7 @@ namespace NPIC_CARD_APP
         /// <summary>Add Clothes to Photos: the chosen clothes on many photos at once, and on new photos automatically.</summary>
         private void ShowClothesBatch()
         {
+            if (!Allow(Permission.EditPhotos)) return;   // MainForm.Roles.cs
             if (string.IsNullOrEmpty(_settings.PhotoFolder) || !Directory.Exists(_settings.PhotoFolder))
             {
                 AppDialog.Show(this, "Choose the photo folder first (Photo Folder… in the sidebar).", Text,
@@ -3122,6 +3150,7 @@ namespace NPIC_CARD_APP
         /// <summary>Card Template…: picks the card design; preview, full screen and printing use it from now on.</summary>
         private void ChooseCardTemplate()
         {
+            if (!Allow(Permission.DesignCards)) return;   // MainForm.Roles.cs
             CardTemplate chosen;
             string designId;
             bool libraryChanged;
@@ -3161,6 +3190,7 @@ namespace NPIC_CARD_APP
 
         private void ShowCardDesigner(string designId, bool createNew, bool fromPicker)
         {
+            if (!Allow(Permission.DesignCards)) return;   // MainForm.Roles.cs
             bool changed, use;
             string openId;
             using (var dlg = new CardDesignerForm(CurrentStudent(), _settings, designId, createNew))
@@ -3218,6 +3248,7 @@ namespace NPIC_CARD_APP
 
         private void EditCardText()
         {
+            if (!Allow(Permission.DesignCards)) return;   // MainForm.Roles.cs
             using (var dlg = new CardTextForm(_settings.CardText))
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;   // Cancel / Esc / ✕: nothing changes
@@ -3671,6 +3702,7 @@ namespace NPIC_CARD_APP
         /// <summary>PDF Designer: a free page of text, tables and pictures, exported as a PDF (Ctrl+Shift+T).</summary>
         private void ShowPdfDesigner()
         {
+            if (!Allow(Permission.DesignCards)) return;   // MainForm.Roles.cs
             try
             {
                 using (var form = new PdfDesignerForm(_settings, BrowseList(), SelectedStudents()))
@@ -3724,6 +3756,7 @@ namespace NPIC_CARD_APP
         /// <summary>Epson Driver Setup page: pick an Epson printer and save its paper source / type / quality.</summary>
         private void DriverSetup()
         {
+            if (!Allow(Permission.ManageSettings)) return;   // MainForm.Roles.cs
             ReadUiToSettings();   // the page saves _settings, so it must hold the current tray values
             bool changed;
             using (var form = new EpsonDriverForm(_settings))
@@ -3827,6 +3860,13 @@ namespace NPIC_CARD_APP
         /// <param name="requestedBy">Phone name when the Print button of the mobile app started it, shown in the first question.</param>
         private void PrintSelected(string requestedBy = null)
         {
+            if (!Session.Can(Permission.PrintCards))
+            {
+                if (requestedBy == null) Allow(Permission.PrintCards);   // says why (MainForm.Roles.cs)
+                else SetStatus(Lang.F("A print asked for by {0} was not sent: {1} does not have permission to print cards.",
+                                      requestedBy, Session.Current != null ? Session.Current.Name : "?"));
+                return;
+            }
             List<Student> list = SelectedStudents();
             if (list.Count == 0)
             {
@@ -3956,6 +3996,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void PrintBacks()
         {
+            if (!Allow(Permission.PrintCards)) return;   // MainForm.Roles.cs
             if (!EnsureCardPrinter()) return;
             SaveSettings(false);
             var printer = new CardPrinter(_settings);
@@ -4227,6 +4268,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void ShowWorkspaces()
         {
+            if (!Allow(Permission.ManageWorkspaces)) return;   // MainForm.Roles.cs
             string next;
             using (var form = new WorkspaceForm())
             {
@@ -4339,6 +4381,7 @@ namespace NPIC_CARD_APP
         /// <summary>License page (Settings &amp; Help → License…): expiry date, and a new serial to renew it.</summary>
         private void ShowLicense()
         {
+            if (!Allow(Permission.ManageSettings)) return;   // MainForm.Roles.cs
             if (!ActivationForm.ShowRenew(this)) return;
             UpdateTitle();
             SetStatus("License: " + LicenseService.Check().Describe() + ".");
@@ -4377,6 +4420,7 @@ namespace NPIC_CARD_APP
 
         private void ShowAllSettings()
         {
+            if (!Allow(Permission.ManageSettings)) return;   // MainForm.Roles.cs
             ReadUiToSettings();
             bool imported;
             List<Student> sqlStudents;
@@ -4421,6 +4465,7 @@ namespace NPIC_CARD_APP
         /// <summary>Folders page: every folder the app uses. A new Photo Folder chosen there is saved and shown here.</summary>
         private void ShowFolders()
         {
+            if (!Allow(Permission.ManageSettings)) return;   // MainForm.Roles.cs
             bool photoFolderChanged, settingsChanged;
             using (var form = new FolderManagerForm(_settings))
             {
@@ -4440,6 +4485,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void ShowBackup()
         {
+            if (!Allow(Permission.ManageSettings)) return;   // MainForm.Roles.cs
             ReadUiToSettings();   // a backup saves the settings as they are now, tray values included
             bool restored, changed;
             using (var form = new BackupForm(_settings))
@@ -4484,6 +4530,7 @@ namespace NPIC_CARD_APP
         /// <summary>CSV Files / Excel Files page: the student files of one folder. The file picked with Load Students is loaded here.</summary>
         private void ShowStudentFiles(StudentFileKind kind)
         {
+            if (!Allow(Permission.ImportData)) return;   // MainForm.Roles.cs
             string load = null;
             List<string> loadAll = null;
             bool settingsChanged;
@@ -4507,6 +4554,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void ShowEnrollStudent()
         {
+            if (!Allow(Permission.ImportData)) return;   // MainForm.Roles.cs
             List<string> changed;
             bool photos;
             using (var form = new EnrollStudentForm(_settings, _loaded))
@@ -4527,6 +4575,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void ShowStudentReport(StudentReportMode mode)
         {
+            if (!Allow(Permission.ViewReports)) return;   // MainForm.Roles.cs
             using (var form = new StudentReportForm(_settings, mode))
                 form.ShowDialog(this);
         }
@@ -4616,6 +4665,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void ShowStudentGroups()
         {
+            if (!Allow(Permission.ViewReports)) return;   // MainForm.Roles.cs
             if (_studentGroups != null && !_studentGroups.IsDisposed)
             {
                 if (_studentGroups.WindowState == FormWindowState.Minimized) _studentGroups.WindowState = FormWindowState.Normal;
@@ -4639,6 +4689,7 @@ namespace NPIC_CARD_APP
         /// <summary>Report → Card Stock: lanyards, holders and cards in stock, and the cards the students received.</summary>
         private void ShowCardStock()
         {
+            if (!Allow(Permission.ViewReports)) return;   // MainForm.Roles.cs
             using (var form = new CardStockForm())
                 form.ShowDialog(this);
         }
@@ -4704,6 +4755,7 @@ namespace NPIC_CARD_APP
         /// <summary>Shows the Windows print queue of the selected printer (cancel stuck jobs).</summary>
         private void ShowPrintQueue()
         {
+            if (!Allow(Permission.PrintCards)) return;   // MainForm.Roles.cs
             if (string.IsNullOrEmpty(_settings.PrinterName))
             {
                 AppDialog.Show(this, "No card printer selected.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -4796,6 +4848,7 @@ namespace NPIC_CARD_APP
         /// <summary>RFID Cards page: saved card numbers and loaded students without a card; the student chosen there is selected here.</summary>
         private void ShowRfidList()
         {
+            if (!Allow(Permission.TagsAndRfid)) return;   // MainForm.Roles.cs
             Func<string, DateTime?> printedAt = id =>
             {
                 DateTime when;
@@ -4815,6 +4868,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void ShowStudentTags(string studentId = null, bool printedToday = false)
         {
+            if (!Allow(Permission.TagsAndRfid)) return;   // MainForm.Roles.cs
             bool offer = _settings.NoTagsAfterPrint;
             using (var form = new StudentTagsForm(_students, SelectStudentById, studentId, _settings, printedToday))
             {

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using NPIC_CARD_APP.Services;
 
 namespace NPIC_CARD_APP
 {
@@ -45,6 +46,7 @@ namespace NPIC_CARD_APP
         /// <summary>Loads the dropped student lists (runs after the overlay has faded out).</summary>
         private void ImportDroppedStudentFiles(string[] lists)
         {
+            if (!Allow(Permission.ImportData)) return;   // MainForm.Roles.cs
             if (IsDisposed || lists == null || lists.Length == 0) return;
             if (_loaded.Count > 0)
             {

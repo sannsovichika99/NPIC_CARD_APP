@@ -26,6 +26,11 @@ namespace NPIC_CARD_APP.Services
         void SerialInstalled();
         /// <summary>Makes a new mobile pairing code. Returns null when done, otherwise why not.</summary>
         string AdminRevokePhones();
+        /// <summary>
+        /// Runs the user change <paramref name="op"/> (null = only read) on the user list Card Studio has open, with
+        /// <see cref="UserAdmin.Run"/> on the UI thread, and reacts when it concerns the signed-in user.
+        /// </summary>
+        UserAdminResult AdminUsers(string op);
     }
 
     /// <summary>
@@ -197,6 +202,19 @@ namespace NPIC_CARD_APP.Services
                 case AdminProtocol.RevokePhones:
                     problem = Safe(() => _host.AdminRevokePhones());
                     return problem == null ? Done("New pairing code made: phones must scan the QR code again.") : Fail(problem);
+
+                case AdminProtocol.Users:
+                case AdminProtocol.UserSet:
+                    UserAdminResult users = null;
+                    problem = Safe(() =>
+                    {
+                        users = _host.AdminUsers(cmd.Command == AdminProtocol.Users ? null : cmd.Arg ?? "");
+                        return null;
+                    });
+                    if (problem != null) return Fail(problem);
+                    AdminReply reply = users.Error == null ? Done(users.Done) : Fail(users.Error);
+                    reply.Data = users.Users;
+                    return reply;
             }
             return Fail("Unknown command.");
         }
@@ -246,12 +264,21 @@ namespace NPIC_CARD_APP.Services
                 { "license", license.State.ToString() },
                 { "licenseExpires", license.Expires == null ? "" : license.Expires.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
                 { "licenseDays", license.DaysLeft },
+                { "signedIn", SignedIn() },
                 { "startedAt", _startedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) },
                 { "time", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) }
             };
             try { _host.FillStatus(status); }
             catch (Exception) { status["busy"] = "Card Studio did not answer."; }
             return status;
+        }
+
+        /// <summary>"Dara (dara) · Member", or "" while the Sign In window is open.</summary>
+        private static string SignedIn()
+        {
+            UserAccount me = Session.Current;
+            if (me == null) return "";
+            return AdminProtocol.Clip(me.Name, 60) + " (" + me.Username + ") · " + (me.IsAdmin ? "Admin" : "Member");
         }
 
         private static string _os;

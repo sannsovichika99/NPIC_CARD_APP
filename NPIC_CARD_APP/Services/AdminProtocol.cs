@@ -53,10 +53,15 @@ namespace NPIC_CARD_APP.Services
         public const string InstallSerial = "serial";
         /// <summary>New mobile pairing code: every paired phone must scan the QR code again.</summary>
         public const string RevokePhones = "revoke";
+        /// <summary>Reply "data" = the PC's users and what Members may do (<see cref="UserAdmin"/>). Never a password hash.</summary>
+        public const string Users = "users";
+        /// <summary>Run the user change "a" (<see cref="UserAdmin"/>: add, edit, delete, Member permissions); "data" as for Users.</summary>
+        public const string UserSet = "userset";
 
         public static bool IsKnownCommand(string c)
         {
-            return c == Discover || c == Message || c == CheckUpdates || c == InstallSerial || c == RevokePhones;
+            return c == Discover || c == Message || c == CheckUpdates || c == InstallSerial || c == RevokePhones ||
+                   c == Users || c == UserSet;
         }
 
         /// <summary>The bytes that are signed: every field length-prefixed, so no field can run into the next.</summary>
@@ -232,6 +237,8 @@ namespace NPIC_CARD_APP.Services
         public string ErrorCode { get; set; }
         /// <summary>Status of the PC (see AdminAgent.Status); null in a clock error.</summary>
         public Dictionary<string, object> Status { get; set; }
+        /// <summary>What the command asked for, e.g. the user list of <see cref="AdminProtocol.Users"/>; null when none.</summary>
+        public Dictionary<string, object> Data { get; set; }
 
         public Dictionary<string, object> ToPacket()
         {
@@ -245,6 +252,7 @@ namespace NPIC_CARD_APP.Services
             };
             if (!string.IsNullOrEmpty(ErrorCode)) p["err"] = ErrorCode;
             if (Status != null) p["status"] = Status;
+            if (Data != null) p["data"] = Data;
             return p;
         }
 
@@ -259,7 +267,8 @@ namespace NPIC_CARD_APP.Services
                 Ok = AdminProtocol.Bool(p, "ok"),
                 Message = AdminProtocol.Str(p, "msg") ?? "",
                 ErrorCode = AdminProtocol.Str(p, "err"),
-                Status = AdminProtocol.Obj(p, "status")
+                Status = AdminProtocol.Obj(p, "status"),
+                Data = AdminProtocol.Obj(p, "data")
             };
         }
     }

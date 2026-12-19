@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   ADMIN_CARD (Card Studio Admin): the administrator's tool that lists every PC running Card Studio on the network and sends
-  them commands (message, check for updates, install a serial, disconnect phones). NOT part of the Card Studio setup.
+  them commands (message, check for updates, install a serial, disconnect phones, users & permissions). NOT part of the
+  Card Studio setup.
   It only works with Installer\admin-private.key, whose public half is compiled into Card Studio (AdminProtocol.PublicKey).
 -->
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
@@ -57,6 +58,13 @@
     <Compile Include="..\NPIC_CARD_APP\Services\SerialFormat.cs">
       <Link>Shared\SerialFormat.cs</Link>
     </Compile>
+    <!-- Users, roles and Member permissions of Card Studio, managed from here (Users & Permissions…). -->
+    <Compile Include="..\NPIC_CARD_APP\Services\UserAccounts.cs">
+      <Link>Shared\UserAccounts.cs</Link>
+    </Compile>
+    <Compile Include="..\NPIC_CARD_APP\Services\UserAdmin.cs">
+      <Link>Shared\UserAdmin.cs</Link>
+    </Compile>
     <Compile Include="..\NPIC_CARD_APP\Services\AppDate.cs">
       <Link>Shared\AppDate.cs</Link>
     </Compile>
@@ -106,6 +114,9 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="VersionsForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UsersForm.cs">
       <SubType>Form</SubType>
     </Compile>
   </ItemGroup>

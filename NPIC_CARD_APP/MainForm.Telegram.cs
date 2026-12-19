@@ -76,6 +76,7 @@ namespace NPIC_CARD_APP
         /// <summary>Settings &amp; Help → Telegram Bot…, Telegram → Bot Settings…: the bot token, auto-connect and messages file.</summary>
         private void ShowTelegramBotSettings()
         {
+            if (!Allow(Permission.Telegram)) return;   // MainForm.Roles.cs
             using (var form = new TelegramBotSettingsForm(Telegram, _settings, () => SaveSettings(false))) form.ShowDialog(this);
         }
 
@@ -89,6 +90,7 @@ namespace NPIC_CARD_APP
         /// <summary>Connect / Disconnect of the menu: with no saved token, opens Bot Settings to paste one.</summary>
         private async void ToggleTelegramReader()
         {
+            if (!Allow(Permission.Telegram)) return;   // MainForm.Roles.cs
             if (_telegram != null && _telegram.IsActive)
             {
                 _settings.TelegramReaderEnabled = false;
@@ -195,6 +197,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void ShowStudentCorrections(string selectKey)
         {
+            if (!Allow(Permission.Telegram)) return;   // MainForm.Roles.cs
             if (_correctionsForm != null && !_correctionsForm.IsDisposed)
             {
                 _correctionsForm.ShowRequest(selectKey);
@@ -298,6 +301,7 @@ namespace NPIC_CARD_APP
         /// <summary>Telegram → Student Corrections (Excel): writes student-corrections.xlsx again and opens it.</summary>
         private void OpenStudentCorrections()
         {
+            if (!Allow(Permission.Telegram)) return;   // MainForm.Roles.cs
             StudentCorrectionStore store = Telegram.Corrections;
             if (store.Count == 0)
             {
@@ -330,6 +334,7 @@ namespace NPIC_CARD_APP
         /// <summary>Telegram → Copy /update Form for Students: the instructions and the form, for the students' group.</summary>
         private void CopyCorrectionForm()
         {
+            if (!Allow(Permission.Telegram)) return;   // MainForm.Roles.cs
             string bot = _telegram != null && !string.IsNullOrEmpty(_telegram.BotUsername) ? "@" + _telegram.BotUsername : "bot";
             string text = "📢 និស្សិតដែលមានព័ត៌មានខុស (ឈ្មោះខ្មែរ ឈ្មោះឡាតាំង ភេទ ថ្ងៃខែឆ្នាំកំណើត…) សូមផ្ញើសារទៅ " + bot +
                           " តាមទម្រង់ខាងក្រោម។ បំពេញតែព័ត៌មានដែលខុស។ ថ្ងៃខែឆ្នាំកំណើត សរសេរជា ថ្ងៃ-ខែ-ឆ្នាំ ឧ. 15-03-2007\n\n" +
@@ -372,6 +377,7 @@ namespace NPIC_CARD_APP
 
         private void OpenTelegramMessagesFolder()
         {
+            if (!Allow(Permission.Telegram)) return;   // MainForm.Roles.cs
             string path = _telegram != null ? _telegram.Store.FilePath : JsonStorageService.DefaultPath;
             try
             {

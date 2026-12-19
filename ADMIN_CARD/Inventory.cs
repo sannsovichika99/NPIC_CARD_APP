@@ -21,6 +21,8 @@ namespace CardStudio.Admin
         /// <summary>The administrator's own name for the PC ("Room 204, front desk").</summary>
         public string Label { get; set; }
         public string User { get; set; }
+        /// <summary>"Dara (dara) · Member" signed in to Card Studio, "" = the Sign In window is open, null = an older Card Studio that does not say.</summary>
+        public string SignedIn { get; set; }
         public string Version { get; set; }
         public string Os { get; set; }
         /// <summary>Address the last reply came from: commands go there.</summary>
@@ -75,6 +77,7 @@ namespace CardStudio.Admin
         {
             Computer = AdminProtocol.Str(s, "computer") ?? Computer;
             User = AdminProtocol.Str(s, "user") ?? "";
+            SignedIn = AdminProtocol.Str(s, "signedIn");
             Version = AdminProtocol.Str(s, "version") ?? "";
             Os = AdminProtocol.Str(s, "os") ?? "";
             Address = from.Address.ToString();

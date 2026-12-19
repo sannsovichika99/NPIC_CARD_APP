@@ -39,6 +39,7 @@ namespace NPIC_CARD_APP
 
         private void ShowMobileLink()
         {
+            if (!Allow(Permission.MobileApp)) return;   // MainForm.Roles.cs
             using (var form = new MobileLinkForm(Mobile, _settings, () => SaveSettings(false)))
                 form.ShowDialog(this);
         }

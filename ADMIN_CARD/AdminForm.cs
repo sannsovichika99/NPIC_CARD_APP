@@ -169,6 +169,7 @@ namespace CardStudio.Admin
                 case Keys.Control | Keys.Shift | Keys.V: ShowVersions(); return true;
                 case Keys.Control | Keys.Shift | Keys.D: ShowNetwork(); return true;
                 case Keys.Control | Keys.Shift | Keys.N: ShowNotifications(); return true;
+                case Keys.Control | Keys.Shift | Keys.U: ManageUsers(); return true;
                 case Keys.Control | Keys.C:
                     if (_grid.Focused) { CopyMachineIds(); return true; }
                     break;
@@ -226,6 +227,8 @@ namespace CardStudio.Admin
                 Nav("Send Message…", IcoMessage, SendMessage, "Show a message on the selected PCs (Ctrl+M)"),
                 Nav("Check for Updates", IcoUpdate, CheckUpdates, "Open Check for Updates on the selected PCs (Ctrl+U)"),
                 Nav("Install Serial…", Theme.IcoKey, InstallSerial, "Send a new serial number (license) to the selected PC"),
+                Nav("Users & Permissions…", Theme.IcoPeople, ManageUsers,
+                    "Who can sign in to Card Studio on the selected PCs, their role and password, and what Members may do (Ctrl+Shift+U)"),
                 Nav("Disconnect Phones", Theme.IcoPhone, RevokePhones,
                     "New mobile pairing code on the selected PCs: their phones must scan the QR code again"),
 
@@ -625,6 +628,7 @@ namespace CardStudio.Admin
             add("Send Message…", SendMessage);
             add("Check for Updates", CheckUpdates);
             add("Install Serial…", InstallSerial);
+            add("Users & Permissions…", ManageUsers);
             add("Disconnect Phones", RevokePhones);
             menu.Items.Add(new ToolStripSeparator());
             add("Copy Machine ID", CopyMachineIds);
@@ -653,7 +657,7 @@ namespace CardStudio.Admin
 
         private static readonly string[] FactNames =
         {
-            "Status", "Machine ID", "User", "Address", "Card Studio", "Windows", "License", "Mobile App", "Phones",
+            "Status", "Machine ID", "User", "Signed in", "Address", "Card Studio", "Windows", "License", "Mobile App", "Phones",
             "Students", "Printer", "Printed", "Running since", "PC clock", "First seen", "Last command"
         };
 
@@ -714,6 +718,7 @@ namespace CardStudio.Admin
             _actions.Controls.Add(Small("Send Message…", PillKind.Primary, SendMessage));
             _actions.Controls.Add(Small("Check for Updates", PillKind.Secondary, CheckUpdates));
             _actions.Controls.Add(Small("Install Serial…", PillKind.Secondary, InstallSerial));
+            _actions.Controls.Add(Small("Users…", PillKind.Secondary, ManageUsers));
             _actions.Controls.Add(Small("Disconnect Phones", PillKind.Secondary, RevokePhones));
             _actions.Controls.Add(Small("Label…", PillKind.Ghost, SetLabel));
             _actions.Controls.Add(Small("Copy Machine ID", PillKind.Ghost, CopyMachineIds));
@@ -796,6 +801,7 @@ namespace CardStudio.Admin
                                     : "Offline · last seen " + AppDate.FormatWithTime(x.LastSeen), tone);
             Fact("Machine ID", x.MachineId);
             Fact("User", x.User);
+            Fact("Signed in", x.SignedIn == null ? "—" : x.SignedIn.Length == 0 ? "Nobody · Sign In window open" : x.SignedIn);
             Fact("Address", x.Address + (x.Addresses.Count > 1 ? "  (" + string.Join(", ", x.Addresses.Where(a => a != x.Address)) + ")" : ""));
             Fact("Card Studio", x.Version + (x.ParsedVersion < newest ? "  · older than " + VersionText(newest) : ""),
                  x.ParsedVersion < newest ? Warning : TextMain);
@@ -1330,6 +1336,34 @@ namespace CardStudio.Admin
                     "Disconnect Phones", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 return;
             await Run(targets, AdminProtocol.RevokePhones, "", "Disconnect Phones");
+        }
+
+        /// <summary>
+        /// Users &amp; Permissions… for the selected online PCs: their Card Studio users, roles, passwords and Member
+        /// permissions (UsersForm). Each PC's result goes to its Last command and, once the page closes, to the bell.
+        /// </summary>
+        private void ManageUsers()
+        {
+            List<Device> targets = OnlineTargets(false);
+            if (targets == null) return;
+            AdminKey key = _key;
+            var lines = new List<string>();
+            bool allOk = true;
+            using (var page = new UsersForm(targets,
+                       (d, command, arg) => _client.SendAsync(key, d.MachineId, ParseAddress(d.Address), command, arg),
+                       (d, ok, text) =>
+                       {
+                           d.LastResult = DateTime.Now.ToString("HH:mm") + " " + (ok ? "OK · " : "Failed · ") + text;
+                           lines.Add((ok ? "✓  " : "✗  ") + d.DisplayName + ": " + text);
+                           allOk &= ok;
+                           _dirty = true;
+                       }))
+                page.ShowDialog(this);
+            RefreshList();
+            if (lines.Count == 0) return;
+            SetStatus("Users & Permissions: " + lines.Count + (lines.Count == 1 ? " change sent." : " changes sent."),
+                      allOk ? Success : Warning);
+            _notices.Add(allOk ? NoticeKind.Success : NoticeKind.Warning, "Users & Permissions", string.Join("\n", lines));
         }
 
         // ===================== List management =====================

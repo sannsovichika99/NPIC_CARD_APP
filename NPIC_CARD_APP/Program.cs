@@ -18,6 +18,10 @@ namespace NPIC_CARD_APP
             // A serial number valid for this PC is required to open Card Studio (see LicenseService).
             if (!ActivationForm.EnsureActivated()) return;
 
+            // Every run starts with Sign In (the first run: Create Administrator). Admin or Member decides what the
+            // main window allows (Services\UserAccounts.cs, MainForm.Roles.cs).
+            if (!LoginForm.EnsureSignedIn()) return;
+
             Application.Run(new MainForm());
         }
     }

@@ -128,6 +128,18 @@ namespace NPIC_CARD_APP.Rendering
 namespace NPIC_CARD_APP.Services
 {
     /// <summary>
+    /// Card Studio's data folder, for the linked Services\UserAccounts.cs (its users.xml path). ADMIN_CARD never reads or
+    /// writes users.xml itself: it changes the users of each PC through that PC's Card Studio (Services\UserAdmin.cs).
+    /// </summary>
+    internal static class DataWorkspace
+    {
+        public static string RootFolder
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NPIC_CARD_APP"); }
+        }
+    }
+
+    /// <summary>
     /// The two settings the UI kit reads (Theme): dark mode and the primary colour. Taken from Card Studio's own settings on
     /// this PC (%AppData%\NPIC_CARD_APP\settings.xml), so the admin tool matches the app; Dark Mode in ADMIN_CARD overrides it.
     /// </summary>

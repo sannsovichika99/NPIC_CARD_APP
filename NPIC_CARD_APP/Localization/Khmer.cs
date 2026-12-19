@@ -39,6 +39,7 @@ namespace NPIC_CARD_APP
             Telegram();
             Corrections();
             Reports();
+            Users();
             Dictionary<string, string> d = _d;
             _d = null;
             return d;
