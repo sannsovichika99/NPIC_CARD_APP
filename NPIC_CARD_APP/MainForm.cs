@@ -606,7 +606,7 @@ namespace NPIC_CARD_APP
                 FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false,
                 Anchor = AnchorStyles.Left, BackColor = Color.Transparent, Margin = new Padding(0)
             };
-            titles.Controls.Add(new Label
+            titles.Controls.Add(_lblGreeting = new Label
             {
                 Text = Greeting(), Font = Theme.Greeting, ForeColor = TextMain, AutoSize = true,
                 BackColor = Color.Transparent, Margin = new Padding(0)
@@ -706,8 +706,13 @@ namespace NPIC_CARD_APP
             print.MinimumSize = new Size(132, 36);
             print.Margin = new Padding(8, 2, 0, 2);
             actions.Controls.Add(print);
-            if (!Session.Can(Permission.PrintCards))
-                for (int i = printGroup; i < actions.Controls.Count; i++) actions.Controls[i].Visible = false;
+            // Kept so ReloadPermissions (MainForm.Roles.cs) can show or hide them when the administrator changes the permissions.
+            bool canPrint = Session.Can(Permission.PrintCards);
+            for (int i = printGroup; i < actions.Controls.Count; i++)
+            {
+                _printControls.Add(actions.Controls[i]);
+                actions.Controls[i].Visible = canPrint;
+            }
 
             // Centre every control vertically in the row (Anchor None), whatever the display scaling makes their heights.
             foreach (Control c in actions.Controls)

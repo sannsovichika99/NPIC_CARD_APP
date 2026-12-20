@@ -25,8 +25,11 @@ namespace NPIC_CARD_APP
         private readonly UserDatabase _users;
         private readonly bool _setup;
         private readonly TextBox _txtName, _txtUser, _txtPassword, _txtConfirm;
+        private readonly CheckBox _chkRemember;
         private readonly Label _lblError;
         private readonly Button _btnOk;
+        /// <summary>The password box holds the remembered password (not typed): cleared when another user name is typed.</summary>
+        private bool _passwordFilled;
         private readonly Timer _lockTimer = new Timer { Interval = 1000 };
         private int _failures, _lockLeft;
         /// <summary>The administrator created the first account from ADMIN_CARD: show Sign In instead of Create Administrator.</summary>
@@ -180,6 +183,13 @@ namespace NPIC_CARD_APP
             _txtPassword = AddField(body, "PASSWORD", true);
             if (setup) _txtConfirm = AddField(body, "CONFIRM PASSWORD", true);
 
+            _chkRemember = new CheckBox
+            {
+                Text = "Remember password", AutoSize = true, Font = FieldFont, ForeColor = Theme.TextMain, BackColor = Theme.Surface,
+                Margin = new Padding(0, 0, 0, 8)
+            };
+            body.Controls.Add(_chkRemember);
+
             _lblError = new Label
             {
                 AutoSize = true, MaximumSize = new Size(BodyWidth, 0), ForeColor = Theme.Danger, Margin = new Padding(0, 2, 0, 0),
@@ -190,7 +200,26 @@ namespace NPIC_CARD_APP
             foreach (Control c in body.Controls)
                 if (c is TextBox) c.TextChanged += (s, e) => ShowError(null);
 
-            if (!setup && !string.IsNullOrEmpty(users.LastUsername)) _txtUser.Text = users.LastUsername;
+            if (!setup && !string.IsNullOrEmpty(users.LastUsername))
+            {
+                _txtUser.Text = users.LastUsername;
+                string saved = SavedPassword.Read(users);
+                if (saved.Length > 0)
+                {
+                    _txtPassword.Text = saved;
+                    _chkRemember.Checked = true;
+                    _passwordFilled = true;
+                }
+            }
+            // Another user signs in: the remembered password is not theirs.
+            _txtUser.TextChanged += (s, e) =>
+            {
+                if (!_passwordFilled) return;
+                _passwordFilled = false;
+                _txtPassword.Clear();
+                _chkRemember.Checked = false;
+            };
+            _txtPassword.TextChanged += (s, e) => _passwordFilled = false;   // typed over: no longer the remembered one
 
             var footer = ModalUi.Footer();
             _btnOk = ModalUi.Button(setup ? "Create & Sign In" : "Sign In", PillKind.Primary, (s, e) => TryAccept());
@@ -277,6 +306,8 @@ namespace NPIC_CARD_APP
             UserAccount account = _users.SignIn(_txtUser.Text, _txtPassword.Text, out error);
             if (account == null)
             {
+                // The remembered password stopped working (changed or reset by an administrator, account disabled): forget it.
+                if (_passwordFilled) ForgetSavedPassword();
                 _failures++;
                 _txtPassword.Clear();
                 _txtPassword.Focus();
@@ -294,6 +325,21 @@ namespace NPIC_CARD_APP
                 return;
             }
             Finish(account);
+        }
+
+        private void ForgetSavedPassword()
+        {
+            _passwordFilled = false;
+            _chkRemember.Checked = false;
+            SavedPassword.Clear(_users);
+            try
+            {
+                _users.Save();
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                // Not saved now: the next successful sign-in saves it.
+            }
         }
 
         /// <summary>Too many wrong passwords: Sign In counts down, then works again.</summary>
@@ -316,6 +362,8 @@ namespace NPIC_CARD_APP
         {
             account.LastSignIn = DateTime.Now;
             _users.LastUsername = account.Username;
+            if (_chkRemember.Checked) SavedPassword.Write(_users, account.Username, _txtPassword.Text);
+            else SavedPassword.Clear(_users);
             try
             {
                 _users.Save();

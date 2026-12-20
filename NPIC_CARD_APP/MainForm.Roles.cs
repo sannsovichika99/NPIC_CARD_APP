@@ -11,7 +11,8 @@ namespace NPIC_CARD_APP
     /// menus, and every guarded command checks <see cref="Allow"/> itself as well, so a shortcut, a button, a drop or the
     /// Settings &amp; Help page cannot get round it. The user chip in the header shows who is signed in, with Change
     /// Password… and Sign Out. Users, roles and Member permissions are managed in Card Studio Admin (ADMIN_CARD ›
-    /// Users &amp; Permissions…), which reaches this PC through the admin agent (MainForm.Admin.cs, Services\UserAdmin.cs).
+    /// Users &amp; Permissions…), which reaches this PC through the admin agent (MainForm.Admin.cs, Services\UserAdmin.cs);
+    /// a change from there is shown at once by <see cref="ReloadPermissions"/>.
     /// </summary>
     public partial class MainForm
     {
@@ -66,25 +67,66 @@ namespace NPIC_CARD_APP
             return false;
         }
 
+        /// <summary>Every menu item that needs a permission, so <see cref="ReloadPermissions"/> can show or hide it again.</summary>
+        private readonly List<KeyValuePair<ToolStripItem, Permission>> _gatedItems = new List<KeyValuePair<ToolStripItem, Permission>>();
+
+        /// <summary>Print side and the print buttons of the top bar: shown only with <see cref="Permission.PrintCards"/>.</summary>
+        private readonly List<Control> _printControls = new List<Control>();
+
+        private PillButton _userChip;
+        private Label _lblGreeting;
+
         /// <summary>Leaves a menu item out (Available = false) when the signed-in user does not have the permission.</summary>
-        private static T Gate<T>(T item, Permission permission) where T : ToolStripItem
+        private T Gate<T>(T item, Permission permission) where T : ToolStripItem
         {
+            _gatedItems.Add(new KeyValuePair<ToolStripItem, Permission>(item, permission));
             if (!Session.Can(permission)) item.Available = false;
             return item;
         }
 
         /// <summary>Called by AddCommand: leaves out a command listed in <see cref="CommandPermissions"/> the user may not use.</summary>
-        private static void GateCommand(ToolStripMenuItem item, string text)
+        private void GateCommand(ToolStripMenuItem item, string text)
         {
             Permission needed;
             if (CommandPermissions.TryGetValue(text, out needed)) Gate(item, needed);
         }
 
+        /// <summary>False when <paramref name="item"/> was gated by <see cref="Gate{T}"/> and the user lacks that permission.</summary>
+        private bool GateAllows(ToolStripItem item)
+        {
+            foreach (KeyValuePair<ToolStripItem, Permission> g in _gatedItems)
+                if (ReferenceEquals(g.Key, item) && !Session.Can(g.Value)) return false;
+            return true;
+        }
+
         /// <summary>
-        /// After the menus are built: hides separators left at the top, at the bottom or next to each other by the commands
-        /// left out, and a whole menu whose commands are all left out (e.g. Report for a Member without reports).
+        /// Reloads what the signed-in user may see, after Card Studio Admin changed the users or the Member permissions: every
+        /// gated menu command, the print buttons, the user chip (name, role) and the greeting. A Dashboard or Telegram view the
+        /// user may no longer open goes back to Cards. No restart and no new sign-in needed.
         /// </summary>
-        private static void TidyMenus(MenuStrip bar)
+        private void ReloadPermissions()
+        {
+            foreach (KeyValuePair<ToolStripItem, Permission> g in _gatedItems) g.Key.Available = Session.Can(g.Value);
+            if (_menuBar != null) TidyMenus(_menuBar);
+
+            bool print = Session.Can(Permission.PrintCards);
+            foreach (Control c in _printControls) c.Visible = print;
+
+            UpdateUserChip();
+            if (_lblGreeting != null) _lblGreeting.Text = Greeting();
+
+            MainView view = CurrentView;
+            if ((view == MainView.Dashboard && !Session.Can(Permission.ViewReports)) ||
+                (view == MainView.Telegram && !Session.Can(Permission.Telegram)))
+                _viewTabs.SelectedIndex = (int)MainView.Cards;
+        }
+
+        /// <summary>
+        /// After the menus are built, and again after <see cref="ReloadPermissions"/>: hides separators left at the top, at the
+        /// bottom or next to each other by the commands left out, and a whole menu whose commands are all left out (e.g.
+        /// Report for a Member without reports); shows a menu again once one of its commands is allowed.
+        /// </summary>
+        private void TidyMenus(MenuStrip bar)
         {
             foreach (ToolStripItem top in bar.Items)
             {
@@ -104,7 +146,7 @@ namespace NPIC_CARD_APP
                     if (pending != null) { pending.Available = true; pending = null; }
                     any = true;
                 }
-                if (!any) menu.Available = false;
+                menu.Available = any && GateAllows(menu);
             }
         }
 
@@ -124,15 +166,13 @@ namespace NPIC_CARD_APP
         /// </summary>
         private Control BuildUserChip()
         {
-            UserAccount me = Session.Current;
-            string role = me == null ? "" : Lang.T(me.IsAdmin ? "Admin" : "Member");
-            var chip = new PillButton(PillKind.Ghost)
+            var chip = _userChip = new PillButton(PillKind.Ghost)
             {
-                Text = me == null ? "" : me.Name + "  ·  " + role, AutoSize = true, MinimumSize = new Size(0, 36),
+                AutoSize = true, MinimumSize = new Size(0, 36),
                 Padding = new Padding(10, 0, 10, 0), Margin = new Padding(0, 0, 4, 0), Glyph = Theme.IcoPeople
             };
             Lang.Keep(chip);   // a person's name: never looked up in the Khmer table
-            if (me != null) _tip.SetTip(chip, Lang.F("Signed in as {0} ({1}) · {2}", me.Name, me.Username, role));
+            UpdateUserChip();
             chip.Click += (s, e) =>
             {
                 ContextMenuStrip menu = ThemedMenu.Create();
@@ -143,6 +183,16 @@ namespace NPIC_CARD_APP
                 menu.Show(chip, new Point(0, chip.Height));
             };
             return chip;
+        }
+
+        /// <summary>Name and role of the signed-in user on the header chip (again after the administrator changes them).</summary>
+        private void UpdateUserChip()
+        {
+            if (_userChip == null) return;
+            UserAccount me = Session.Current;
+            string role = me == null ? "" : Lang.T(me.IsAdmin ? "Admin" : "Member");
+            _userChip.Text = me == null ? "" : me.Name + "  ·  " + role;
+            _tip.SetTip(_userChip, me == null ? "" : Lang.F("Signed in as {0} ({1}) · {2}", me.Name, me.Username, role));
         }
 
         /// <summary>App › Change Password…: the signed-in user's own password.</summary>

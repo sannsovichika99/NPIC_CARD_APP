@@ -20,6 +20,7 @@ namespace NPIC_CARD_APP
             A("USER NAME", "ឈ្មោះអ្នកប្រើ");
             A("PASSWORD", "ពាក្យសម្ងាត់");
             A("CONFIRM PASSWORD", "បញ្ជាក់ពាក្យសម្ងាត់");
+            A("Remember password", "ចងចាំពាក្យសម្ងាត់");
             A("Create & Sign In", "បង្កើត និងចូលប្រើ");
             A("Card Studio cannot open until the file is fixed or restored from a backup.",
                 "Card Studio មិនអាចបើកបានទេ រហូតដល់ឯកសារនេះត្រូវបានជួសជុល ឬស្ដារពីការបម្រុងទុក។");
@@ -95,12 +96,10 @@ namespace NPIC_CARD_APP
                 "ការបោះពុម្ពដែលស្នើដោយ {0} មិនត្រូវបានផ្ញើទេ៖ {1} មិនមានសិទ្ធិបោះពុម្ពកាតទេ។");
 
             // Changes made from Card Studio Admin (MainForm.Admin.cs)
-            A("The administrator made you {0}. Sign out and in again to see the menus of your new role.",
-                "អ្នកគ្រប់គ្រងបានប្ដូរអ្នកឱ្យទៅជា {0}។ សូមចាកចេញ ហើយចូលប្រើម្ដងទៀត ដើម្បីមើលម៉ឺនុយនៃតួនាទីថ្មីរបស់អ្នក។");
-            A("The administrator changed the users or the Member permissions. They apply now; " +
-              "sign out and in again to update the menus.",
-                "អ្នកគ្រប់គ្រងបានប្ដូរអ្នកប្រើ ឬសិទ្ធិរបស់ Member។ ការប្ដូរនេះមានប្រសិទ្ធភាពភ្លាមៗ " +
-                "សូមចាកចេញ ហើយចូលប្រើម្ដងទៀត ដើម្បីធ្វើបច្ចុប្បន្នភាពម៉ឺនុយ។");
+            A("The administrator made you {0}. The menus of your new role are shown now.",
+                "អ្នកគ្រប់គ្រងបានប្ដូរអ្នកឱ្យទៅជា {0}។ ម៉ឺនុយនៃតួនាទីថ្មីរបស់អ្នកត្រូវបានបង្ហាញឥឡូវនេះ។");
+            A("The administrator changed the users or the Member permissions. The menus are updated.",
+                "អ្នកគ្រប់គ្រងបានប្ដូរអ្នកប្រើ ឬសិទ្ធិរបស់ Member។ ម៉ឺនុយត្រូវបានធ្វើបច្ចុប្បន្នភាពហើយ។");
             A("The administrator has disabled or deleted your account. Card Studio signs out now.",
                 "អ្នកគ្រប់គ្រងបានបិទ ឬលុបគណនីរបស់អ្នក។ Card Studio នឹងចាកចេញឥឡូវនេះ។");
         }

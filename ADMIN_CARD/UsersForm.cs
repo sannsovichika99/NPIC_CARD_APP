@@ -475,8 +475,8 @@ namespace CardStudio.Admin
                     body.Controls.Add(new Label
                     {
                         AutoSize = true, MaximumSize = new Size(BodyWidth, 0), ForeColor = Theme.TextSoft, Margin = new Padding(0, 0, 0, 6),
-                        Text = "This user is signed in on that PC now. Disabled signs them out there; a new role applies at once, " +
-                               "and its menus at their next sign-in."
+                        Text = "This user is signed in on that PC now. Disabled signs them out there; a new role and " +
+                               "its menus apply at once, without signing in again."
                     });
             }
 

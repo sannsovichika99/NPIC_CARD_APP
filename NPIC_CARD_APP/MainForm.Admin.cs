@@ -161,20 +161,21 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>
-        /// The administrator changed the users from Card Studio Admin. Rights are checked live (<see cref="Session.Can"/>), so a
-        /// change applies at once; the menus follow at the next sign-in. A signed-in user who was deleted or disabled is signed
-        /// out, unless a window is open or a card is printing: then every guarded command already refuses them.
+        /// The administrator changed the users from Card Studio Admin. Rights are checked live (<see cref="Session.Can"/>), and
+        /// <see cref="ReloadPermissions"/> updates the menus, print buttons and user chip at once: no new sign-in needed. A
+        /// signed-in user who was deleted or disabled is signed out, unless a window is open or a card is printing: then every
+        /// guarded command already refuses them.
         /// </summary>
         private void AfterUsersChangedByAdmin(UserAccount me, UserRole roleBefore)
         {
             bool lockedOut = me.Disabled || !Session.Users.Accounts.Contains(me);
             if (!lockedOut)
             {
+                ReloadPermissions();
                 SetStatus(me.Role != roleBefore
-                    ? Lang.F("The administrator made you {0}. Sign out and in again to see the menus of your new role.",
+                    ? Lang.F("The administrator made you {0}. The menus of your new role are shown now.",
                              Lang.T(me.IsAdmin ? "Admin" : "Member"))
-                    : Lang.T("The administrator changed the users or the Member permissions. They apply now; " +
-                             "sign out and in again to update the menus."));
+                    : Lang.T("The administrator changed the users or the Member permissions. The menus are updated."));
                 return;
             }
             string text = Lang.T("The administrator has disabled or deleted your account. Card Studio signs out now.");

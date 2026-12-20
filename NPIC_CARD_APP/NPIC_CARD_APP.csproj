@@ -381,6 +381,7 @@
     </Compile>
     <Compile Include="Services\TelegramPostLog.cs" />
     <Compile Include="Services\UserAccounts.cs" />
+    <Compile Include="Services\SavedPassword.cs" />
     <Compile Include="Services\UserAdmin.cs" />
     <Compile Include="Services\StudentCorrections.cs" />
     <Compile Include="Services\AdminProtocol.cs" />

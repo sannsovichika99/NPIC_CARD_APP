@@ -149,6 +149,12 @@ namespace NPIC_CARD_APP.Services
         /// <summary>User name typed at the last successful sign-in, filled in on the next start.</summary>
         public string LastUsername { get; set; }
 
+        /// <summary>
+        /// Password of <see cref="LastUsername"/> when "Remember password" was ticked at Sign In, encrypted with Windows DPAPI
+        /// for this Windows user only (NPIC_CARD_APP's SavedPassword reads and writes it); empty = not remembered.
+        /// </summary>
+        public string RememberedPassword { get; set; }
+
         /// <summary>Empty lists (XmlSerializer adds the saved items to them). A new install: <see cref="CreateNew"/>.</summary>
         public UserDatabase()
         {

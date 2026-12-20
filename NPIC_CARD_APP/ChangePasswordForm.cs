@@ -98,13 +98,17 @@ namespace NPIC_CARD_APP
             }
             string oldHash = _account.PasswordHash, oldSalt = _account.PasswordSalt;
             int oldIterations = _account.PasswordIterations;
+            string oldRemembered = _users.RememberedPassword;
             UserDatabase.SetPassword(_account, _txtNew.Text);
+            // "Remember password" was ticked for this user: remember the new password instead of the old one.
+            if (SavedPassword.IsRememberedFor(_users, _account)) SavedPassword.Write(_users, _account.Username, _txtNew.Text);
             try
             {
                 _users.Save();
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
+                _users.RememberedPassword = oldRemembered;
                 _account.PasswordHash = oldHash;
                 _account.PasswordSalt = oldSalt;
                 _account.PasswordIterations = oldIterations;
