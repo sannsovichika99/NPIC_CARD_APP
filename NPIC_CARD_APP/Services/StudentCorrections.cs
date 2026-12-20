@@ -374,6 +374,29 @@ namespace NPIC_CARD_APP.Services
         }
 
         /// <summary>
+        /// Adds the requests not saved yet (by <see cref="StudentCorrection.Key"/>) and saves the JSON file once: for the
+        /// corrections of an imported chat export. A request saved already is kept as it is (it may be updated or rejected
+        /// since). Returns how many were added. Throws IOException / UnauthorizedAccessException when the file cannot be
+        /// written; the list in memory is then unchanged.
+        /// </summary>
+        public int AddMissing(IEnumerable<StudentCorrection> requests)
+        {
+            lock (_gate)
+            {
+                EnsureLoaded();
+                var keys = new HashSet<string>(_items.Select(x => x.Key), StringComparer.Ordinal);
+                List<StudentCorrection> added = requests.Where(c => c != null && keys.Add(c.Key)).ToList();
+                if (added.Count == 0) return 0;
+                var next = new List<StudentCorrection>(_items);
+                next.AddRange(added);
+                WriteAtomic(FilePath, ToJson(next));
+                _items.Clear();
+                _items.AddRange(next);
+                return added.Count;
+            }
+        }
+
+        /// <summary>
         /// Marks the request (by <see cref="StudentCorrection.Key"/>) updated or rejected, saves the JSON file and writes the
         /// workbook again. Returns why the workbook could not be written, or null. Throws IOException /
         /// UnauthorizedAccessException when the JSON file cannot be written.
@@ -442,6 +465,7 @@ namespace NPIC_CARD_APP.Services
                 no++;
                 string status = c.Status == StudentCorrection.StatusUpdated ? "Updated " + Done(c)
                               : c.Status == StudentCorrection.StatusRejected ? "Rejected " + Done(c)
+                              : string.IsNullOrWhiteSpace(c.StudentId) ? "No NPIC-ID"
                               : !c.StudentFound ? "ID not found" : c.DateOfBirthUnclear ? "Check date" : "New";
                 var row = new object[]
                 {

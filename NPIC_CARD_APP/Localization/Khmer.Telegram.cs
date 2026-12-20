@@ -212,6 +212,46 @@ namespace NPIC_CARD_APP
                 "{0} ខូច (មិនមែនជាបញ្ជីសារ JSON)។ វាត្រូវបានទុកដដែល៖ " +
                 "សូមជួសជុលវា ឬផ្លាស់វាទៅថតផ្សេង ដើម្បីចាប់ផ្ដើមឯកសារថ្មី រួចភ្ជាប់ម្ដងទៀត។");
 
+            // ---- Import Chat Export… (TelegramImportForm.cs, Services\TelegramChatExportReader.cs) ----
+            A("Import Chat Export…", "នាំចូលប្រវត្តិសារ…");
+            A("Import Chat Export", "នាំចូលប្រវត្តិសារ");
+            A("Add the messages of a group's history exported by Telegram Desktop (messages.html or result.json) to the " +
+              "Group Message Reader: also those sent before the bot was in the group",
+                "បន្ថែមសារពីប្រវត្តិក្រុមដែលនាំចេញដោយ Telegram Desktop (messages.html ឬ result.json) ទៅកម្មវិធីអានសារក្រុម៖ " +
+                "រួមទាំងសារដែលផ្ញើមុនពេល bot ចូលក្រុមផង");
+            A("Import a Telegram chat export", "នាំចូលប្រវត្តិសារ Telegram");
+            A("Reading the Telegram chat export…", "កំពុងអានប្រវត្តិសារ Telegram…");
+            A("Messages sent before the bot was in the group, from a chat exported by Telegram Desktop",
+                "សារដែលផ្ញើមុនពេល bot ចូលក្រុម ពីប្រវត្តិសារដែលនាំចេញដោយ Telegram Desktop");
+            A("Chat export", "ប្រវត្តិសារ");
+            A("Save in group", "រក្សាទុកក្នុងក្រុម");
+            A("Topics", "ប្រធានបទ");
+            A("Import", "នាំចូល");
+            A("{0} (a group of its own)", "{0} (ក្រុមដាច់ដោយឡែក)");
+            A("{0} messages without text (photos, voice messages, stickers…) are left out, as the bot leaves them out.",
+                "សារ {0} ដែលគ្មានអក្សរ (រូបថត សារជាសំឡេង ស្ទីកឃ័រ…) មិនត្រូវបាននាំចូលទេ ដូចដែល bot មិនរក្សាទុកវាដែរ។");
+            A("No group the bot has read is chosen: the messages are kept as a group of their own. Once the bot reads " +
+              "this group, import the export again and choose the group here, to see all its messages together.",
+                "មិនបានជ្រើសក្រុមដែល bot បានអានទេ៖ សារត្រូវបានរក្សាទុកជាក្រុមដាច់ដោយឡែក។ នៅពេល bot អានក្រុមនេះ " +
+                "សូមនាំចូលប្រវត្តិសារម្ដងទៀត ហើយជ្រើសក្រុមនោះនៅទីនេះ ដើម្បីមើលសារទាំងអស់របស់វាជាមួយគ្នា។");
+            A("The messages are saved with those the bot read from this group, under its topics.",
+                "សារត្រូវបានរក្សាទុកជាមួយសារដែល bot បានអានពីក្រុមនេះ តាមប្រធានបទរបស់វា។");
+            A("Messages saved already are kept as they are, so a chat can be imported again. " +
+              "An HTML export does not have the senders' Telegram ids: only their names are saved.",
+                "សារដែលបានរក្សាទុករួចហើយ ត្រូវបានទុកដដែល ដូច្នេះអាចនាំចូលប្រវត្តិសារម្ដងទៀតបាន។ " +
+                "ប្រវត្តិសារជា HTML មិនមានលេខសម្គាល់ Telegram របស់អ្នកផ្ញើទេ៖ មានតែឈ្មោះប៉ុណ្ណោះដែលត្រូវបានរក្សាទុក។");
+            A("Could not save the messages to {0}:", "មិនអាចរក្សាទុកសារទៅ {0} បានទេ៖");
+            A("{0} messages of {1} imported from the Telegram chat export.", "បាននាំចូលសារ {0} របស់ {1} ពីប្រវត្តិសារ Telegram។");
+            A("{0} messages of {1} imported from the Telegram chat export; {2} were saved already.",
+                "បាននាំចូលសារ {0} របស់ {1} ពីប្រវត្តិសារ Telegram។ សារ {2} បានរក្សាទុករួចហើយ។");
+            A("{0} has no group chat. Export the history of a group or supergroup in Telegram Desktop " +
+              "(the group's ⋮ menu → Export chat history).",
+                "{0} គ្មានប្រវត្តិសារក្រុមទេ។ សូមនាំចេញប្រវត្តិសាររបស់ក្រុម ឬ supergroup ក្នុង Telegram Desktop " +
+                "(ម៉ឺនុយ ⋮ របស់ក្រុម → Export chat history)។");
+            A("{0} has no messages.html. Choose the messages.html or result.json of a chat exported by Telegram Desktop.",
+                "{0} គ្មាន messages.html ទេ។ សូមជ្រើស messages.html ឬ result.json នៃប្រវត្តិសារដែលនាំចេញដោយ Telegram Desktop។");
+            A("{0} is not a chat exported by Telegram Desktop.", "{0} មិនមែនជាប្រវត្តិសារដែលនាំចេញដោយ Telegram Desktop ទេ។");
+
             // ---- Status line ----
             A("Telegram group reader disconnected.", "បានផ្ដាច់កម្មវិធីអានសារក្រុម Telegram។");
             A("Connecting to Telegram…", "កំពុងភ្ជាប់ទៅ Telegram…");

@@ -469,6 +469,12 @@ namespace NPIC_CARD_APP
             catch (InvalidOperationException) { }
         }
 
+        /// <summary>Shows the saved messages again, after messages were added to them outside the reader (Import Chat Export…).</summary>
+        public void ReloadMessages()
+        {
+            LoadMessages(false);
+        }
+
         /// <summary>
         /// Fills the list (newest first), filtered by the search box. <paramref name="fromDisk"/>: read messages.json again
         /// first — skipped while the reader is active, as it keeps the file loaded.

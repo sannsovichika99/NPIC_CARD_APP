@@ -76,12 +76,20 @@ namespace NPIC_CARD_APP.Services
         /// </summary>
         public StudentFinder FindStudent { get; set; }
 
+        /// <summary>
+        /// Called on the reader's background thread for a correction a student wrote in their own words in a group (no
+        /// NPIC-ID): the student of the loaded list it is about, or null when none or several
+        /// (<see cref="StudentCorrectionTextReader.Match"/>). Null = the staff type the NPIC-ID on Student Corrections.
+        /// </summary>
+        public Func<StudentCorrection, Models.Student> MatchStudent { get; set; }
+
         /// <summary>The /update requests of the students (student-corrections.json / .xlsx next to messages.json).</summary>
         public StudentCorrectionStore Corrections { get; private set; }
 
         /// <summary>
-        /// A student sent a correction with /update and it was saved (request, and why student-corrections.xlsx could not be
-        /// written — already translated — or null when it was).
+        /// A student sent a correction with /update, or wrote one in a group, and it was saved (request, and why
+        /// student-corrections.xlsx could not be written — already translated — or null when it was). A correction written in
+        /// a group may have no <see cref="StudentCorrection.StudentId"/> yet.
         /// </summary>
         public event Action<StudentCorrection, string> CorrectionReceived;
 
@@ -356,6 +364,8 @@ namespace NPIC_CARD_APP.Services
         /// value, with a Back button (<see cref="StartButtonsAsync"/>). In a group, /update alone gets the form and a button
         /// that opens the buttons in a private chat with the bot. A request is saved in <see cref="Corrections"/> (JSON
         /// first, then the workbook), the student gets an answer and <see cref="CorrectionReceived"/> is raised.
+        /// In a group, a correction written in the student's own words (<see cref="StudentCorrectionTextReader.IsFreeText"/>)
+        /// is saved too, as Import Chat Export would, and answered (<see cref="SaveFreeTextAsync"/>).
         /// False when the request could not be saved: the reader then stops, and the update is read again on the next connect.
         /// </summary>
         private async Task<bool> HandleStudentCommandAsync(string token, Dictionary<string, object> update, CancellationTokenSource cts)
@@ -404,16 +414,6 @@ namespace NPIC_CARD_APP.Services
 
             bool isUpdate = StudentCorrectionParser.IsUpdateCommand(command)
                 || isPrivate && command == null && StudentCorrectionParser.LooksLikeForm(text);
-            if (!isUpdate)
-            {
-                // In a private chat every other message opens the buttons; in a group only the bot's own commands get an answer.
-                if (isPrivate)
-                {
-                    if (!edited) await StartButtonsAsync(token, chatId.Value, null, true, ct).ConfigureAwait(false);
-                }
-                else if (command == "start" || command == "help") await groupReply(BotText.Welcome).ConfigureAwait(false);
-                return true;
-            }
 
             var c = new StudentCorrection
             {
@@ -427,6 +427,21 @@ namespace NPIC_CARD_APP.Services
                 ReceivedLocal = DateTime.Now,
                 Text = text
             };
+
+            if (!isUpdate)
+            {
+                // In a private chat every other message opens the buttons; in a group only the bot's own commands get an
+                // answer, and a correction written in the student's own words is saved without one.
+                if (isPrivate)
+                {
+                    if (!edited) await StartButtonsAsync(token, chatId.Value, null, true, ct).ConfigureAwait(false);
+                }
+                else if (command == "start" || command == "help") await groupReply(BotText.Welcome).ConfigureAwait(false);
+                else if (command == null && !StudentCorrectionParser.LooksLikeForm(text))
+                    return await SaveFreeTextAsync(c, edited, reply, cts).ConfigureAwait(false);
+                return true;
+            }
+
             if (!StudentCorrectionParser.Parse(text, c))
             {
                 // "/update" alone (or "/update NPIC-0012"): the buttons in a private chat, the form to fill in in a group.
@@ -451,14 +466,67 @@ namespace NPIC_CARD_APP.Services
         }
 
         /// <summary>
-        /// Saves a request (typed form or buttons): the student's values now, the JSON file, the workbook, then the answer
-        /// (<paramref name="reply"/>) and <see cref="CorrectionReceived"/>. False when it could not be saved: the reader stops.
+        /// A message of a group that may be a correction in the student's own words ("លេខរៀងទី 14 ខុសថ្ងៃខែកំណើត…"): saved as
+        /// Import Chat Export saves one (<see cref="StudentCorrectionTextReader"/>), about the student of the loaded list
+        /// whose name it gives (<see cref="MatchStudent"/>), or with no NPIC-ID for the staff to type. The student gets
+        /// "received" (<see cref="BotText.ReceivedFreeText"/>, through <paramref name="reply"/>, which skips edits).
+        /// The same text again in the same group (forwarded into another topic) is not a new request and gets no answer;
+        /// an edit is read again while the request waits (keeping its NPIC-ID), and left alone once it is done.
+        /// False when it could not be saved: the reader stops.
         /// </summary>
-        private async Task<bool> SaveCorrectionAsync(StudentCorrection c, Func<string, Task> reply, CancellationTokenSource cts)
+        private async Task<bool> SaveFreeTextAsync(StudentCorrection c, bool edited, Func<string, Task> reply, CancellationTokenSource cts)
+        {
+            if (!StudentCorrectionTextReader.ReadFreeText(c)) return true;
+
+            StudentCorrection saved = null;
+            string textKey = TelegramNameFinder.NameKey(c.Text);
+            foreach (StudentCorrection x in Corrections.Items)
+            {
+                if (x.Key == c.Key) saved = x;
+                else if (x.ChatId == c.ChatId && TelegramNameFinder.NameKey(x.Text) == textKey) return true;
+            }
+            if (saved != null)
+            {
+                if (!edited || !saved.IsPending) return true;   // read already, or updated / rejected since
+                c.ReceivedLocal = saved.ReceivedLocal;
+                c.StudentId = saved.StudentId;                   // matched, or typed by the staff
+            }
+
+            Models.Student s = null;
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(c.StudentId))
+                {
+                    StudentFinder find = FindStudent;
+                    bool listLoaded;
+                    if (find != null) s = find(c.StudentId, out listLoaded);
+                }
+                else
+                {
+                    Func<StudentCorrection, Models.Student> match = MatchStudent;
+                    if (match != null) s = match(c);
+                    if (s != null) c.StudentId = (s.StudentId ?? "").Trim();
+                }
+            }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine("MatchStudent: " + ex.Message); }
+            StudentCorrectionStore.FillCurrent(c, s);
+            StudentCorrectionTextReader.Resolve(c, s);
+            // The answer for a message in the student's own words, in place of the one for a /update form.
+            Func<string, Task> received = formAnswer => reply(BotText.ReceivedFreeText(c));
+            return await SaveCorrectionAsync(c, received, cts, true).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Saves a request (typed form or buttons): the student's values now (unless <paramref name="studentFilled"/>), the
+        /// JSON file, the workbook, then the answer (<paramref name="reply"/>, null = none) and <see cref="CorrectionReceived"/>.
+        /// False when it could not be saved: the reader stops.
+        /// </summary>
+        private async Task<bool> SaveCorrectionAsync(StudentCorrection c, Func<string, Task> reply, CancellationTokenSource cts,
+                                                     bool studentFilled = false)
         {
             bool listLoaded = false;
             StudentFinder find = FindStudent;
-            if (find != null)
+            if (find != null && !studentFilled)
             {
                 try { StudentCorrectionStore.FillCurrent(c, find(c.StudentId, out listLoaded)); }
                 catch (Exception ex) { System.Diagnostics.Debug.WriteLine("FindStudent: " + ex.Message); }
@@ -486,7 +554,7 @@ namespace NPIC_CARD_APP.Services
                     Path.GetFileName(Corrections.ExcelPath)) + " " + ex.Message;
             }
 
-            await reply(BotText.Received(c, listLoaded)).ConfigureAwait(false);
+            if (reply != null) await reply(BotText.Received(c, listLoaded)).ConfigureAwait(false);
             Action<StudentCorrection, string> handler = CorrectionReceived;
             if (handler != null)
             {
@@ -625,6 +693,21 @@ namespace NPIC_CARD_APP.Services
                 return sb.ToString();
             }
 
+            /// <summary>
+            /// For a correction written in a group in the student's own words: what was read (the NPIC-ID only when one
+            /// student of the list matched it, so a wrong match shows), without the /update hints of <see cref="Received"/>.
+            /// </summary>
+            public static string ReceivedFreeText(StudentCorrection c)
+            {
+                var sb = new System.Text.StringBuilder("✅ បានទទួលសំណើកែព័ត៌មានរបស់អ្នក\n\n");
+                if (!string.IsNullOrWhiteSpace(c.StudentId))
+                    sb.Append(StudentCorrectionParser.LabelId).Append(": ").Append(c.StudentId).Append('\n');
+                foreach (KeyValuePair<string, string> change in c.Changes())
+                    sb.Append(change.Key).Append(": ").Append(change.Value).Append('\n');
+                sb.Append("\nបុគ្គលិកនឹងពិនិត្យ និងកែប្រែឱ្យឆាប់ៗ។ អរគុណ! 🙏");
+                return sb.ToString();
+            }
+
             /// <summary>The fields written to the student's record (from <paramref name="c"/>, as applied).</summary>
             public static string Updated(StudentCorrection c)
             {
@@ -639,7 +722,8 @@ namespace NPIC_CARD_APP.Services
 
             public static string Rejected(StudentCorrection c)
             {
-                return "❌ សំណើកែព័ត៌មានរបស់អ្នក (" + StudentCorrectionParser.LabelId + ": " + c.StudentId + ") មិនត្រូវបានទទួលយកទេ។\n" +
+                string id = string.IsNullOrWhiteSpace(c.StudentId) ? "" : " (" + StudentCorrectionParser.LabelId + ": " + c.StudentId + ")";
+                return "❌ សំណើកែព័ត៌មានរបស់អ្នក" + id + " មិនត្រូវបានទទួលយកទេ។\n" +
                        "សូមពិនិត្យព័ត៌មានម្ដងទៀត ហើយផ្ញើ /update ថ្មី ឬទាក់ទងការិយាល័យដោយផ្ទាល់។";
             }
         }

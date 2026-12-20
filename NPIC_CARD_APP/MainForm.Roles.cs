@@ -58,6 +58,7 @@ namespace NPIC_CARD_APP
             { "Connect", Permission.Telegram },
             { "Bot Settings…", Permission.Telegram },
             { "Open Messages File", Permission.Telegram },
+            { "Import Chat Export…", Permission.Telegram },
             { "Student Corrections…", Permission.Telegram },
             { "Student Corrections (Excel)", Permission.Telegram },
             { "Copy /update Form for Students", Permission.Telegram },

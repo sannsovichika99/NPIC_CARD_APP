@@ -23,7 +23,8 @@ namespace NPIC_CARD_APP.Services
         public long? MessageThreadId { get; set; }
         /// <summary>
         /// Name of the forum topic, when Telegram sent it with this message: only a message posted in a topic without
-        /// replying to another one carries it (as the "topic created" message it answers). Null otherwise.
+        /// replying to another one carries it (as the "topic created" message it answers). Null otherwise. A message imported
+        /// from a chat export (Telegram → Import Chat Export…) carries it whenever the export names its topic.
         /// </summary>
         public string TopicName { get; set; }
         public long MessageId { get; set; }

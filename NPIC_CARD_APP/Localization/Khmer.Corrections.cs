@@ -22,6 +22,8 @@ namespace NPIC_CARD_APP
             A("Student correction from Telegram", "សំណើកែព័ត៌មាននិស្សិតពី Telegram");
             A("Correction request from Telegram: {0} — {1}", "សំណើកែព័ត៌មានពី Telegram៖ {0} — {1}");
             A("not in the list", "មិនមានក្នុងបញ្ជី");
+            A("The message gives no NPIC-ID: type it on Student Corrections.",
+                "សារនេះគ្មានអត្តលេខទេ៖ សូមវាយវានៅក្នុង សំណើកែព័ត៌មាននិស្សិត។");
             A("Click to check it and update the student", "ចុចដើម្បីពិនិត្យ និងកែព័ត៌មាននិស្សិត");
             A("Corrections workbook not updated", "មិនទាន់បានធ្វើបច្ចុប្បន្នភាពឯកសារ Excel សំណើកែព័ត៌មាន");
             A("Student Corrections", "សំណើកែព័ត៌មាននិស្សិត");
@@ -38,8 +40,8 @@ namespace NPIC_CARD_APP
               "date of birth in the student list with one click",
                 "ពិនិត្យសំណើកែព័ត៌មានដែលនិស្សិតផ្ញើទៅ bot ដោយ /update ហើយកែ name_kh, name_en, ភេទ និង" +
                 "ថ្ងៃខែឆ្នាំកំណើត ក្នុងបញ្ជីនិស្សិត ដោយចុចតែម្ដង");
-            A("Corrections students sent to the bot with /update: check them, then update the student",
-                "សំណើកែព័ត៌មានដែលនិស្សិតផ្ញើទៅ bot ដោយ /update៖ ពិនិត្យ រួចកែព័ត៌មាននិស្សិត");
+            A("Corrections students sent to the bot with /update or wrote in the group: check them, then update the student",
+                "សំណើកែព័ត៌មានដែលនិស្សិតផ្ញើទៅ bot ដោយ /update ឬសរសេរក្នុងក្រុម៖ ពិនិត្យ រួចកែព័ត៌មាននិស្សិត");
             A("Show updated and rejected", "បង្ហាញសំណើដែលបានកែ និងបានបដិសេធ");
             A("Show updated and rejected ({0})", "បង្ហាញសំណើដែលបានកែ និងបានបដិសេធ ({0})");
             A("Now (in the list)", "បច្ចុប្បន្ន (ក្នុងបញ្ជី)");
@@ -104,6 +106,28 @@ namespace NPIC_CARD_APP
                 "កែព័ត៌មាននិស្សិតក្នុង Card Studio តែប៉ុណ្ណោះ រហូតដល់ផ្ទុកបញ្ជីម្ដងទៀតឬ? " +
                 "សូមកែនៅប្រភពបញ្ជីផងដែរ បើមិនដូច្នេះទេ តម្លៃចាស់នឹងត្រឡប់មកវិញ។");
             A("changed in Card Studio only, not where the list comes from", "បានកែក្នុង Card Studio តែប៉ុណ្ណោះ មិនមែននៅប្រភពបញ្ជីទេ");
+
+            // ---- Corrections from an imported chat export (MainForm.Telegram.cs, TelegramImportForm.cs) ----
+            A("No NPIC-ID", "គ្មានអត្តលេខ");
+            A("The student's NPIC-ID. A message from an imported chat export gives none: type it, then press Enter",
+                "អត្តលេខនិស្សិត។ សារពីប្រវត្តិសារដែលបាននាំចូល មិនមានអត្តលេខទេ៖ សូមវាយវា រួចចុច Enter");
+            A("The message gives no NPIC-ID: type it here", "សារនេះគ្មានអត្តលេខទេ៖ សូមវាយវានៅទីនេះ");
+            A("This message from the group gives no NPIC-ID, and no one student in the loaded list has the names in it. " +
+              "Find the student (the row number is in the note), type their NPIC-ID above and press Enter.",
+                "សារពីក្រុមនេះគ្មានអត្តលេខទេ ហើយគ្មាននិស្សិតតែម្នាក់ក្នុងបញ្ជីដែលបានផ្ទុក មានឈ្មោះដូចក្នុងសារនោះទេ។ " +
+                "សូមរកនិស្សិត (លេខរៀងមាននៅក្នុងកំណត់សម្គាល់) វាយអត្តលេខរបស់គេខាងលើ រួចចុច Enter។");
+            A("The values were read again for this student: check them, then click Update Student.",
+                "តម្លៃត្រូវបានអានម្ដងទៀតសម្រាប់និស្សិតនេះ៖ សូមពិនិត្យ រួចចុច កែព័ត៌មាននិស្សិត។");
+            A("Type the student's NPIC-ID first, then press Enter.", "សូមវាយអត្តលេខនិស្សិតជាមុនសិន រួចចុច Enter។");
+            A("The student was not told: the request is from a chat export of a group the bot does not read.",
+                "មិនបានជូនដំណឹងនិស្សិតទេ៖ សំណើនេះមកពីប្រវត្តិសារនៃក្រុមដែល bot មិនអាន។");
+            A("Add the {0} correction messages to Student Corrections (wrong names, gender, date of birth…)",
+                "បន្ថែមសារកែព័ត៌មានចំនួន {0} ទៅសំណើកែព័ត៌មាននិស្សិត (ឈ្មោះខុស ភេទ ថ្ងៃខែឆ្នាំកំណើត…)");
+            A("Student corrections from the chat export", "សំណើកែព័ត៌មាននិស្សិតពីប្រវត្តិសារ");
+            A("{0} corrections were added to Student Corrections.", "បានបន្ថែមសំណើកែព័ត៌មាន {0} ទៅសំណើកែព័ត៌មាននិស្សិត។");
+            A("{0} of them need the student's NPIC-ID: the message does not give it.",
+                "{0} ក្នុងចំណោមនោះ ត្រូវការអត្តលេខនិស្សិត៖ សារមិនមានអត្តលេខទេ។");
+            A("Their corrections were in Student Corrections already.", "សំណើកែព័ត៌មានរបស់ពួកគេ មានក្នុងសំណើកែព័ត៌មាននិស្សិតរួចហើយ។");
 
             // ---- Reader (Services\TelegramReaderService.cs) ----
             A("Could not save a student's correction to {0}:", "មិនអាចរក្សាទុកសំណើកែព័ត៌មានរបស់និស្សិតទៅ {0} បានទេ៖");

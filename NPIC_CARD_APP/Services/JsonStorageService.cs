@@ -169,6 +169,39 @@ namespace NPIC_CARD_APP.Services
         }
 
         /// <summary>
+        /// Adds the messages not saved yet (by group and message id) and saves the file once: for an imported chat export.
+        /// A message saved already is kept as it is (what the bot read has the sender ids an HTML export lacks). The list
+        /// stays in date order, the older imported messages put before those read since. Returns how many were added.
+        /// Throws IOException / UnauthorizedAccessException when the file cannot be written (the list in memory is then
+        /// unchanged), InvalidDataException when the file cannot be read.
+        /// </summary>
+        public int AddMissing(IEnumerable<TelegramMessage> messages)
+        {
+            if (messages == null) throw new ArgumentNullException("messages");
+            lock (_gate)
+            {
+                if (!_loaded) Load();
+                var added = new List<TelegramMessage>();
+                var keys = new HashSet<string>(_index.Keys, StringComparer.Ordinal);
+                foreach (TelegramMessage m in messages)
+                    if (m != null && keys.Add(Key(m))) added.Add(m);
+                if (added.Count == 0) return 0;
+
+                // Stable: messages with the same date keep their order, those read by the bot first.
+                List<TelegramMessage> all = _items.Concat(added).OrderBy(m => m.ReceivedDateLocal).ToList();
+                WriteAtomic(FilePath, ToJson(all));
+                _items.Clear();
+                _index.Clear();
+                foreach (TelegramMessage m in all)
+                {
+                    _index[Key(m)] = _items.Count;
+                    _items.Add(m);
+                }
+                return added.Count;
+            }
+        }
+
+        /// <summary>
         /// Removes the saved messages with the same group and message id as <paramref name="messages"/> and saves the file.
         /// Returns how many were removed. Throws IOException / UnauthorizedAccessException when the file cannot be written
         /// (the list in memory is then unchanged), InvalidDataException when the file cannot be read.

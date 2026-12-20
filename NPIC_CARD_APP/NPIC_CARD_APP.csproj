@@ -165,6 +165,9 @@
     <Compile Include="TelegramCreateTopicForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="TelegramImportForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="TelegramSentHistoryForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -374,6 +377,8 @@
     <Compile Include="Services\RfidSearch.cs" />
     <Compile Include="Services\StudentTags.cs" />
     <Compile Include="Services\MobileLinkServer.cs" />
+    <Compile Include="Services\TelegramChatExportReader.cs" />
+    <Compile Include="Services\StudentCorrectionTextReader.cs" />
     <Compile Include="Services\TelegramModels.cs" />
     <Compile Include="Services\TelegramNameFinder.cs" />
     <Compile Include="Services\SecureTokenProvider.cs" />

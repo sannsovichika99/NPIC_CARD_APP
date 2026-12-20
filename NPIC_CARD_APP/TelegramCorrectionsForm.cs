@@ -45,6 +45,11 @@ namespace NPIC_CARD_APP
         private readonly CheckBox _chkShowDone, _chkTell;
         private readonly Label _lblFrom, _lblStudent, _lblStatus, _lblExtra;
         private readonly TextBox _txtMessage;
+        /// <summary>
+        /// The student's NPIC-ID: as the student typed it in /update, or found from the names in a message of an imported chat
+        /// export, which gives none. Changed here, the request is about that student (Enter, or leaving the box).
+        /// </summary>
+        private readonly TextBox _txtId;
         private readonly List<FieldRow> _rows = new List<FieldRow>();
         private readonly Button _btnUpdate, _btnReject;
         private bool _busy;
@@ -60,7 +65,7 @@ namespace NPIC_CARD_APP
             _openExcel = openExcel;
 
             Text = "Student Corrections";
-            Subtitle = "Corrections students sent to the bot with /update: check them, then update the student";
+            Subtitle = "Corrections students sent to the bot with /update or wrote in the group: check them, then update the student";
             Glyph = Theme.IcoEdit;
             DimOwner = false;
             Rectangle work = Screen.FromPoint(Cursor.Position).WorkingArea;
@@ -103,8 +108,25 @@ namespace NPIC_CARD_APP
             _lblFrom = Value();
             _lblStudent = Value();
             _lblStudent.Font = new Font(CardFonts.UI, 9.5f, FontStyle.Bold);
+            _lblStudent.Margin = new Padding(10, 8, 0, 4);
+            _txtId = new TextBox { Width = 160, Margin = new Padding(0, 4, 0, 4), Font = new Font(CardFonts.UI, 10f) };
+            Lang.SetCueBanner(_txtId, "NPIC-ID");
+            _txtId.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode != Keys.Enter) return;
+                e.SuppressKeyPress = true;   // no beep, and the form's buttons do not take the key
+                ApplyStudentId();
+            };
+            _txtId.Leave += (s, e) => { if (!_reloading) ApplyStudentId(); };
+            var studentRow = new FlowLayoutPanel
+            {
+                AutoSize = true, WrapContents = false, Margin = new Padding(0), Padding = new Padding(0), BackColor = Theme.Surface
+            };
+            studentRow.Controls.Add(_txtId);
+            studentRow.Controls.Add(_lblStudent);
             AddWide(layout, "From", _lblFrom);
-            AddWide(layout, "Student", _lblStudent);
+            AddWide(layout, "Student", studentRow);
+            tip.SetTip(_txtId, "The student's NPIC-ID. A message from an imported chat export gives none: type it, then press Enter");
 
             layout.Controls.Add(new Label { AutoSize = true });
             layout.Controls.Add(Heading("Now (in the list)"));
@@ -247,7 +269,47 @@ namespace NPIC_CARD_APP
         {
             if (c.Status == StudentCorrection.StatusUpdated) return Lang.T("Updated");
             if (c.Status == StudentCorrection.StatusRejected) return Lang.T("Rejected");
+            if (string.IsNullOrWhiteSpace(c.StudentId)) return Lang.T("No NPIC-ID");
             return Lang.T(c.StudentFound ? "Waiting" : "ID not found");
+        }
+
+        /// <summary>Who the request is about, for the questions and messages: the NPIC-ID, else the sender.</summary>
+        private static string Who(StudentCorrection c)
+        {
+            if (!string.IsNullOrWhiteSpace(c.StudentId)) return c.StudentId;
+            return string.IsNullOrEmpty(c.SenderName) ? "?" : c.SenderName;
+        }
+
+        /// <summary>
+        /// Makes the request shown about the student with the NPIC-ID typed, when it is another one: their values now, and
+        /// for a message of an imported chat export the new values read again for them. Saved at once. False when it
+        /// could not be saved (the request is then as it was).
+        /// </summary>
+        private bool ApplyStudentId()
+        {
+            StudentCorrection c = Selected;
+            if (c == null || !c.IsPending || _busy) return true;
+            string id = _txtId.Text.Trim();
+            if (string.Equals(id, (c.StudentId ?? "").Trim(), StringComparison.OrdinalIgnoreCase)) return true;
+
+            Student s = Find(id);
+            StudentCorrection next = c.Clone();
+            next.StudentId = s != null ? s.StudentId.Trim() : id.ToUpperInvariant();
+            StudentCorrectionStore.FillCurrent(next, s);
+            StudentCorrectionTextReader.Resolve(next, s);
+            try
+            {
+                _reader.Corrections.Upsert(next);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                ShowStatus(Lang.F("Could not save a student's correction to {0}:", _reader.Corrections.FilePath) + " " + ex.Message, Theme.Danger);
+                return false;
+            }
+            try { _reader.Corrections.WriteExcel(); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }   // open in Excel: written next time
+            ReloadList(next.Key);
+            return true;
         }
 
         // ===================== One request =====================
@@ -267,6 +329,8 @@ namespace NPIC_CARD_APP
                 if (!any) { r.Check.Checked = false; r.Now.Text = ""; r.New.Text = ""; }
             }
             _btnUpdate.Enabled = _btnReject.Enabled = any && c.IsPending && !_busy;
+            _txtId.ReadOnly = !(any && c.IsPending);
+            if (!keepEdits) _txtId.Text = any ? c.StudentId ?? "" : "";
             if (!any)
             {
                 _lblFrom.Text = _lblStudent.Text = _lblExtra.Text = _txtMessage.Text = "";
@@ -280,10 +344,11 @@ namespace NPIC_CARD_APP
                 + c.ReceivedLocal.ToString("dd-MMM-yyyy HH:mm", CultureInfo.InvariantCulture);
 
             Student s = Find(c.StudentId);
-            _lblStudent.Text = s != null
-                ? c.StudentId + "  ·  " + (string.IsNullOrEmpty(s.NameKh) ? s.NameEn : s.NameKh)
-                : c.StudentId + "  —  " + Lang.T("not found in the loaded list");
-            _lblStudent.ForeColor = s != null ? Theme.TextMain : Theme.Danger;
+            bool noId = string.IsNullOrWhiteSpace(c.StudentId);
+            _lblStudent.Text = s != null ? (string.IsNullOrEmpty(s.NameKh) ? s.NameEn : s.NameKh)
+                : noId ? Lang.T("The message gives no NPIC-ID: type it here")
+                : Lang.T("not found in the loaded list");
+            _lblStudent.ForeColor = s != null ? Theme.TextMain : noId ? Theme.Warning : Theme.Danger;
 
             SetRow(StudentColumns.NameKh, s == null ? c.CurrentNameKh : s.NameKh, c.NameKh, c, keepEdits);
             SetRow(StudentColumns.NameEn, s == null ? c.CurrentNameEn : s.NameEn, c.NameEn, c, keepEdits);
@@ -302,6 +367,9 @@ namespace NPIC_CARD_APP
                     + (string.IsNullOrEmpty(c.DoneNote) ? "" : " " + c.DoneNote), Theme.TextSoft);
             else if (c.DateOfBirthUnclear)
                 ShowStatus("The date of birth the student typed could not be read: type it as dd-MMM-yyyy, e.g. 15-Mar-2007.", Theme.Warning);
+            else if (noId)
+                ShowStatus("This message from the group gives no NPIC-ID, and no one student in the loaded list has the names in it. " +
+                           "Find the student (the row number is in the note), type their NPIC-ID above and press Enter.", Theme.Warning);
             else if (s == null)
                 ShowStatus("This NPIC-ID is not in the loaded student list: check it, or load the list it is in.", Theme.Danger);
             else
@@ -371,6 +439,19 @@ namespace NPIC_CARD_APP
         {
             StudentCorrection c = Selected;
             if (c == null || !c.IsPending || _busy) return;
+            if (!string.Equals(_txtId.Text.Trim(), (c.StudentId ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                // An NPIC-ID typed and not applied yet: the values are read again for that student, so look at them first.
+                if (ApplyStudentId())
+                    ShowStatus("The values were read again for this student: check them, then click Update Student.", Theme.Warning);
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(c.StudentId))
+            {
+                ShowStatus("Type the student's NPIC-ID first, then press Enter.", Theme.Danger);
+                _txtId.Focus();
+                return;
+            }
 
             var values = new List<KeyValuePair<string, string>>();
             var lines = new List<string>();
@@ -435,12 +516,12 @@ namespace NPIC_CARD_APP
         {
             StudentCorrection c = Selected;
             if (c == null || !c.IsPending || _busy) return;
-            string ask = Lang.F("Reject the correction of {0}? Nothing is changed.", c.StudentId)
+            string ask = Lang.F("Reject the correction of {0}? Nothing is changed.", Who(c))
                 + (_chkTell.Checked ? "\n\n" + Lang.T("The student is told on Telegram that it was not accepted.") : "");
             if (AppDialog.Show(this, ask, Lang.T("Student Corrections"), MessageBoxButtons.YesNo, MessageBoxIcon.Question,
                     MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 return;
-            await Finish(c, c, StudentCorrection.StatusRejected, "", Lang.F("The correction of {0} was rejected.", c.StudentId));
+            await Finish(c, c, StudentCorrection.StatusRejected, "", Lang.F("The correction of {0} was rejected.", Who(c)));
         }
 
         /// <summary>Marks the request done, tells the student when asked to, then shows the next request waiting.</summary>
@@ -458,7 +539,9 @@ namespace NPIC_CARD_APP
             }
 
             string tell = "";
-            if (_chkTell.Checked)
+            if (_chkTell.Checked && TelegramChatExportReader.IsImportedOnlyId(c.ChatId))
+                tell = "  " + Lang.T("The student was not told: the request is from a chat export of a group the bot does not read.");
+            else if (_chkTell.Checked)
             {
                 string token = _settings.TelegramBotToken;
                 if (string.IsNullOrEmpty(token)) tell = "  ⚠ " + Lang.T("No bot token is saved, so the student was not told.");

@@ -259,6 +259,9 @@ namespace NPIC_CARD_APP.Services
         /// <summary>Connect the Telegram group reader when Card Studio starts (turned on by Connect, off by Disconnect).</summary>
         public bool TelegramReaderEnabled { get; set; }
 
+        /// <summary>The folder of the last chat export imported (Telegram → Import Chat Export…), where the Open dialog starts.</summary>
+        public string LastTelegramExportFolder { get; set; }
+
         /// <summary>Telegram bot token, DPAPI-encrypted. Use <see cref="TelegramBotToken"/>.</summary>
         public string TelegramBotTokenProtected { get; set; }
 

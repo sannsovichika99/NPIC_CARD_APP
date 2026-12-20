@@ -27,6 +27,7 @@ namespace NPIC_CARD_APP
                 _telegram = new TelegramReaderService(new JsonStorageService(JsonStorageService.DefaultPath));
                 _telegram.ErrorOccurred += OnTelegramError;
                 _telegram.FindStudent = FindStudentForTelegram;
+                _telegram.MatchStudent = MatchStudentForTelegram;
                 _telegram.CorrectionReceived += OnTelegramCorrection;
                 return _telegram;
             }
@@ -46,6 +47,9 @@ namespace NPIC_CARD_APP
             telegram.DropDownItems.Add(new ToolStripSeparator());
             AddCommand(telegram, "Open Messages File", Theme.IcoOpenFolder, OpenTelegramMessagesFolder, null,
                 "Show messages.json, where the group messages are saved, in Windows Explorer");
+            AddCommand(telegram, "Import Chat Export…", Theme.IcoUpload, ImportTelegramChatExport, null,
+                "Add the messages of a group's history exported by Telegram Desktop (messages.html or result.json) to the " +
+                "Group Message Reader: also those sent before the bot was in the group");
             telegram.DropDownItems.Add(new ToolStripSeparator());
             AddCommand(telegram, "Student Corrections…", Theme.IcoEdit, () => ShowStudentCorrections(null), null,
                 "Check the corrections students sent to the bot with /update, and update their name_kh, name_en, gender and " +
@@ -133,6 +137,7 @@ namespace NPIC_CARD_APP
             _telegram.ErrorOccurred -= OnTelegramError;
             _telegram.CorrectionReceived -= OnTelegramCorrection;
             _telegram.FindStudent = null;
+            _telegram.MatchStudent = null;
             _telegram.Dispose();
         }
 
@@ -159,6 +164,17 @@ namespace NPIC_CARD_APP
             return null;
         }
 
+        /// <summary>
+        /// The student of the loaded list a correction written in a group is about (by the names in it and the sender's),
+        /// or null when none or several. Runs on the reader's background thread, on a copy of the list.
+        /// </summary>
+        private Student MatchStudentForTelegram(StudentCorrection c)
+        {
+            Student[] students = _loaded.ToArray();
+            if (students.Length == 0) return null;
+            return StudentCorrectionTextReader.Match(c, students, TelegramNameFinder.ParseMarkers(_settings.TelegramNameMarkers));
+        }
+
         private void OnTelegramCorrection(StudentCorrection c, string excelProblem)   // background thread
         {
             if (IsDisposed || !IsHandleCreated) return;
@@ -169,16 +185,22 @@ namespace NPIC_CARD_APP
         /// <summary>A student sent a correction: status line, the bell, a corner alert, and the taskbar button flashes.</summary>
         private void ShowCorrectionAlert(StudentCorrection c, string excelProblem)
         {
+            bool noId = string.IsNullOrWhiteSpace(c.StudentId);   // written in a group, and no one student has the names in it
             string who = string.IsNullOrEmpty(c.SenderName) ? c.StudentId : c.SenderName;
             if (!string.IsNullOrEmpty(c.SenderUsername)) who += " (@" + c.SenderUsername + ")";
             var body = new System.Text.StringBuilder();
-            body.Append(StudentCorrectionParser.LabelId).Append(": ").Append(c.StudentId);
-            if (c.StudentFound && !string.IsNullOrEmpty(c.CurrentNameKh)) body.Append(" · ").Append(c.CurrentNameKh);
-            if (!c.StudentFound) body.Append("  ⚠ ").Append(Lang.T("not in the list"));
+            if (noId) body.Append("⚠ ").Append(Lang.T("The message gives no NPIC-ID: type it on Student Corrections."));
+            else
+            {
+                body.Append(StudentCorrectionParser.LabelId).Append(": ").Append(c.StudentId);
+                if (c.StudentFound && !string.IsNullOrEmpty(c.CurrentNameKh)) body.Append(" · ").Append(c.CurrentNameKh);
+                if (!c.StudentFound) body.Append("  ⚠ ").Append(Lang.T("not in the list"));
+            }
             foreach (var change in c.Changes()) body.Append('\n').Append(change.Key).Append(": ").Append(change.Value);
+            if (noId && c.Changes().Count == 0) body.Append('\n').Append(c.Text);
 
             string title = Lang.T("Student correction from Telegram");
-            SetStatus(Lang.F("Correction request from Telegram: {0} — {1}", c.StudentId, who));
+            SetStatus(Lang.F("Correction request from Telegram: {0} — {1}", noId ? (c.ChatTitle ?? "") : c.StudentId, who));
             Action review = () => ShowStudentCorrections(c.Key);
             _notices.Add(c.StudentFound ? NoticeKind.Info : NoticeKind.Warning, title, who + "\n" + body, review);
             _bell.Ring();
@@ -373,6 +395,176 @@ namespace NPIC_CARD_APP
             var info = new FLASHWINFO { hwnd = Handle, dwFlags = FLASHW_ALL | FLASHW_TIMERNOFG, uCount = uint.MaxValue };
             info.cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(info);
             FlashWindowEx(ref info);
+        }
+
+        // ===================== Import Chat Export =====================
+
+        /// <summary>
+        /// Telegram → Import Chat Export…: the messages of a chat exported by Telegram Desktop (a group's ⋮ menu → Export chat
+        /// history; HTML or JSON) are added to messages.json, so the Group Message Reader shows those sent before the bot was
+        /// in the group too. Messages saved already are kept as they are. The file is read and saved on a worker thread.
+        /// </summary>
+        private async void ImportTelegramChatExport()
+        {
+            if (!Allow(Permission.Telegram)) return;   // MainForm.Roles.cs
+            string path;
+            using (var dlg = new OpenFileDialog
+            {
+                Title = Lang.T("Import a Telegram chat export"), Filter = TelegramChatExportReader.FileFilter,
+                InitialDirectory = _settings.LastTelegramExportFolder ?? ""
+            })
+            {
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                path = dlg.FileName;
+            }
+            _settings.LastTelegramExportFolder = Path.GetDirectoryName(path);
+
+            System.Collections.Generic.List<TelegramChatExport> chats;
+            SetStatus(Lang.T("Reading the Telegram chat export…"));
+            UseWaitCursor = true;
+            try
+            {
+                chats = await System.Threading.Tasks.Task.Run(() => TelegramChatExportReader.Read(path));
+            }
+            catch (Exception ex) when (ex is InvalidDataException || ex is IOException || ex is UnauthorizedAccessException)
+            {
+                SetStatus("");
+                AppDialog.Show(this, ex.Message, Lang.T("Import Chat Export"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            finally
+            {
+                UseWaitCursor = false;
+            }
+            SetStatus("");
+
+            // The groups of the saved messages (of the bot in use), newest name first: to put an HTML export with one of them.
+            TelegramReaderService reader = Telegram;
+            long? bot = reader.IsActive && reader.BotId.HasValue ? reader.BotId : SecureTokenProvider.BotIdOf(_settings.TelegramBotToken);
+            System.Collections.Generic.List<TelegramImportForm.GroupChoice> groups;
+            try
+            {
+                if (!reader.IsActive) reader.Store.Load();   // also when changed since (the reader keeps it loaded when active)
+                groups = reader.Store.Snapshot()
+                    .Where(m => !bot.HasValue || !m.BotId.HasValue || m.BotId == bot)
+                    .GroupBy(m => m.GroupId)
+                    .Select(g =>
+                    {
+                        TelegramMessage newest = g.OrderByDescending(m => m.ReceivedDateLocal).First();
+                        TelegramMessage withBot = g.Where(m => m.BotId.HasValue).OrderByDescending(m => m.ReceivedDateLocal).FirstOrDefault();
+                        return new TelegramImportForm.GroupChoice
+                        {
+                            Id = g.Key,
+                            Title = string.IsNullOrEmpty(newest.GroupTitle) ? g.Key.ToString(System.Globalization.CultureInfo.InvariantCulture) : newest.GroupTitle,
+                            BotId = withBot != null ? withBot.BotId : null
+                        };
+                    })
+                    .OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase)
+                    .ToList();
+            }
+            catch (InvalidDataException ex)
+            {
+                AppDialog.Show(this, ex.Message, Lang.T("Import Chat Export"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            System.Collections.Generic.List<TelegramMessage> messages;
+            string target;
+            bool addCorrections;
+            using (var form = new TelegramImportForm(chats, groups, bot))
+            {
+                if (form.ShowDialog(this) != DialogResult.OK) return;
+                messages = form.Messages;
+                target = form.TargetTitle ?? string.Join(", ", chats.Select(c => c.Title));
+                addCorrections = form.AddCorrections;
+            }
+
+            int added;
+            UseWaitCursor = true;
+            try
+            {
+                added = await System.Threading.Tasks.Task.Run(() => reader.Store.AddMissing(messages));
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
+            {
+                AppDialog.Show(this, Lang.F("Could not save the messages to {0}:", reader.Store.FilePath) + "\n\n" + ex.Message,
+                    Lang.T("Import Chat Export"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            finally
+            {
+                UseWaitCursor = false;
+            }
+
+            SaveSettings(false);
+            if (_telegramView != null) _telegramView.ReloadMessages();
+            if (!TelegramShown) ShowTelegramReader();
+            int already = messages.Count - added;
+            string status = already == 0
+                ? Lang.F("{0} messages of {1} imported from the Telegram chat export.", added.ToString("N0"), target)
+                : Lang.F("{0} messages of {1} imported from the Telegram chat export; {2} were saved already.",
+                    added.ToString("N0"), target, already.ToString("N0"));
+            if (addCorrections) status += " " + ImportCorrections(messages);
+            SetStatus(status);
+        }
+
+        /// <summary>
+        /// The corrections in the imported messages, added to Student Corrections (those added already are kept as they are,
+        /// updated or rejected since or not). A message without an NPIC-ID is put with the student of the loaded list whose
+        /// name it gives, or whose name the sender has in Telegram, when only one student has it; else the staff type it.
+        /// Returns what was done, for the status line; a notice opens Student Corrections.
+        /// </summary>
+        private string ImportCorrections(System.Collections.Generic.List<TelegramMessage> messages)
+        {
+            System.Collections.Generic.List<StudentCorrection> found = StudentCorrectionTextReader.FromMessages(messages);
+            if (found.Count == 0) return "";
+            Student[] students = _loaded.ToArray();
+            System.Collections.Generic.List<string> markers = TelegramNameFinder.ParseMarkers(_settings.TelegramNameMarkers);
+            foreach (StudentCorrection c in found)
+            {
+                bool listLoaded;
+                Student s = string.IsNullOrWhiteSpace(c.StudentId)
+                    ? StudentCorrectionTextReader.Match(c, students, markers)
+                    : FindStudentForTelegram(c.StudentId, out listLoaded);
+                if (s != null && string.IsNullOrWhiteSpace(c.StudentId)) c.StudentId = (s.StudentId ?? "").Trim();
+                StudentCorrectionStore.FillCurrent(c, s);
+                StudentCorrectionTextReader.Resolve(c, s);
+            }
+
+            StudentCorrectionStore store = Telegram.Corrections;
+            var saved = new System.Collections.Generic.HashSet<string>(store.Items.Select(c => c.Key), StringComparer.Ordinal);
+            int needId = found.Count(c => !saved.Contains(c.Key) && string.IsNullOrWhiteSpace(c.StudentId));
+            int added;
+            try
+            {
+                added = store.AddMissing(found);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                AppDialog.Show(this, Lang.F("Could not save a student's correction to {0}:", store.FilePath) + "\n\n" + ex.Message,
+                    Lang.T("Import Chat Export"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return "";
+            }
+            if (added == 0) return Lang.T("Their corrections were in Student Corrections already.");
+
+            string excelProblem = null;
+            try
+            {
+                store.WriteExcel();
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                excelProblem = ex.Message;
+            }
+
+            string done = Lang.F("{0} corrections were added to Student Corrections.", added.ToString("N0"));
+            string body = done + (needId == 0 ? "" : "\n" + Lang.F("{0} of them need the student's NPIC-ID: the message does not give it.",
+                needId.ToString("N0")));
+            _notices.Add(needId == 0 ? NoticeKind.Info : NoticeKind.Warning, Lang.T("Student corrections from the chat export"), body,
+                () => ShowStudentCorrections(null));
+            if (excelProblem != null)
+                _notices.Add(NoticeKind.Warning, Lang.T("Corrections workbook not updated"), excelProblem, OpenStudentCorrections);
+            return done;
         }
 
         private void OpenTelegramMessagesFolder()
