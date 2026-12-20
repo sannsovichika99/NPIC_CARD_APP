@@ -34,6 +34,22 @@ namespace NPIC_CARD_APP
             private readonly DataGridView _grid;
             private readonly Label _lblCount, _lblCopyScope, _lblEmpty, _lblStatus;
             private readonly List<Button> _copyButtons = new List<Button>();
+            /// <summary>Phone, Name (English) and NPIC-ID: needed together for Phone · Name · ID and for Ctrl+C in the table.</summary>
+            private static readonly Permission[] TableCopy = { Permission.CopyPhone, Permission.CopyName, Permission.CopyNpicId };
+
+            /// <summary>Copies that need permissions of their own (every one listed).</summary>
+            private static readonly Dictionary<CopyField, Permission[]> CopyPermissions = new Dictionary<CopyField, Permission[]>
+            {
+                { CopyField.Phone, new[] { Permission.CopyPhone } },
+                { CopyField.NameEn, new[] { Permission.CopyName } },
+                { CopyField.Id, new[] { Permission.CopyNpicId } },
+                { CopyField.All, TableCopy },   // Phone · Name · ID: all three
+                { CopyField.Info, new[] { Permission.CopyStudentInfo } },
+                { CopyField.Full, new[] { Permission.CopyFullInfo } }
+            };
+            /// <summary>Copy-bar buttons and right-click items of <see cref="CopyPermissions"/>: shown only with the permission.</summary>
+            private readonly Dictionary<CopyField, Button> _gatedCopyButtons = new Dictionary<CopyField, Button>();
+            private readonly Dictionary<CopyField, ToolStripMenuItem> _gatedCopyItems = new Dictionary<CopyField, ToolStripMenuItem>();
             private readonly Entry _select;   // the student found by NPIC-ID / RFID card, selected when the popup opens
             private bool _filling;
 
@@ -112,6 +128,7 @@ namespace NPIC_CARD_APP
                 AddCopyButton(copyBar, tip, "Full info", CopyField.Full,
                     "Copy everything about the students (every Excel column, RFID card, photo, checks and note), " +
                     "one “Name: value” per line, with a blank line between students (Ctrl+Shift+C)");
+                ApplyCopyPermissions();
                 _lblCopyScope = new Label { AutoSize = true, ForeColor = TextMuted, Margin = new Padding(8, 8, 0, 0), UseMnemonic = false };
                 copyBar.Controls.Add(_lblCopyScope);
 
@@ -672,12 +689,13 @@ namespace NPIC_CARD_APP
             {
                 // The app's menu font and light / dark colours, like the Card Designer's menus.
                 ContextMenuStrip menu = ThemedMenu.Create();
-                menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Phone"), () => Copy(CopyField.Phone, true)));
-                menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Name (English)"), () => Copy(CopyField.NameEn, true)));
-                menu.Items.Add(ThemedMenu.Item(Lang.T("Copy NPIC-ID"), () => Copy(CopyField.Id, true)));
-                menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Phone · Name · ID"), () => Copy(CopyField.All, true)));
-                menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Student Info"), () => Copy(CopyField.Info, true)));
-                menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Full Info") + "\tCtrl+Shift+C", () => Copy(CopyField.Full, true)));
+                menu.Items.Add(_gatedCopyItems[CopyField.Phone] = ThemedMenu.Item(Lang.T("Copy Phone"), () => Copy(CopyField.Phone, true)));
+                menu.Items.Add(_gatedCopyItems[CopyField.NameEn] = ThemedMenu.Item(Lang.T("Copy Name (English)"), () => Copy(CopyField.NameEn, true)));
+                menu.Items.Add(_gatedCopyItems[CopyField.Id] = ThemedMenu.Item(Lang.T("Copy NPIC-ID"), () => Copy(CopyField.Id, true)));
+                menu.Items.Add(_gatedCopyItems[CopyField.All] = ThemedMenu.Item(Lang.T("Copy Phone · Name · ID"), () => Copy(CopyField.All, true)));
+                menu.Items.Add(_gatedCopyItems[CopyField.Info] = ThemedMenu.Item(Lang.T("Copy Student Info"), () => Copy(CopyField.Info, true)));
+                menu.Items.Add(_gatedCopyItems[CopyField.Full] =
+                    ThemedMenu.Item(Lang.T("Copy Full Info") + "\tCtrl+Shift+C", () => Copy(CopyField.Full, true)));
                 menu.Items.Add(new ToolStripSeparator());
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Mark as Contacted") + "\tSpace", () => SetFlag(SelectedEntries(), Flag.Contacted, true)));
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Mark as Not Contacted"), () => SetFlag(SelectedEntries(), Flag.Contacted, false)));
@@ -689,7 +707,11 @@ namespace NPIC_CARD_APP
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Mark as Not Complete"), () => SetFlag(SelectedEntries(), Flag.Complete, false)));
                 menu.Items.Add(new ToolStripSeparator());
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Edit Note") + "\tF2", EditNote));
-                menu.Opening += (s, e) => e.Cancel = _grid.SelectedRows.Count == 0;
+                menu.Opening += (s, e) =>
+                {
+                    e.Cancel = _grid.SelectedRows.Count == 0;
+                    ApplyCopyPermissions();   // the page stays open: checked each time
+                };
                 // Right-click on a row that is not selected selects just that row, so the menu acts on what was clicked.
                 _grid.CellMouseDown += (s, e) =>
                 {
@@ -708,6 +730,29 @@ namespace NPIC_CARD_APP
                 tip.SetTip(b, tipText + " — " + Lang.T("the selected rows when more than one is selected, otherwise every student shown"));
                 bar.Controls.Add(b);
                 _copyButtons.Add(b);
+                if (CopyPermissions.ContainsKey(field)) _gatedCopyButtons[field] = b;
+            }
+
+            /// <summary>
+            /// Shows the copy buttons and right-click items the signed-in user may use (Copy Phone, Copy Name, Copy NPIC-ID, Copy
+            /// Student Info, Copy Full Info), and lets Ctrl+C copy the table (which has the Phone, Name (English) and NPIC-ID
+            /// columns) only with all three (<see cref="TableCopy"/>). The page stays open beside the main window, so this runs
+            /// again when the list or the menu is shown.
+            /// </summary>
+            private void ApplyCopyPermissions()
+            {
+                if (_grid != null)
+                    _grid.ClipboardCopyMode = TableCopy.All(Session.Can)
+                        ? DataGridViewClipboardCopyMode.EnableWithAutoHeaderText
+                        : DataGridViewClipboardCopyMode.Disable;
+                foreach (KeyValuePair<CopyField, Permission[]> g in CopyPermissions)
+                {
+                    bool can = g.Value.All(Session.Can);
+                    Button b;
+                    if (_gatedCopyButtons.TryGetValue(g.Key, out b)) b.Visible = can;
+                    ToolStripMenuItem item;
+                    if (_gatedCopyItems.TryGetValue(g.Key, out item)) item.Available = can;
+                }
             }
 
             /// <summary>The rows to copy: the selected ones when more than one is (or when <paramref name="selectedOnly"/>), else every row shown.</summary>
@@ -722,6 +767,7 @@ namespace NPIC_CARD_APP
             {
                 int rows = _grid.Rows.Count, selected = _grid.SelectedRows.Count;
                 foreach (Button b in _copyButtons) b.Enabled = rows > 0;
+                ApplyCopyPermissions();
                 _lblCopyScope.Text = rows == 0 ? ""
                     : selected > 1 ? Lang.F("the {0} selected", selected.ToString("N0"))
                     : Lang.F("all {0} shown", rows.ToString("N0"));
@@ -729,6 +775,14 @@ namespace NPIC_CARD_APP
 
             private void Copy(CopyField field, bool selectedOnly)
             {
+                // Student info and Full info need a permission of their own. Checked here too (Ctrl+Shift+C, and the page stays
+                // open while the administrator may take the permission away).
+                Permission[] needed;
+                if (CopyPermissions.TryGetValue(field, out needed) && !needed.All(p => PermissionPrompt.Allow(this, p)))   // MainForm.Roles.cs
+                {
+                    ApplyCopyPermissions();
+                    return;
+                }
                 List<Entry> list = CopyRows(selectedOnly);
                 if (list.Count == 0) return;
 

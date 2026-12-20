@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 using NPIC_CARD_APP.Rendering;
 using NPIC_CARD_APP.Services;
@@ -9,8 +11,9 @@ namespace NPIC_CARD_APP
 {
     /// <summary>
     /// App › Add Member… (<see cref="Permission.CreateMembers"/>): a new Member account on this PC: full name, user name and
-    /// password. Always a Member, never an Admin, so the permission cannot be used to give anyone more rights than Members
-    /// have. Roles, disabling and deleting stay in Card Studio Admin › Users &amp; Permissions….
+    /// password. Always a Member, never an Admin. A Member who adds one cannot give more than they may do themselves: when
+    /// the Member Permissions include something they do not have, the new user gets permissions of their own (the Member
+    /// Permissions the creator has too). Roles, disabling and deleting stay in Card Studio Admin › Users &amp; Permissions….
     /// </summary>
     internal sealed class AddMemberForm : ModalForm
     {
@@ -19,15 +22,24 @@ namespace NPIC_CARD_APP
         private static readonly Font CaptionFont = new Font(CardFonts.UI, 8.25f, FontStyle.Bold);
 
         private readonly UserDatabase _users;
+        /// <summary>What the new user may do when it is less than the Member Permissions; null = the Member Permissions.</summary>
+        private readonly List<Permission> _limited;
         private readonly TextBox _txtName, _txtUser, _txtPassword, _txtConfirm;
         private readonly Label _lblError;
 
         /// <summary>The account added (and saved); null until then.</summary>
         public UserAccount Added { get; private set; }
 
-        public AddMemberForm(UserDatabase users)
+        /// <param name="creator">The signed-in user adding the Member.</param>
+        public AddMemberForm(UserDatabase users, UserAccount creator)
         {
             _users = users;
+            if (!creator.IsAdmin)
+            {
+                List<Permission> shared = PermissionInfo.Grantable.Where(users.MemberHas).ToList();
+                List<Permission> mine = users.PermissionsOf(creator);
+                if (shared.Any(p => !mine.Contains(p))) _limited = shared.Where(mine.Contains).ToList();
+            }
             Text = "Add Member";
             Subtitle = "A new Member who can sign in to Card Studio on this PC";
             Glyph = Theme.IcoAddPerson;
@@ -49,6 +61,13 @@ namespace NPIC_CARD_APP
                 AutoSize = true, MaximumSize = new Size(BodyWidth, 0), ForeColor = Theme.TextSoft, Margin = new Padding(0, 0, 0, 6),
                 Text = "The new user is a Member: they can do what Member Permissions allow."
             });
+            if (_limited != null)
+                body.Controls.Add(new Label
+                {
+                    AutoSize = true, MaximumSize = new Size(BodyWidth, 0), ForeColor = Theme.Warning, Margin = new Padding(0, 0, 0, 6),
+                    Text = "You do not have every Member permission, so the new user gets only the ones you have too. " +
+                           "The administrator can change them in Card Studio Admin."
+                });
             _lblError = new Label
             {
                 AutoSize = true, MaximumSize = new Size(BodyWidth, 0), ForeColor = Theme.Danger, Margin = new Padding(0, 2, 0, 0),
@@ -116,6 +135,7 @@ namespace NPIC_CARD_APP
                 return;
             }
             UserAccount account = _users.Add(_txtUser.Text, _txtName.Text, UserRole.Member, _txtPassword.Text);
+            if (_limited != null) UserDatabase.SetOwnPermissions(account, _limited);
             try
             {
                 _users.Save();

@@ -212,6 +212,7 @@ namespace NPIC_CARD_APP
             footer.Controls.Add(_btnPhotoFolder);
             footer.Controls.Add(btnFolder);   // right to left: Show Excel Folder | Open Photo Folder | Close | Export to Excel…
             tip.SetTip(_btnExport, "Save the whole report as an Excel workbook: a Summary sheet, and the students with and without a photo (Ctrl+S)");
+            _btnExport.Visible = Session.Can(Permission.ExportReports);   // Export Reports (MainForm.Roles.cs)
             tip.SetTip(_btnPhotoFolder, "Open the photo folder in Windows Explorer");
             tip.SetTip(btnFolder, "Open the Excel folder the report reads in Windows Explorer");
 
@@ -681,6 +682,8 @@ namespace NPIC_CARD_APP
         private void ExportExcel()
         {
             if (!_btnExport.Enabled) return;
+            // Checked again here (Ctrl+S, and the administrator may have taken it away while the report was open).
+            if (!PermissionPrompt.Allow(this, Permission.ExportReports)) { _btnExport.Visible = false; return; }
             string kind = _mode == StudentReportMode.ByFile ? "by-file" : _mode == StudentReportMode.ByFaculty ? "by-faculty" : "all-files";
             string path;
             using (var dlg = new SaveFileDialog
@@ -851,7 +854,10 @@ namespace NPIC_CARD_APP
                 ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
                 ColumnHeadersHeight = 32, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None,
                 AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None, ShowCellToolTips = true, StandardTab = true,
-                ClipboardCopyMode = DataGridViewClipboardCopyMode.EnableWithAutoHeaderText
+                // Ctrl+A, Ctrl+C would copy the whole report: only with Export Reports (MainForm.Roles.cs)
+                ClipboardCopyMode = Session.Can(Permission.ExportReports)
+                    ? DataGridViewClipboardCopyMode.EnableWithAutoHeaderText
+                    : DataGridViewClipboardCopyMode.Disable
             };
             grid.RowTemplate.Height = 30;
             grid.ColumnHeadersDefaultCellStyle.BackColor = SurfaceAlt;

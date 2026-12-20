@@ -31,7 +31,7 @@ namespace NPIC_CARD_APP
             { "RFID Cards", Permission.TagsAndRfid },
             { "Student Tags", Permission.TagsAndRfid },
             { "Tag Today's Prints", Permission.TagsAndRfid },
-            { "Print Queue", Permission.PrintCards },
+            { "Print Queue", Permission.PrintQueue },
             { "Print History", Permission.PrintHistory },
             { "Gallery", Permission.Gallery },
             // Card
@@ -72,13 +72,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private bool Allow(Permission permission)
         {
-            if (Session.Can(permission)) return true;
-            UserAccount me = Session.Current;
-            string who = me == null ? "" : Lang.F("You are signed in as {0} ({1}).", me.Name, Lang.T(me.IsAdmin ? "Admin" : "Member")) + " ";
-            string text = Lang.F("You do not have permission for {0}.", Lang.T(PermissionInfo.Title(permission))) + "\n\n" + who +
-                          Lang.T("Ask the administrator to allow it for Members in Card Studio Admin › Users & Permissions….");
-            AppDialog.Show(this, text, Lang.T("Permission Required"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return false;
+            return PermissionPrompt.Allow(this, permission);
         }
 
         /// <summary>Every menu item that needs a permission, so <see cref="ReloadPermissions"/> can show or hide it again.</summary>
@@ -94,12 +88,20 @@ namespace NPIC_CARD_APP
         private Label _lblGreeting;
 
         /// <summary>
-        /// What can be changed on the Print setup card (Show all, Test Print, the Tray page's boxes and Save): enabled only with
+        /// What can be changed on the Print setup card (Show all, the Tray page's boxes and Save): enabled only with
         /// <see cref="Permission.PrintSetup"/>, so without it the card still shows the setup but cannot change it.
         /// </summary>
         private readonly List<Control> _printSetupEditors = new List<Control>();
         /// <summary>"View only" in the Print setup card's header, shown without Print Setup.</summary>
         private Label _lblSetupViewOnly;
+        /// <summary>Driver Setup… on the Print setup card: enabled only with <see cref="Permission.DriverSetup"/>.</summary>
+        private Button _btnDriverSetup;
+        /// <summary>Check Printer on the Print setup card: enabled only with <see cref="Permission.CheckPrinter"/>.</summary>
+        private Button _btnCheckPrinter;
+        /// <summary>Test Print on the Print setup card: enabled only with <see cref="Permission.TestPrint"/>.</summary>
+        private Button _btnTestPrint;
+        /// <summary>Print Queue… on the Print setup card: enabled only with <see cref="Permission.PrintQueue"/>.</summary>
+        private Button _btnPrintQueue;
 
         /// <summary>Index of the RFID tab on the Print setup card (Printer | Tray | RFID); it needs <see cref="Permission.RfidTab"/>.</summary>
         private const int RfidSetupTab = 2;
@@ -114,6 +116,10 @@ namespace NPIC_CARD_APP
             if (_cboPrinter != null) _cboPrinter.Enabled = can && _cboPrinter.Items.Count > 0;
             foreach (Control c in _printSetupEditors) c.Enabled = can;
             if (_lblSetupViewOnly != null) _lblSetupViewOnly.Visible = !can;
+            if (_btnDriverSetup != null) _btnDriverSetup.Enabled = Session.Can(Permission.DriverSetup);
+            if (_btnCheckPrinter != null) _btnCheckPrinter.Enabled = Session.Can(Permission.CheckPrinter);
+            if (_btnTestPrint != null) _btnTestPrint.Enabled = Session.Can(Permission.TestPrint);
+            if (_btnPrintQueue != null) _btnPrintQueue.Enabled = Session.Can(Permission.PrintQueue);
             if (_setupTabs != null && _setupTabs.SelectedIndex == RfidSetupTab && !Session.Can(Permission.RfidTab))
                 _setupTabs.SelectedIndex = 0;
         }
@@ -161,8 +167,11 @@ namespace NPIC_CARD_APP
 
             foreach (KeyValuePair<Control, Permission> g in _gatedControls) g.Key.Visible = Session.Can(g.Value);
             if (_telegramView != null) _telegramView.CanManage = Session.Can(Permission.Telegram);
+            if (_listView != null) _listView.ApplyPermissions();   // its Export button
+            if (_dashView != null) _dashView.ApplyPermissions();   // and the Dashboard's
             ApplyPrintSetupPermission();
             UpdateStudentInfo();   // the Student card's details: shown or hidden
+            UpdateTileRfidButtons();   // Copy RFID under the cards
 
             UpdateUserChip();
             if (_lblGreeting != null) _lblGreeting.Text = Greeting();
@@ -264,7 +273,7 @@ namespace NPIC_CARD_APP
             if (!Allow(Permission.CreateMembers)) return;
             if (Session.Users == null) return;
             UserAccount added;
-            using (var form = new AddMemberForm(Session.Users))
+            using (var form = new AddMemberForm(Session.Users, Session.Current))
             {
                 if (form.ShowDialog(this) != DialogResult.OK) return;
                 added = form.Added;
@@ -316,6 +325,24 @@ namespace NPIC_CARD_APP
         {
             Permission? needed = ViewPermission(view);
             return needed == null || Allow(needed.Value);
+        }
+    }
+
+    /// <summary>
+    /// The "Permission Required" check of every window and view: true when the signed-in user may do this; otherwise tells
+    /// them who they are signed in as and whom to ask, and returns false.
+    /// </summary>
+    internal static class PermissionPrompt
+    {
+        public static bool Allow(IWin32Window owner, Permission permission)
+        {
+            if (Session.Can(permission)) return true;
+            UserAccount me = Session.Current;
+            string who = me == null ? "" : Lang.F("You are signed in as {0} ({1}).", me.Name, Lang.T(me.IsAdmin ? "Admin" : "Member")) + " ";
+            string text = Lang.F("You do not have permission for {0}.", Lang.T(PermissionInfo.Title(permission))) + "\n\n" + who +
+                          Lang.T("Ask the administrator to allow it for you in Card Studio Admin › Users & Permissions….");
+            AppDialog.Show(owner, text, Lang.T("Permission Required"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
         }
     }
 }

@@ -52,8 +52,10 @@ namespace NPIC_CARD_APP
             A("App Settings", "ការកំណត់កម្មវិធី");
             A("Import Students, CSV and Excel Files, Enroll Student, SQL Data Filter and SQL Scripts",
                 "នាំចូលសិស្ស ឯកសារ CSV និង Excel ចុះឈ្មោះសិស្ស តម្រងទិន្នន័យ SQL និងស្គ្រីប SQL");
-            A("Print Selected, Print Back, Print Queue, and printing from the phone app",
-                "បោះពុម្ពដែលបានជ្រើស បោះពុម្ពខាងក្រោយ ជួរបោះពុម្ព និងការបោះពុម្ពពីកម្មវិធីទូរស័ព្ទ");
+            A("Print Selected, Print Back, and printing from the phone app",
+                "បោះពុម្ពដែលបានជ្រើស បោះពុម្ពខាងក្រោយ និងការបោះពុម្ពពីកម្មវិធីទូរស័ព្ទ");
+            A("Print Queue: see the jobs waiting in Windows for the card printer, and cancel them",
+                "ជួរបោះពុម្ព៖ មើលការងារដែលកំពុងរង់ចាំក្នុង Windows សម្រាប់ម៉ាស៊ីនបោះពុម្ពកាត ហើយបោះបង់វា");
             A("Photo Folder, Upload Photos, paste or drop photos, Google Drive / OneDrive, Remove Background, Edit Photo, Add Clothes",
                 "ថតរូបថត ផ្ទុករូបថតឡើង បិទភ្ជាប់ ឬទម្លាក់រូបថត Google Drive / OneDrive លុបផ្ទៃខាងក្រោយ កែរូបថត បន្ថែមសម្លៀកបំពាក់");
             A("Card Template, Card Designer, Card Text and PDF Designer", "គំរូកាត អ្នករចនាកាត អត្ថបទកាត និងអ្នករចនា PDF");
@@ -72,13 +74,20 @@ namespace NPIC_CARD_APP
             A("● Disconnected — someone who manages the Telegram bot has to connect it",
                 "● មិនបានភ្ជាប់ — អ្នកដែលគ្រប់គ្រង Telegram Bot ត្រូវភ្ជាប់វា");
             A("Connect the Card Studio phone app", "ភ្ជាប់កម្មវិធីទូរស័ព្ទ Card Studio");
-            A("All Settings, Folders, Backup & Restore, Epson Driver Setup and License",
-                "ការកំណត់ទាំងអស់ ថតឯកសារ បម្រុងទុក និងស្ដារ ការដំឡើង Epson Driver និងអាជ្ញាប័ណ្ណ");
+            A("All Settings, Folders, Backup & Restore and License",
+                "ការកំណត់ទាំងអស់ ថតឯកសារ បម្រុងទុក និងស្ដារ និងអាជ្ញាប័ណ្ណ");
+            A("Driver Setup", "ការដំឡើង Driver");
+            A("Test Print: print a calibration card on the card printer to tune the slot X / Y",
+                "បោះពុម្ពសាកល្បង៖ បោះពុម្ពកាតក្រិតតាមខ្នាតលើម៉ាស៊ីនបោះពុម្ពកាត ដើម្បីកែតម្រូវ X / Y របស់រន្ធ");
+            A("Check Printer: the page setup and any problem with the card printer (offline, error, stuck jobs, driver not set up)",
+                "ពិនិត្យម៉ាស៊ីនបោះពុម្ព៖ ការកំណត់ទំព័រ និងបញ្ហាណាមួយរបស់ម៉ាស៊ីនបោះពុម្ពកាត (មិនភ្ជាប់ កំហុស ការងារជាប់គាំង driver មិនទាន់ដំឡើង)");
+            A("Epson Driver Setup: choose the Epson card printer and save its paper source, paper type and quality",
+                "ការដំឡើង Epson Driver៖ ជ្រើសម៉ាស៊ីនបោះពុម្ពកាត Epson ហើយរក្សាទុកប្រភពក្រដាស ប្រភេទក្រដាស និងគុណភាពរបស់វា");
             A("Create, switch and delete data workspaces", "បង្កើត ប្ដូរ និងលុបកន្លែងទិន្នន័យ");
             A("Print Setup", "ការកំណត់បោះពុម្ព");
-            A("Choose the card printer, Test Print, and the tray: slot positions, cards per load, card orientation " +
+            A("Choose the card printer and the tray: slot positions, cards per load, card orientation " +
               "and rotation (without it the Print setup card is view only)",
-                "ជ្រើសម៉ាស៊ីនបោះពុម្ពកាត បោះពុម្ពសាកល្បង និងថាស៖ ទីតាំងរន្ធ ចំនួនកាតក្នុងមួយដង ទិសកាត និងការបង្វិល " +
+                "ជ្រើសម៉ាស៊ីនបោះពុម្ពកាត និងថាស៖ ទីតាំងរន្ធ ចំនួនកាតក្នុងមួយដង ទិសកាត និងការបង្វិល " +
                 "(បើគ្មានសិទ្ធិនេះ ផ្ទាំងការកំណត់បោះពុម្ពគ្រាន់តែអាចមើលបាន)");
             A("RFID Tab", "ផ្ទាំង RFID");
             A("The RFID tab: save the printed card's chip number for the student (Upload) and choose the RFID file (Change…)",
@@ -93,8 +102,43 @@ namespace NPIC_CARD_APP
             // "Card Preview" in Khmer.Cards.cs
             A("Enlarge / Full Screen, 3D View, Preview & PDF and Copy Card Image (the cards on the main window show anyway)",
                 "ពង្រីក / ពេញអេក្រង់ ទិដ្ឋភាព 3D មើលជាមុន និង PDF និងចម្លងរូបភាពកាត (កាតនៅលើផ្ទាំងមេនៅតែបង្ហាញ)");
-            A("The Students tab and All Students: every loaded student as a list, to search, sort, filter and export to Excel",
-                "ផ្ទាំង Students និង All Students៖ និស្សិតដែលបានផ្ទុកទាំងអស់ជាបញ្ជី ដើម្បីស្វែងរក តម្រៀប ត្រង និងនាំចេញទៅ Excel");
+            A("The Students tab and All Students: every loaded student as a list, to search, sort and filter",
+                "ផ្ទាំង Students និង All Students៖ និស្សិតដែលបានផ្ទុកទាំងអស់ជាបញ្ជី ដើម្បីស្វែងរក តម្រៀប និងត្រង");
+            A("Export Student List", "នាំចេញបញ្ជីនិស្សិត");
+            A("Export Dashboard", "នាំចេញ Dashboard");
+            A("Export Reports", "នាំចេញរបាយការណ៍");
+            // "Copy Full Info", "Copy Student Info" and "Copy Phone" (the titles) are in Khmer.Reports.cs
+            A("Copy the phone numbers: Phone and Phone · Name · ID in Student Groups by File, Ctrl+C in its table, " +
+              "and Copy Phone on the card's right-click menu",
+                "ចម្លងលេខទូរស័ព្ទ៖ ទូរស័ព្ទ និង ទូរស័ព្ទ · ឈ្មោះ · អត្តលេខ ក្នុងក្រុមនិស្សិតតាមឯកសារ Ctrl+C ក្នុងតារាងរបស់វា " +
+                "និង ចម្លងលេខទូរស័ព្ទ ក្នុងម៉ឺនុយចុចស្ដាំលើកាត");
+            // "Copy Name" (the title) is in Khmer.Telegram.cs, "Copy NPIC-ID" in Khmer.Reports.cs
+            A("Copy the RFID card numbers: Copy RFID under a card and on its right-click menu, and Copy Card No. " +
+              "(Ctrl+C) in RFID Cards",
+                "ចម្លងលេខកាត RFID៖ ចម្លង RFID នៅក្រោមកាត និងក្នុងម៉ឺនុយចុចស្ដាំរបស់វា និង ចម្លងលេខកាត (Ctrl+C) " +
+                "ក្នុងកាត RFID");
+            A("Copy the NPIC-IDs: NPIC-ID and Phone · Name · ID in Student Groups by File, Ctrl+C in its table, " +
+              "and Copy NPIC-ID on the card's right-click menu",
+                "ចម្លងអត្តលេខ NPIC៖ អត្តលេខ និង ទូរស័ព្ទ · ឈ្មោះ · អត្តលេខ ក្នុងក្រុមនិស្សិតតាមឯកសារ Ctrl+C ក្នុងតារាងរបស់វា " +
+                "និង ចម្លងអត្តលេខ ក្នុងម៉ឺនុយចុចស្ដាំលើកាត");
+            A("Copy the English names: Name (English) and Phone · Name · ID in Student Groups by File, Ctrl+C in its " +
+              "table, and Copy Name (English) on the card's right-click menu",
+                "ចម្លងឈ្មោះជាភាសាអង់គ្លេស៖ ឈ្មោះ (អង់គ្លេស) និង ទូរស័ព្ទ · ឈ្មោះ · អត្តលេខ ក្នុងក្រុមនិស្សិតតាមឯកសារ Ctrl+C ក្នុង" +
+                "តារាងរបស់វា និង ចម្លងឈ្មោះ (អង់គ្លេស) ក្នុងម៉ឺនុយចុចស្ដាំលើកាត");
+            A("Copy Student Info in Student Groups by File: ID, name, gender, date of birth, phone, faculty, level and " +
+              "generation, for a Telegram message",
+                "ចម្លងព័ត៌មាននិស្សិតក្នុងក្រុមនិស្សិតតាមឯកសារ៖ អត្តលេខ ឈ្មោះ ភេទ ថ្ងៃខែឆ្នាំកំណើត ទូរស័ព្ទ មហាវិទ្យាល័យ កម្រិត និង" +
+                "ជំនាន់ សម្រាប់សារ Telegram");
+            A("Copy Full Info in Student Groups by File: every Excel column, RFID card, photo, checks and note of the students",
+                "ចម្លងព័ត៌មានពេញក្នុងក្រុមនិស្សិតតាមឯកសារ៖ ជួរឈរ Excel ទាំងអស់ កាត RFID រូបថត ការពិនិត្យ និងកំណត់ចំណាំរបស់និស្សិត");
+            A("Export to Excel… in the Photo Reports: the summary and the students with and without a photo",
+                "នាំចេញទៅ Excel… ក្នុងរបាយការណ៍រូបថត៖ សេចក្ដីសង្ខេប និងនិស្សិតដែលមាន និងគ្មានរូបថត");
+            A("Export the numbers of every Dashboard chart as an Excel workbook, one sheet per chart",
+                "នាំចេញលេខនៃគំនូសតាង Dashboard នីមួយៗជាឯកសារ Excel មួយសន្លឹកក្នុងមួយគំនូសតាង");
+            A("Export the students shown as Excel, CSV or the student list with RFID, or copy them to the clipboard " +
+              "(Student List and Student Dashboard)",
+                "នាំចេញនិស្សិតដែលកំពុងបង្ហាញជា Excel, CSV ឬបញ្ជីនិស្សិតជាមួយ RFID ឬចម្លងទៅក្ដារតម្បៀតខ្ទាស់ " +
+                "(បញ្ជីនិស្សិត និង Dashboard និស្សិត)");
             A("Student Card", "កាតព័ត៌មាននិស្សិត");
             A("The Student card: the selected student's ID, names, date of birth, faculty, level, print status and tags",
                 "កាតព័ត៌មាននិស្សិត៖ អត្តលេខ ឈ្មោះ ថ្ងៃខែឆ្នាំកំណើត មហាវិទ្យាល័យ កម្រិត ស្ថានភាពបោះពុម្ព និងស្លាករបស់និស្សិតដែលបានជ្រើស");
@@ -104,8 +148,14 @@ namespace NPIC_CARD_APP
                 "សូមស្នើសិទ្ធិ Student Card ពីអ្នកគ្រប់គ្រង ដើម្បីមើលវា។");
             A("Open the Gallery: photos, details and print status of every loaded student",
                 "បើកវិចិត្រសាល៖ រូបថត ព័ត៌មានលម្អិត និងស្ថានភាពបោះពុម្ពរបស់និស្សិតដែលបានផ្ទុកទាំងអស់");
-            A("Open the Print History: every card printed, by whom and when, and delete its records",
-                "បើកប្រវត្តិបោះពុម្ព៖ កាតនីមួយៗដែលបានបោះពុម្ព ដោយនរណា និងពេលណា ហើយលុបកំណត់ត្រារបស់វា");
+            A("Open the Print History: every card printed, by whom and when, to search and filter",
+                "បើកប្រវត្តិបោះពុម្ព៖ កាតនីមួយៗដែលបានបោះពុម្ព ដោយនរណា និងពេលណា ដើម្បីស្វែងរក និងត្រង");
+            A("Export Print History", "នាំចេញប្រវត្តិបោះពុម្ព");
+            A("Export CSV… in the Print History: save the rows shown as a CSV file for Excel",
+                "នាំចេញ CSV… ក្នុងប្រវត្តិបោះពុម្ព៖ រក្សាទុកជួរដែលកំពុងបង្ហាញជាឯកសារ CSV សម្រាប់ Excel");
+            A("Delete Print History", "លុបប្រវត្តិបោះពុម្ព");
+            A("Delete entries from the Print History (Delete Selected, Clear History…); the printed cards are not affected",
+                "លុបកំណត់ត្រាចេញពីប្រវត្តិបោះពុម្ព (លុបដែលបានជ្រើស សម្អាតប្រវត្តិ…) កាតដែលបានបោះពុម្ពមិនរងផលប៉ះពាល់ទេ");
 
             A("Create Members", "បង្កើត Member");
             A("App › Add Member…: create new Member accounts on this PC (not Admins; roles and deleting users stay with the administrator)",
@@ -119,6 +169,10 @@ namespace NPIC_CARD_APP
             A("The new user is a Member: they can do what Member Permissions allow.",
                 "អ្នកប្រើថ្មីជា Member៖ ពួកគេអាចធ្វើអ្វីដែលសិទ្ធិ Member អនុញ្ញាត។");
             A("The new user could not be saved:", "មិនអាចរក្សាទុកអ្នកប្រើថ្មីបានទេ៖");
+            A("You do not have every Member permission, so the new user gets only the ones you have too. " +
+              "The administrator can change them in Card Studio Admin.",
+                "អ្នកមិនមានសិទ្ធិ Member គ្រប់យ៉ាងទេ ដូច្នេះអ្នកប្រើថ្មីទទួលបានតែសិទ្ធិដែលអ្នកមានប៉ុណ្ណោះ។ " +
+                "អ្នកគ្រប់គ្រងអាចប្ដូរវាបាននៅក្នុង Card Studio Admin។");
             A("Member {0} ({1}) added. They can sign in now.", "បានបន្ថែម Member {0} ({1})។ ពួកគេអាចចូលប្រើបានឥឡូវនេះ។");
 
             A("Admin", "Admin");
@@ -140,8 +194,8 @@ namespace NPIC_CARD_APP
             A("Signed in as {0} ({1}) · {2}", "បានចូលប្រើជា {0} ({1}) · {2}");
             A("You are signed in as {0} ({1}).", "អ្នកបានចូលប្រើជា {0} ({1})។");
             A("You do not have permission for {0}.", "អ្នកមិនមានសិទ្ធិសម្រាប់ {0} ទេ។");
-            A("Ask the administrator to allow it for Members in Card Studio Admin › Users & Permissions….",
-                "សូមស្នើអ្នកគ្រប់គ្រងឱ្យអនុញ្ញាតវាសម្រាប់ Member នៅក្នុង Card Studio Admin › អ្នកប្រើ និងសិទ្ធិ…។");
+            A("Ask the administrator to allow it for you in Card Studio Admin › Users & Permissions….",
+                "សូមស្នើអ្នកគ្រប់គ្រងឱ្យអនុញ្ញាតវាសម្រាប់អ្នក នៅក្នុង Card Studio Admin › អ្នកប្រើ និងសិទ្ធិ…។");
             A("Permission Required", "ត្រូវការសិទ្ធិ");
             A("Your password is changed.", "ពាក្យសម្ងាត់របស់អ្នកត្រូវបានប្ដូរ។");
             A("Sign out of Card Studio?", "ចាកចេញពី Card Studio ឬ?");

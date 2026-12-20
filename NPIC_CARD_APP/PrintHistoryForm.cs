@@ -103,6 +103,9 @@ namespace NPIC_CARD_APP
             _btnExport = MakeButton("Export CSV…", (s, e) => ExportCsv());
             _btnDelete = MakeButton("Delete Selected", (s, e) => DeleteSelected());
             _btnClear = MakeButton("Clear History…", (s, e) => ClearAll());
+            // Without Delete Print History / Export Print History those buttons are left out.
+            _btnDelete.Visible = _btnClear.Visible = CanDelete;
+            _btnExport.Visible = CanExport;
             toolbar.Controls.Add(_btnExport);
             toolbar.Controls.Add(_btnDelete);
             toolbar.Controls.Add(_btnClear);
@@ -344,9 +347,29 @@ namespace NPIC_CARD_APP
                 Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
+        /// <summary>True when the signed-in user may delete entries (<see cref="Permission.DeletePrintHistory"/>).</summary>
+        private static bool CanDelete { get { return Session.Can(Permission.DeletePrintHistory); } }
+
+        /// <summary>True when the signed-in user may export (<see cref="Permission.ExportPrintHistory"/>).</summary>
+        private static bool CanExport { get { return Session.Can(Permission.ExportPrintHistory); } }
+
+        private bool AllowDelete() { return Allow(Permission.DeletePrintHistory); }
+
+        /// <summary>
+        /// Checked again before deleting or exporting: the administrator may have taken the permission away while the page
+        /// was open. False (after saying so) without it.
+        /// </summary>
+        private bool Allow(Permission permission)
+        {
+            if (PermissionPrompt.Allow(this, permission)) return true;   // MainForm.Roles.cs
+            UpdateButtons();
+            return false;
+        }
+
         private void DeleteSelected()
         {
             if (PerStudent || _grid.SelectedRows.Count == 0) return;
+            if (!AllowDelete()) return;
             List<PrintRecord> selected = _grid.SelectedRows.Cast<DataGridViewRow>()
                 .Select(r => r.Tag as PrintRecord).Where(r => r != null).ToList();
 
@@ -365,6 +388,7 @@ namespace NPIC_CARD_APP
         private void ClearAll()
         {
             if (_all.Count == 0) return;
+            if (!AllowDelete()) return;
             if (AppDialog.Show(this,
                     "Delete ALL " + _all.Count + " entries from the print history?\n\n" +
                     "Use Export CSV… first if you want to keep a copy. This cannot be undone.",
@@ -392,6 +416,7 @@ namespace NPIC_CARD_APP
         private void ExportCsv()
         {
             if (_grid.Rows.Count == 0) return;
+            if (!Allow(Permission.ExportPrintHistory)) return;
             string path;
             using (var dlg = new SaveFileDialog
             {
@@ -443,9 +468,13 @@ namespace NPIC_CARD_APP
 
         private void UpdateButtons()
         {
-            _btnDelete.Enabled = !PerStudent && _grid.SelectedRows.Count > 0;
-            _btnClear.Enabled = _all.Count > 0;
-            _btnExport.Enabled = _grid.Rows.Count > 0;
+            bool canDelete = CanDelete;
+            _btnDelete.Visible = _btnClear.Visible = canDelete;
+            _btnDelete.Enabled = canDelete && !PerStudent && _grid.SelectedRows.Count > 0;
+            _btnClear.Enabled = canDelete && _all.Count > 0;
+            bool canExport = CanExport;
+            _btnExport.Visible = canExport;
+            _btnExport.Enabled = canExport && _grid.Rows.Count > 0;
         }
 
         // ===================== Helpers =====================

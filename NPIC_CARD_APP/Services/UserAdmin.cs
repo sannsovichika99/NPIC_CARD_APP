@@ -17,7 +17,8 @@ namespace NPIC_CARD_APP.Services
     ///                             {"op":"edit","u":"dara","n":"Dara","r":"Admin","d":false[,"ph","ps","pi" = new password]}
     ///                             {"op":"delete","u":"dara"}
     ///                             {"op":"perms","p":["PrintCards","EditPhotos"]}
-    ///   reply "data":             {"me":"dara","perms":[…],"users":[{"u","n","r","d","last"}…],"more":0}
+    ///                             {"op":"userperms","u":"dara","own":true,"p":["PrintCards"]}   (own false = Member Permissions)
+    ///   reply "data":             {"me":"dara","perms":[…],"users":[{"u","n","r","d","last"[,"own":true,"p":[…]]}…],"more":0}
     ///
     /// The password never travels: ADMIN_CARD sends its salted PBKDF2 hash (<see cref="UserDatabase.SetPassword"/>), and the
     /// reply never contains a hash. Card Studio runs the change on the user list it has open (<see cref="Run"/>), so the
@@ -25,7 +26,7 @@ namespace NPIC_CARD_APP.Services
     /// </summary>
     public static class UserAdmin
     {
-        public const string OpAdd = "add", OpEdit = "edit", OpDelete = "delete", OpPermissions = "perms";
+        public const string OpAdd = "add", OpEdit = "edit", OpDelete = "delete", OpPermissions = "perms", OpUserPermissions = "userperms";
 
         /// <summary>Most bytes of user data in one reply, so it fits one datagram with the status.</summary>
         private const int MaxDataBytes = 9000;
@@ -72,6 +73,28 @@ namespace NPIC_CARD_APP.Services
             });
         }
 
+        /// <summary>Permissions of one user; <paramref name="permissions"/> null = back to the Member Permissions.</summary>
+        public static string UserPermissionsOp(string username, IEnumerable<Permission> permissions)
+        {
+            return Json().Serialize(new Dictionary<string, object>
+            {
+                { "op", OpUserPermissions }, { "u", username }, { "own", permissions != null },
+                { "p", permissions == null ? new List<string>() : permissions.Distinct().Select(p => p.ToString()).ToList() }
+            });
+        }
+
+        /// <summary>Known permissions named in <paramref name="key"/> (a newer ADMIN_CARD's unknown ones are left out).</summary>
+        private static List<Permission> ReadPermissions(Dictionary<string, object> d, string key)
+        {
+            var list = new List<Permission>();
+            foreach (string name in AdminProtocol.Strings(d, key))
+            {
+                Permission p;
+                if (Enum.TryParse(name, true, out p) && Enum.IsDefined(typeof(Permission), p) && !list.Contains(p)) list.Add(p);
+            }
+            return list;
+        }
+
         /// <summary>A throwaway account holding the salted hash of <paramref name="password"/>, for <see cref="AddOp"/> / <see cref="EditOp"/>.</summary>
         public static UserAccount HashOf(string password)
         {
@@ -99,11 +122,7 @@ namespace NPIC_CARD_APP.Services
                 SignedIn = AdminProtocol.Str(data, "me") ?? "",
                 More = (int)(AdminProtocol.Long(data, "more") ?? 0)
             };
-            foreach (string name in AdminProtocol.Strings(data, "perms"))
-            {
-                Permission p;
-                if (Enum.TryParse(name, true, out p) && Enum.IsDefined(typeof(Permission), p)) result.MemberPermissions.Add(p);
-            }
+            result.MemberPermissions.AddRange(ReadPermissions(data, "perms"));
             object list;
             if (data.TryGetValue("users", out list) && list is System.Collections.IEnumerable)
             {
@@ -119,7 +138,8 @@ namespace NPIC_CARD_APP.Services
                         DisplayName = AdminProtocol.Str(u, "n") ?? "",
                         Role = Enum.TryParse(AdminProtocol.Str(u, "r") ?? "", true, out role) ? role : UserRole.Member,
                         Disabled = AdminProtocol.Bool(u, "d"),
-                        LastSignIn = AdminProtocol.Str(u, "last") ?? ""
+                        LastSignIn = AdminProtocol.Str(u, "last") ?? "",
+                        Permissions = AdminProtocol.Bool(u, "own") ? ReadPermissions(u, "p") : null
                     });
                 }
             }
@@ -184,7 +204,7 @@ namespace NPIC_CARD_APP.Services
 
             string kind = AdminProtocol.Str(op, "op");
             string username = (AdminProtocol.Str(op, "u") ?? "").Trim();
-            UserAccount account = kind == OpPermissions ? null : db.Find(username);
+            UserAccount account = kind == OpPermissions ? null : db.Find(username);   // userperms names a user too
             string error;
 
             switch (kind)
@@ -251,15 +271,32 @@ namespace NPIC_CARD_APP.Services
                     return null;
                 }
 
+                case OpUserPermissions:
+                {
+                    if (account == null) return "There is no user \"" + username + "\" on that PC.";
+                    if (account.IsAdmin)
+                        return account.Username + " is an Admin and can do everything: make them a Member first to give them their own permissions.";
+                    bool oldOwn = account.OwnPermissions;
+                    List<string> oldList = account.Permissions;
+                    List<Permission> chosen = AdminProtocol.Bool(op, "own") ? ReadPermissions(op, "p") : null;
+                    UserDatabase.SetOwnPermissions(account, chosen);
+                    undo = () =>
+                    {
+                        account.OwnPermissions = oldOwn;
+                        account.Permissions = oldList;
+                    };
+                    done = chosen == null
+                        ? account.Username + " uses the Member Permissions again."
+                        : "Permissions of " + account.Username + " saved: " + (chosen.Count == 0
+                            ? "nothing but look up students and preview cards."
+                            : string.Join(", ", chosen.Select(PermissionInfo.Title)) + ".");
+                    return null;
+                }
+
                 case OpPermissions:
                 {
-                    var chosen = new List<Permission>();
-                    foreach (string name in AdminProtocol.Strings(op, "p"))
-                    {
-                        Permission p;
-                        // A permission this Card Studio does not know yet (ADMIN_CARD is newer) is left out.
-                        if (Enum.TryParse(name, true, out p) && Enum.IsDefined(typeof(Permission), p)) chosen.Add(p);
-                    }
+                    // A permission this Card Studio does not know yet (ADMIN_CARD is newer) is left out.
+                    List<Permission> chosen = ReadPermissions(op, "p");
                     List<string> old = db.MemberPermissions;
                     db.SetMemberPermissions(chosen);
                     undo = () => db.MemberPermissions = old;
@@ -311,6 +348,12 @@ namespace NPIC_CARD_APP.Services
                     { "u", a.Username }, { "n", Clip(a.DisplayName) }, { "r", a.Role.ToString() }, { "d", a.Disabled },
                     { "last", a.LastSignIn == null ? "" : a.LastSignIn.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) }
                 };
+                if (a.OwnPermissions)
+                {
+                    u["own"] = true;
+                    u["p"] = PermissionInfo.Grantable.Where(p => a.Permissions.Contains(p.ToString(), StringComparer.OrdinalIgnoreCase))
+                                                     .Select(p => p.ToString()).ToList();
+                }
                 bytes += Encoding.UTF8.GetByteCount(json.Serialize(u)) + 1;
                 if (bytes > MaxDataBytes) { more++; continue; }
                 users.Add(u);
@@ -368,6 +411,8 @@ namespace NPIC_CARD_APP.Services
         public bool Disabled;
         /// <summary>"yyyy-MM-dd HH:mm", "" = never.</summary>
         public string LastSignIn;
+        /// <summary>This user's own permissions; null = the Member Permissions every Member shares.</summary>
+        public List<Permission> Permissions;
 
         public string Name { get { return string.IsNullOrWhiteSpace(DisplayName) ? Username : DisplayName.Trim(); } }
         public bool IsAdmin { get { return Role == UserRole.Admin; } }

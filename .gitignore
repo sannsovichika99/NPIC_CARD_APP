@@ -373,3 +373,7 @@ Installer/serials.csv
 
 # Card Studio Admin (ADMIN_CARD): private key that signs the admin's commands to the PCs. Never commit.
 Installer/admin-private.key
+
+# resources
+resources
+resources/*

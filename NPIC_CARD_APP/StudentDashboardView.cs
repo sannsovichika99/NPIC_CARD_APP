@@ -134,6 +134,7 @@ namespace NPIC_CARD_APP
             export.MinimumSize = new Size(118, 38);
             export.Margin = new Padding(8, 2, Theme.ShadowPad, 0);
             _btnExport = export;
+            ApplyPermissions();
             var actions = new FlowLayoutPanel
             {
                 Dock = DockStyle.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false,
@@ -1162,6 +1163,16 @@ namespace NPIC_CARD_APP
         private DateTime _exportClosedAt = DateTime.MinValue;
 
         /// <summary>The Export ▾ menu: the chart numbers (Ctrl+S) or the student list (Ctrl+Shift+H), both as Excel workbooks.</summary>
+        /// <summary>
+        /// The Export button shows when the user may use one of its commands: Chart numbers (<see cref="Permission.ExportDashboard"/>)
+        /// or Student list with RFID (<see cref="Permission.ExportStudents"/>). Again after the administrator changes the
+        /// permissions (MainForm.Roles.cs › ReloadPermissions).
+        /// </summary>
+        public void ApplyPermissions()
+        {
+            _btnExport.Visible = Session.Can(Permission.ExportDashboard) || Session.Can(Permission.ExportStudents);
+        }
+
         private void ShowExportMenu()
         {
             if (_shown.Count == 0) return;
@@ -1177,10 +1188,12 @@ namespace NPIC_CARD_APP
             menu.Disposed += (s, e) => { foreach (Image i in icons) i.Dispose(); };
 
             menu.Items.Add(ThemedMenu.Header(Lang.F("{0} students shown", _shown.Count.ToString("N0")).ToUpper()));
-            menu.Items.Add(ExportItem(icons, Theme.IcoChart, "Chart numbers (.xlsx)…", "Ctrl+S",
-                "Save the numbers of every chart as an Excel workbook, one sheet per chart (Ctrl+S)", ExportExcel));
-            menu.Items.Add(ExportItem(icons, StudentFileKind.Excel.Glyph, "Student list with RFID (.xlsx)…", "Ctrl+Shift+H",
-                "Save the students shown (RFID, NPIC-ID, names, gender, date of birth, start date, end date) as an Excel workbook (Ctrl+Shift+H)", ExportStudents));
+            if (Session.Can(Permission.ExportDashboard))   // Export Dashboard (MainForm.Roles.cs)
+                menu.Items.Add(ExportItem(icons, Theme.IcoChart, "Chart numbers (.xlsx)…", "Ctrl+S",
+                    "Save the numbers of every chart as an Excel workbook, one sheet per chart (Ctrl+S)", ExportExcel));
+            if (Session.Can(Permission.ExportStudents))   // the students themselves: Export Student List (MainForm.Roles.cs)
+                menu.Items.Add(ExportItem(icons, StudentFileKind.Excel.Glyph, "Student list with RFID (.xlsx)…", "Ctrl+Shift+H",
+                    "Save the students shown (RFID, NPIC-ID, names, gender, date of birth, start date, end date) as an Excel workbook (Ctrl+Shift+H)", ExportStudents));
             menu.Closed += (s, e) =>
             {
                 if (e.CloseReason == ToolStripDropDownCloseReason.AppClicked) _exportClosedAt = DateTime.Now;
@@ -1210,6 +1223,7 @@ namespace NPIC_CARD_APP
         private void ExportExcel()
         {
             if (!_btnExport.Enabled) return;
+            if (!PermissionPrompt.Allow(FindForm(), Permission.ExportDashboard)) { ApplyPermissions(); return; }   // MainForm.Roles.cs
             string path;
             using (var dlg = new SaveFileDialog
             {
@@ -1342,6 +1356,7 @@ namespace NPIC_CARD_APP
         private void ExportStudents()
         {
             if (!_btnExport.Enabled || _shown.Count == 0) return;
+            if (!PermissionPrompt.Allow(FindForm(), Permission.ExportStudents)) { ApplyPermissions(); return; }   // MainForm.Roles.cs
             StudentRfidExport.Run(this, _settings, _shown.Select(r => r.Student).ToList(), new StudentExportScope
             {
                 Source = _source == Source.Loaded ? "Dashboard · Loaded list" : "Dashboard · All Excel files",

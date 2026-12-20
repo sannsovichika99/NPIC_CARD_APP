@@ -292,6 +292,7 @@ namespace NPIC_CARD_APP
                                   "Group by generation = one group per gen_no (of the RFID file, or of the loaded student list when it is empty).\n" +
                                   "Click a group heading (or press Space on it) to collapse or expand it.");
             tip.SetTip(_btnCopy, "Copy the card numbers of the selected rows (Ctrl+C)");
+            _btnCopy.Visible = Session.Can(Permission.CopyRfid);   // Copy RFID (MainForm.Roles.cs)
             tip.SetTip(_btnCopyRow, "Copy the register row of the selected cards, one line per card, to paste in the sheet (Ctrl+Shift+C).\n" +
                                     "Students not in the loaded list get only their ID, names and gen_no.");
             tip.SetTip(_btnDelete, "Remove the selected cards from the RFID file (Del) — e.g. a lost card. Tap a new card on the RFID tab.");
@@ -1017,6 +1018,8 @@ namespace NPIC_CARD_APP
         {
             List<RfidRecord> selected = SelectedRecords();
             if (selected.Count == 0) return;
+            // Checked here too: the administrator may take the permission away while the page is open.
+            if (!PermissionPrompt.Allow(this, Permission.CopyRfid)) { UpdateButtons(); return; }   // MainForm.Roles.cs
             try
             {
                 Clipboard.SetText(string.Join(Environment.NewLine, selected.Select(r => r.RfidUid)));
@@ -1180,7 +1183,9 @@ namespace NPIC_CARD_APP
         private void UpdateButtons()
         {
             bool cards = !MissingView && _grid.SelectedRows.Cast<DataGridViewRow>().Any(r => r.Tag is RfidRecord);
-            _btnCopy.Enabled = cards;
+            bool copyRfid = Session.Can(Permission.CopyRfid);
+            _btnCopy.Visible = copyRfid;
+            _btnCopy.Enabled = cards && copyRfid;   // Ctrl+C copies only while it is enabled
             _btnCopyRow.Enabled = cards;
             _btnDelete.Enabled = cards && !_busy;
             _btnExport.Enabled = _shownItems.Count > 0;

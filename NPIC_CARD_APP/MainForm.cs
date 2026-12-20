@@ -1319,13 +1319,15 @@ namespace NPIC_CARD_APP
             buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
             buttons.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
             buttons.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
-            buttons.Controls.Add(FillButton(MakeButton("Driver Setup…", PillKind.Secondary, (s, e) => DriverSetup(), "Epson printers: paper source, paper type and quality (Ctrl+Shift+E)")), 0, 0);
-            buttons.Controls.Add(FillButton(MakeButton("Check Printer", PillKind.Secondary, (s, e) => CheckPrinter(), "Show the page setup and any problems found")), 1, 0);
-            Button testPrint = MakeButton("Test Print", PillKind.Secondary, (s, e) => TestPrint(), "Print a calibration card to tune slot X / Y");
-            buttons.Controls.Add(FillButton(testPrint), 0, 1);
+            _btnDriverSetup = MakeButton("Driver Setup…", PillKind.Secondary, (s, e) => DriverSetup(), "Epson printers: paper source, paper type and quality (Ctrl+Shift+E)");
+            buttons.Controls.Add(FillButton(_btnDriverSetup), 0, 0);   // enabled with Driver Setup: ApplyPrintSetupPermission
+            _btnCheckPrinter = MakeButton("Check Printer", PillKind.Secondary, (s, e) => CheckPrinter(), "Show the page setup and any problems found");
+            buttons.Controls.Add(FillButton(_btnCheckPrinter), 1, 0);   // enabled with Check Printer: ApplyPrintSetupPermission
+            _btnTestPrint = MakeButton("Test Print", PillKind.Secondary, (s, e) => TestPrint(), "Print a calibration card to tune slot X / Y");
+            buttons.Controls.Add(FillButton(_btnTestPrint), 0, 1);   // enabled with Test Print: ApplyPrintSetupPermission
             _printSetupEditors.Add(_chkAllPrinters);   // the printer box itself: ApplyPrintSetupPermission
-            _printSetupEditors.Add(testPrint);
-            buttons.Controls.Add(FillButton(MakeButton("Print Queue…", PillKind.Secondary, (s, e) => ShowPrintQueue(), "See or cancel jobs waiting in Windows")), 1, 1);
+            _btnPrintQueue = MakeButton("Print Queue…", PillKind.Secondary, (s, e) => ShowPrintQueue(), "See or cancel jobs waiting in Windows");
+            buttons.Controls.Add(FillButton(_btnPrintQueue), 1, 1);   // enabled with Print Queue: ApplyPrintSetupPermission
 
             var body = new TableLayoutPanel { ColumnCount = 1, RowCount = 3, Margin = new Padding(0), BackColor = Surface, Font = SetupFont };
             body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
@@ -3378,7 +3380,8 @@ namespace NPIC_CARD_APP
 
         /// <summary>
         /// Under each tile with a student: Remove BG, and Copy RFID when the RFID file has a card for them (its tooltip
-        /// names the card), else "No RFID card" in red. Nothing under a tile without a student.
+        /// names the card) and the user has the Copy RFID permission, else "No RFID card" in red. Nothing under a tile without
+        /// a student. Again after a permission change (MainForm.Roles.cs › ReloadPermissions).
         /// </summary>
         private void UpdateTileRfidButtons()
         {
@@ -3389,7 +3392,7 @@ namespace NPIC_CARD_APP
                 if (b == null || none == null) continue;
                 Student s = TileStudent(i);
                 string uid = s == null ? null : RfidSearch.CardNumber(_settings, s.StudentId);
-                b.Visible = uid != null;
+                b.Visible = uid != null && Session.Can(Permission.CopyRfid);
                 _tip.SetTip(b, uid == null ? "" : string.Format("Copy RFID card number {0} of {1} to the clipboard", uid, s.StudentId));
                 PillButton bg = _capRemoveBg[i];
                 if (bg != null)
@@ -3407,6 +3410,7 @@ namespace NPIC_CARD_APP
         /// <summary>Copy RFID under a tile: the card number saved for that tile's student, on the clipboard.</summary>
         private void CopyTileRfid(int tile)
         {
+            if (!Allow(Permission.CopyRfid)) { UpdateTileRfidButtons(); return; }   // MainForm.Roles.cs
             Student s = TileStudent(tile);
             if (s == null) return;
             string uid = RfidSearch.CardNumber(_settings, s.StudentId);
@@ -3527,22 +3531,27 @@ namespace NPIC_CARD_APP
                 string name = (s.NameEn ?? "").Trim();
                 string phone = StudentGroupsForm.PhoneOf(s);
                 if (images) menu.Items.Add(new ToolStripSeparator());
-                menu.Items.Add(id.Length > 0
-                    ? ThemedMenu.Item(Lang.T("Copy NPIC-ID") + "\t" + id, () => CopyStudentText(s, "NPIC-ID", id))
-                    : ThemedMenu.Item(Lang.T("Copy NPIC-ID") + "\t—", () => { }, false));   // greyed out: blank ID
+                if (Session.Can(Permission.CopyNpicId))   // Copy NPIC-ID permission (MainForm.Roles.cs)
+                    menu.Items.Add(id.Length > 0
+                        ? ThemedMenu.Item(Lang.T("Copy NPIC-ID") + "\t" + id, () => CopyStudentText(s, "NPIC-ID", id))
+                        : ThemedMenu.Item(Lang.T("Copy NPIC-ID") + "\t—", () => { }, false));   // greyed out: blank ID
                 string rfid = RfidSearch.CardNumber(_settings, id);
-                menu.Items.Add(rfid != null
-                    ? ThemedMenu.Item(Lang.T("Copy RFID") + "\t" + rfid, () => CopyStudentText(s, "RFID", rfid))
-                    : ThemedMenu.Item(Lang.T("Copy RFID") + "\t—", () => { }, false));   // greyed out: no card saved
-                menu.Items.Add(name.Length > 0
-                    ? ThemedMenu.Item(Lang.T("Copy Name (English)") + "\t" + name, () => CopyStudentText(s, "Name", name))
-                    : ThemedMenu.Item(Lang.T("Copy Name (English)") + "\t—", () => { }, false));   // greyed out: blank name
-                menu.Items.Add(phone.Length > 0
-                    ? ThemedMenu.Item(Lang.T("Copy Phone") + "\t" + phone, () => CopyStudentText(s, "Phone", phone))
-                    : ThemedMenu.Item(StudentGroupsForm.HasPhoneColumn(s)   // greyed out: says why there is nothing to copy
-                            ? Lang.T("Copy Phone") + "\t—"
-                            : Lang.T("No phone column (Phone, Tel, Mobile…) in this list"),
-                        () => { }, false));
+                if (Session.Can(Permission.CopyRfid))   // Copy RFID permission (MainForm.Roles.cs)
+                    menu.Items.Add(rfid != null
+                        ? ThemedMenu.Item(Lang.T("Copy RFID") + "\t" + rfid, () => CopyStudentText(s, "RFID", rfid))
+                        : ThemedMenu.Item(Lang.T("Copy RFID") + "\t—", () => { }, false));   // greyed out: no card saved
+                // Copy Name / Copy Phone permissions: left out without them, like Copy NPIC-ID.
+                if (Session.Can(Permission.CopyName))
+                    menu.Items.Add(name.Length > 0
+                        ? ThemedMenu.Item(Lang.T("Copy Name (English)") + "\t" + name, () => CopyStudentText(s, "Name", name))
+                        : ThemedMenu.Item(Lang.T("Copy Name (English)") + "\t—", () => { }, false));   // greyed out: blank name
+                if (Session.Can(Permission.CopyPhone))
+                    menu.Items.Add(phone.Length > 0
+                        ? ThemedMenu.Item(Lang.T("Copy Phone") + "\t" + phone, () => CopyStudentText(s, "Phone", phone))
+                        : ThemedMenu.Item(StudentGroupsForm.HasPhoneColumn(s)   // greyed out: says why there is nothing to copy
+                                ? Lang.T("Copy Phone") + "\t—"
+                                : Lang.T("No phone column (Phone, Tel, Mobile…) in this list"),
+                            () => { }, false));
             }
             menu.Closed += (o, e) => BeginInvoke((Action)menu.Dispose);   // after the clicked item has run
             menu.Show(_tiles[tile], at);
@@ -3802,7 +3811,7 @@ namespace NPIC_CARD_APP
         /// <summary>Epson Driver Setup page: pick an Epson printer and save its paper source / type / quality.</summary>
         private void DriverSetup()
         {
-            if (!Allow(Permission.ManageSettings)) return;   // MainForm.Roles.cs
+            if (!Allow(Permission.DriverSetup)) return;   // MainForm.Roles.cs
             ReadUiToSettings();   // the page saves _settings, so it must hold the current tray values
             bool changed;
             using (var form = new EpsonDriverForm(_settings))
@@ -3836,6 +3845,7 @@ namespace NPIC_CARD_APP
         /// <summary>Toolbar "Check Printer": shows the page setup and every problem found.</summary>
         private void CheckPrinter()
         {
+            if (!Allow(Permission.CheckPrinter)) return;   // MainForm.Roles.cs
             if (string.IsNullOrEmpty(_settings.PrinterName))
             {
                 AppDialog.Show(this, "No card printer selected.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -3869,7 +3879,7 @@ namespace NPIC_CARD_APP
 
         private void TestPrint()
         {
-            if (!Allow(Permission.PrintSetup)) return;   // MainForm.Roles.cs
+            if (!Allow(Permission.TestPrint)) return;   // MainForm.Roles.cs
             if (!EnsureCardPrinter()) return;
             SaveSettings(false);
             var printer = new CardPrinter(_settings);
@@ -4817,7 +4827,7 @@ namespace NPIC_CARD_APP
         /// <summary>Shows the Windows print queue of the selected printer (cancel stuck jobs).</summary>
         private void ShowPrintQueue()
         {
-            if (!Allow(Permission.PrintCards)) return;   // MainForm.Roles.cs
+            if (!Allow(Permission.PrintQueue)) return;   // MainForm.Roles.cs
             if (string.IsNullOrEmpty(_settings.PrinterName))
             {
                 AppDialog.Show(this, "No card printer selected.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);

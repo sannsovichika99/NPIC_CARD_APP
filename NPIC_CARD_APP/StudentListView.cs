@@ -144,6 +144,7 @@ namespace NPIC_CARD_APP
             _btnRefresh = new RefreshButton { Margin = new Padding(0, 0, 4, 0) };
             _btnRefresh.Click += (s, e) => RefreshByUser();
             _btnExport = BuildExportButton(tip);
+            ApplyPermissions();
             var actions = new FlowLayoutPanel
             {
                 Anchor = AnchorStyles.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false,
@@ -979,9 +980,27 @@ namespace NPIC_CARD_APP
             return b;
         }
 
+        /// <summary>
+        /// The Export button shows only with <see cref="Permission.ExportStudents"/> (again after the administrator changes
+        /// the permissions: MainForm.Roles.cs › ReloadPermissions).
+        /// </summary>
+        public void ApplyPermissions()
+        {
+            _btnExport.Visible = Session.Can(Permission.ExportStudents);
+        }
+
+        /// <summary>Checked by every export (the menu, Ctrl+S, Ctrl+Shift+H); false (after saying so) without the permission.</summary>
+        private bool AllowExport()
+        {
+            if (PermissionPrompt.Allow(FindForm(), Permission.ExportStudents)) return true;   // MainForm.Roles.cs
+            ApplyPermissions();
+            return false;
+        }
+
         private void ShowExportMenu()
         {
             if (_shown.Count == 0) return;
+            if (!AllowExport()) return;
             // The mouse-down that closed the menu also clicks the button: let that click just close it.
             if ((DateTime.Now - _exportClosedAt).TotalMilliseconds < 250) return;
             if (_exportMenu != null) _exportMenu.Dispose();
@@ -1050,6 +1069,7 @@ namespace NPIC_CARD_APP
         private void ExportExcel()
         {
             if (_shown.Count == 0) return;
+            if (!AllowExport()) return;
             string path = AskSavePath(Lang.T("Excel workbook (*.xlsx)") + "|*.xlsx", ".xlsx");
             if (path == null) return;
 
@@ -1078,6 +1098,7 @@ namespace NPIC_CARD_APP
         private void ExportStudents()
         {
             if (_shown.Count == 0) return;
+            if (!AllowExport()) return;
             string tag = TagFilter();
             StudentRfidExport.Run(this, _settings, _shown.Select(r => r.Student).ToList(), new StudentExportScope
             {
@@ -1093,6 +1114,7 @@ namespace NPIC_CARD_APP
         private void ExportCsv()
         {
             if (_shown.Count == 0) return;
+            if (!AllowExport()) return;
             string path = AskSavePath(Lang.T("CSV file (*.csv)") + "|*.csv", ".csv");
             if (path == null) return;
 
@@ -1110,6 +1132,7 @@ namespace NPIC_CARD_APP
         private void CopyRows()
         {
             if (_shown.Count == 0) return;
+            if (!AllowExport()) return;
             List<DataGridViewColumn> cols = ExportColumns();
             var sb = new System.Text.StringBuilder();
             sb.AppendLine(string.Join("\t", cols.Select(c => TabField(Lang.T(c.HeaderText)))));
