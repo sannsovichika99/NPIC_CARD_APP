@@ -48,7 +48,7 @@ namespace NPIC_CARD_APP
             A("Upload & Edit Photos", "ផ្ទុកឡើង និងកែរូបថត");
             A("Design Cards", "រចនាកាត");
             A("Student Tags & RFID Cards", "ស្លាកសិស្ស និងកាត RFID");
-            A("Reports & Dashboard", "របាយការណ៍ និងផ្ទាំងសង្ខេប");
+            A("Reports", "របាយការណ៍");
             A("App Settings", "ការកំណត់កម្មវិធី");
             A("Import Students, CSV and Excel Files, Enroll Student, SQL Data Filter and SQL Scripts",
                 "នាំចូលសិស្ស ឯកសារ CSV និង Excel ចុះឈ្មោះសិស្ស តម្រងទិន្នន័យ SQL និងស្គ្រីប SQL");
@@ -58,13 +58,68 @@ namespace NPIC_CARD_APP
                 "ថតរូបថត ផ្ទុករូបថតឡើង បិទភ្ជាប់ ឬទម្លាក់រូបថត Google Drive / OneDrive លុបផ្ទៃខាងក្រោយ កែរូបថត បន្ថែមសម្លៀកបំពាក់");
             A("Card Template, Card Designer, Card Text and PDF Designer", "គំរូកាត អ្នករចនាកាត អត្ថបទកាត និងអ្នករចនា PDF");
             A("Student Tags, Tag Today's Prints and RFID Cards", "ស្លាកសិស្ស ដាក់ស្លាកលើការបោះពុម្ពថ្ងៃនេះ និងកាត RFID");
-            A("The Report menu and the Student Dashboard", "ម៉ឺនុយរបាយការណ៍ និងផ្ទាំងសង្ខេបសិស្ស");
-            A("The Telegram menu, the Group Message Reader and the Telegram Bot settings",
-                "ម៉ឺនុយ Telegram កម្មវិធីអានសារក្រុម និងការកំណត់ Telegram Bot");
+            A("Photo Reports, Student Groups by File and Card Stock (the Report menu)",
+                "របាយការណ៍រូបថត ក្រុមនិស្សិតតាមឯកសារ និងស្តុកកាត (ម៉ឺនុយរបាយការណ៍)");
+            // "Student Dashboard" (the title) is in Khmer.Reports.cs
+            A("The Dashboard tab: charts of the students by faculty, gender, degree, fee status, photos and printed cards",
+                "ផ្ទាំង Dashboard៖ គំនូសតាងនិស្សិតតាមមហាវិទ្យាល័យ ភេទ កម្រិតសិក្សា ស្ថានភាពបង់ថ្លៃ រូបថត និងកាតដែលបានបោះពុម្ព");
+            // "Group Message Reader" (the title) is in Khmer.Telegram.cs
+            A("The Telegram tab: read and search the group messages, find the students named in them, copy names",
+                "ផ្ទាំង Telegram៖ អាន និងស្វែងរកសារក្រុម រកនិស្សិតដែលមានឈ្មោះក្នុងសារ និងចម្លងឈ្មោះ");
+            A("Telegram Bot & Corrections", "Telegram Bot និងការកែតម្រូវ");
+            A("Connect the bot, Bot Settings, the messages file, Create Topic, delete messages and Student Corrections",
+                "ភ្ជាប់ Bot ការកំណត់ Bot ឯកសារសារ បង្កើតប្រធានបទ លុបសារ និងការកែតម្រូវព័ត៌មាននិស្សិត");
+            A("● Disconnected — someone who manages the Telegram bot has to connect it",
+                "● មិនបានភ្ជាប់ — អ្នកដែលគ្រប់គ្រង Telegram Bot ត្រូវភ្ជាប់វា");
             A("Connect the Card Studio phone app", "ភ្ជាប់កម្មវិធីទូរស័ព្ទ Card Studio");
             A("All Settings, Folders, Backup & Restore, Epson Driver Setup and License",
                 "ការកំណត់ទាំងអស់ ថតឯកសារ បម្រុងទុក និងស្ដារ ការដំឡើង Epson Driver និងអាជ្ញាប័ណ្ណ");
             A("Create, switch and delete data workspaces", "បង្កើត ប្ដូរ និងលុបកន្លែងទិន្នន័យ");
+            A("Print Setup", "ការកំណត់បោះពុម្ព");
+            A("Choose the card printer, Test Print, and the tray: slot positions, cards per load, card orientation " +
+              "and rotation (without it the Print setup card is view only)",
+                "ជ្រើសម៉ាស៊ីនបោះពុម្ពកាត បោះពុម្ពសាកល្បង និងថាស៖ ទីតាំងរន្ធ ចំនួនកាតក្នុងមួយដង ទិសកាត និងការបង្វិល " +
+                "(បើគ្មានសិទ្ធិនេះ ផ្ទាំងការកំណត់បោះពុម្ពគ្រាន់តែអាចមើលបាន)");
+            A("RFID Tab", "ផ្ទាំង RFID");
+            A("The RFID tab: save the printed card's chip number for the student (Upload) and choose the RFID file (Change…)",
+                "ផ្ទាំង RFID៖ រក្សាទុកលេខឈីបរបស់កាតដែលបានបោះពុម្ពសម្រាប់និស្សិត (Upload) និងជ្រើសឯកសារ RFID (Change…)");
+            // After printing without the RFID Tab permission (MainForm.cs › PrintSelected)
+            A("Done: {0} card(s), {1} side.", "រួចរាល់៖ កាត {0} ផ្នែក{1}។");
+            // Print setup card without the permission (MainForm.cs)
+            A("View only", "មើលប៉ុណ្ណោះ");
+            A("You can see the printer and tray setup but not change it. Ask the administrator for the Print Setup permission.",
+                "អ្នកអាចមើលការកំណត់ម៉ាស៊ីនបោះពុម្ព និងថាសបាន ប៉ុន្តែមិនអាចប្ដូរបានទេ។ សូមស្នើសិទ្ធិ Print Setup ពីអ្នកគ្រប់គ្រង។");
+            // "Print History" and "Gallery" (the titles) are in Khmer.Main.cs, "Student List" in Khmer.Reports.cs,
+            // "Card Preview" in Khmer.Cards.cs
+            A("Enlarge / Full Screen, 3D View, Preview & PDF and Copy Card Image (the cards on the main window show anyway)",
+                "ពង្រីក / ពេញអេក្រង់ ទិដ្ឋភាព 3D មើលជាមុន និង PDF និងចម្លងរូបភាពកាត (កាតនៅលើផ្ទាំងមេនៅតែបង្ហាញ)");
+            A("The Students tab and All Students: every loaded student as a list, to search, sort, filter and export to Excel",
+                "ផ្ទាំង Students និង All Students៖ និស្សិតដែលបានផ្ទុកទាំងអស់ជាបញ្ជី ដើម្បីស្វែងរក តម្រៀប ត្រង និងនាំចេញទៅ Excel");
+            A("Student Card", "កាតព័ត៌មាននិស្សិត");
+            A("The Student card: the selected student's ID, names, date of birth, faculty, level, print status and tags",
+                "កាតព័ត៌មាននិស្សិត៖ អត្តលេខ ឈ្មោះ ថ្ងៃខែឆ្នាំកំណើត មហាវិទ្យាល័យ កម្រិត ស្ថានភាពបោះពុម្ព និងស្លាករបស់និស្សិតដែលបានជ្រើស");
+            // Student card without the permission (MainForm.cs › UpdateStudentInfo)
+            A("The student's details are hidden.", "ព័ត៌មានលម្អិតរបស់និស្សិតត្រូវបានលាក់។");
+            A("Ask the administrator for the Student Card permission to see them.",
+                "សូមស្នើសិទ្ធិ Student Card ពីអ្នកគ្រប់គ្រង ដើម្បីមើលវា។");
+            A("Open the Gallery: photos, details and print status of every loaded student",
+                "បើកវិចិត្រសាល៖ រូបថត ព័ត៌មានលម្អិត និងស្ថានភាពបោះពុម្ពរបស់និស្សិតដែលបានផ្ទុកទាំងអស់");
+            A("Open the Print History: every card printed, by whom and when, and delete its records",
+                "បើកប្រវត្តិបោះពុម្ព៖ កាតនីមួយៗដែលបានបោះពុម្ព ដោយនរណា និងពេលណា ហើយលុបកំណត់ត្រារបស់វា");
+
+            A("Create Members", "បង្កើត Member");
+            A("App › Add Member…: create new Member accounts on this PC (not Admins; roles and deleting users stay with the administrator)",
+                "កម្មវិធី › បន្ថែម Member…៖ បង្កើតគណនី Member ថ្មីនៅលើកុំព្យូទ័រនេះ (មិនមែន Admin ទេ ការប្ដូរតួនាទី និងការលុបអ្នកប្រើនៅតែជាសិទ្ធិរបស់អ្នកគ្រប់គ្រង)");
+            // App › Add Member… (AddMemberForm.cs, MainForm.Roles.cs)
+            A("Add Member…", "បន្ថែម Member…");
+            A("Add Member", "បន្ថែម Member");
+            A("Create a Member account that can sign in to Card Studio on this PC",
+                "បង្កើតគណនី Member ដែលអាចចូលប្រើ Card Studio នៅលើកុំព្យូទ័រនេះ");
+            A("A new Member who can sign in to Card Studio on this PC", "Member ថ្មីដែលអាចចូលប្រើ Card Studio នៅលើកុំព្យូទ័រនេះ");
+            A("The new user is a Member: they can do what Member Permissions allow.",
+                "អ្នកប្រើថ្មីជា Member៖ ពួកគេអាចធ្វើអ្វីដែលសិទ្ធិ Member អនុញ្ញាត។");
+            A("The new user could not be saved:", "មិនអាចរក្សាទុកអ្នកប្រើថ្មីបានទេ៖");
+            A("Member {0} ({1}) added. They can sign in now.", "បានបន្ថែម Member {0} ({1})។ ពួកគេអាចចូលប្រើបានឥឡូវនេះ។");
 
             A("Admin", "Admin");
             A("Member", "Member");

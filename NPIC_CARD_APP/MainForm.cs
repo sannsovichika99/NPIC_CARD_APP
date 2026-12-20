@@ -419,7 +419,7 @@ namespace NPIC_CARD_APP
             bar.Items.Add(data);
             bar.Items.Add(card);
             bar.Items.Add(report);
-            bar.Items.Add(Gate(BuildTelegramMenu(), Permission.Telegram));
+            bar.Items.Add(BuildTelegramMenu());   // its commands are gated one by one: reader, or bot & corrections
             bar.Items.Add(app);
             TidyMenus(bar);   // separators and menus left empty by the commands this user may not use
             return bar;
@@ -652,7 +652,7 @@ namespace NPIC_CARD_APP
             all.Glyph = Theme.IcoPeople;
             all.MinimumSize = new Size(0, 36);
             all.Margin = new Padding(0, 0, 8, 0);
-            actions.Controls.Add(all);
+            actions.Controls.Add(GateControl(all, Permission.StudentList));   // MainForm.Roles.cs
 
             _btnRefreshAll = (PillButton)MakeButton("Refresh All Data", PillKind.Secondary, (s, e) => RefreshAllData(),
                 "Refresh All Data (F5): load the student list again from where it was loaded last (file, web API, Google Sheets " +
@@ -706,13 +706,8 @@ namespace NPIC_CARD_APP
             print.MinimumSize = new Size(132, 36);
             print.Margin = new Padding(8, 2, 0, 2);
             actions.Controls.Add(print);
-            // Kept so ReloadPermissions (MainForm.Roles.cs) can show or hide them when the administrator changes the permissions.
-            bool canPrint = Session.Can(Permission.PrintCards);
-            for (int i = printGroup; i < actions.Controls.Count; i++)
-            {
-                _printControls.Add(actions.Controls[i]);
-                actions.Controls[i].Visible = canPrint;
-            }
+            // Shown again or hidden by ReloadPermissions (MainForm.Roles.cs) when the administrator changes the permissions.
+            for (int i = printGroup; i < actions.Controls.Count; i++) GateControl(actions.Controls[i], Permission.PrintCards);
 
             // Centre every control vertically in the row (Anchor None), whatever the display scaling makes their heights.
             foreach (Control c in actions.Controls)
@@ -863,8 +858,9 @@ namespace NPIC_CARD_APP
             return MakeCard("Student", host, _lblCount,
                 MakeButton("Import…", PillKind.Ghost, (s, e) => ShowImportPage(),
                     "Load the student list from Excel, CSV, the web API or SQL Server (Ctrl+L)"),
-                MakeButton("View List", PillKind.Ghost, (s, e) => ShowGallery(),
-                    "View every loaded student with photo, details and print status; choose up to 4 to print (Ctrl+G)"));
+                GateControl(MakeButton("View List", PillKind.Ghost, (s, e) => ShowGallery(),
+                    "View every loaded student with photo, details and print status; choose up to 4 to print (Ctrl+G)"),
+                    Permission.Gallery));
         }
 
         /// <summary>One "name  value" pair of the Student card; wide = the value spans the rest of the row.</summary>
@@ -1110,12 +1106,14 @@ namespace NPIC_CARD_APP
             _btnGrid = (PillButton)MakeButton("Grid", PillKind.Ghost, (s, e) => SetPreviewGrid(!_showGrid),
                 "Show / hide a millimetre grid on the front and back previews (not printed)");
 
+            // The preview tools need Card Preview (MainForm.Roles.cs); the cards themselves show anyway.
             return MakeCard("Card preview", host, _btnGrid,
-                MakeButton("Preview & PDF", PillKind.Ghost, (s, e) => ShowDesignPreview(),
-                    "Preview the card design on paper at real size and export it as a PDF (Ctrl+Shift+V)"),
-                MakeButton("3D View", PillKind.Ghost, (s, e) => Show3DPreview(),
-                    "Turn the card in 3D: drag to rotate it, flip between front and back (Shift+F11)"),
-                MakeButton("Enlarge", PillKind.Ghost, (s, e) => ShowFullScreen(PreviewSide.Both), "Full-screen card preview (F11)"));
+                GateControl(MakeButton("Preview & PDF", PillKind.Ghost, (s, e) => ShowDesignPreview(),
+                    "Preview the card design on paper at real size and export it as a PDF (Ctrl+Shift+V)"), Permission.CardPreview),
+                GateControl(MakeButton("3D View", PillKind.Ghost, (s, e) => Show3DPreview(),
+                    "Turn the card in 3D: drag to rotate it, flip between front and back (Shift+F11)"), Permission.CardPreview),
+                GateControl(MakeButton("Enlarge", PillKind.Ghost, (s, e) => ShowFullScreen(PreviewSide.Both),
+                    "Full-screen card preview (F11)"), Permission.CardPreview));
         }
 
         /// <summary>Turns the mm grid on or off for both preview tiles (and the full-screen preview).</summary>
@@ -1257,8 +1255,15 @@ namespace NPIC_CARD_APP
             pages.Controls.Add(rfidPage);
 
             var tabs = _setupTabs = new PillTabs("Printer", "Tray", "RFID") { Margin = new Padding(0, 4, 0, 0) };
+            int shown = 0;   // the page shown now: back to it when the RFID tab is not allowed
             tabs.SelectedIndexChanged += (s, e) =>
             {
+                if (tabs.SelectedIndex == RfidSetupTab && !Allow(Permission.RfidTab))   // MainForm.Roles.cs
+                {
+                    tabs.SelectedIndex = shown;
+                    return;
+                }
+                shown = tabs.SelectedIndex;
                 printerPage.Visible = tabs.SelectedIndex == 0;
                 trayPage.Visible = tabs.SelectedIndex == 1;
                 rfidPage.Visible = tabs.SelectedIndex == 2;
@@ -1267,7 +1272,17 @@ namespace NPIC_CARD_APP
             _tip.SetTip(tabs, "Printer = driver and checks · Tray = slot positions and card orientation · " +
                                   "RFID = save the printed card's chip number to the RFID CSV file");
 
-            return MakeCard("Print setup", pages, tabs);
+            // Without Print Setup the card shows the setup read-only (MainForm.Roles.cs › ApplyPrintSetupPermission)
+            _lblSetupViewOnly = new Label
+            {
+                Text = "View only", AutoSize = true, Font = Theme.Small, ForeColor = TextMuted, BackColor = Surface,
+                Margin = new Padding(0, 10, 8, 0), Visible = false
+            };
+            _tip.SetTip(_lblSetupViewOnly, "You can see the printer and tray setup but not change it. " +
+                                           "Ask the administrator for the Print Setup permission.");
+            ApplyPrintSetupPermission();
+
+            return MakeCard("Print setup", pages, _lblSetupViewOnly, tabs);
         }
 
         private Control BuildPrinterPage()
@@ -1306,7 +1321,10 @@ namespace NPIC_CARD_APP
             buttons.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
             buttons.Controls.Add(FillButton(MakeButton("Driver Setup…", PillKind.Secondary, (s, e) => DriverSetup(), "Epson printers: paper source, paper type and quality (Ctrl+Shift+E)")), 0, 0);
             buttons.Controls.Add(FillButton(MakeButton("Check Printer", PillKind.Secondary, (s, e) => CheckPrinter(), "Show the page setup and any problems found")), 1, 0);
-            buttons.Controls.Add(FillButton(MakeButton("Test Print", PillKind.Secondary, (s, e) => TestPrint(), "Print a calibration card to tune slot X / Y")), 0, 1);
+            Button testPrint = MakeButton("Test Print", PillKind.Secondary, (s, e) => TestPrint(), "Print a calibration card to tune slot X / Y");
+            buttons.Controls.Add(FillButton(testPrint), 0, 1);
+            _printSetupEditors.Add(_chkAllPrinters);   // the printer box itself: ApplyPrintSetupPermission
+            _printSetupEditors.Add(testPrint);
             buttons.Controls.Add(FillButton(MakeButton("Print Queue…", PillKind.Secondary, (s, e) => ShowPrintQueue(), "See or cancel jobs waiting in Windows")), 1, 1);
 
             var body = new TableLayoutPanel { ColumnCount = 1, RowCount = 3, Margin = new Padding(0), BackColor = Surface, Font = SetupFont };
@@ -1437,6 +1455,9 @@ namespace NPIC_CARD_APP
             footer.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             footer.Controls.Add(_lblSlotHint, 0, 0);
             footer.Controls.Add(save, 1, 0);
+            // Read-only without Print Setup; Slot and the map still pick which slot's X / Y is shown.
+            _printSetupEditors.AddRange(new Control[]
+                { _numSlotX, _numSlotY, _segSlots, _segOrientation, _chkRotateFront, _chkRotateBack, save });
 
             var page = new Panel { Margin = new Padding(0), BackColor = Surface, Font = SetupFont };
             page.Controls.Add(grid);     // fill first, docked edge last (docking runs in reverse add order)
@@ -1952,13 +1973,14 @@ namespace NPIC_CARD_APP
 
         private void OnTileDoubleClick(int tile)
         {
+            bool enlarge = Session.Can(Permission.CardPreview);   // without it a double-click only picks the student, quietly
             if (_selection.Count > 1)
             {
                 if (tile >= _selection.Count) return;   // empty slot
                 MoveTo(_selection[tile]);
-                ShowFullScreen(PrintFront ? PreviewSide.Front : PreviewSide.Back);
+                if (enlarge) ShowFullScreen(PrintFront ? PreviewSide.Front : PreviewSide.Back);
             }
-            else if (tile < 2) ShowFullScreen(tile == 0 ? PreviewSide.Front : PreviewSide.Back);
+            else if (tile < 2 && enlarge) ShowFullScreen(tile == 0 ? PreviewSide.Front : PreviewSide.Back);
         }
 
         private void OnSelectionChanged()
@@ -2137,13 +2159,23 @@ namespace NPIC_CARD_APP
             return value != null && value.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        /// <summary>Student card: the previewed student's details, or how to pick one.</summary>
+        /// <summary>
+        /// Student card: the previewed student's details, or how to pick one. Without the Student Card permission the details
+        /// stay hidden (again after a permission change: MainForm.Roles.cs › ReloadPermissions).
+        /// </summary>
         private void UpdateStudentInfo()
         {
             if (_studentFacts == null) return;
             Student s = _current;
-            _studentFacts.Visible = s != null;
-            _lblNoStudent.Visible = s == null;
+            bool allowed = Session.Can(Permission.StudentCard);
+            _studentFacts.Visible = s != null && allowed;
+            _lblNoStudent.Visible = !_studentFacts.Visible;
+            if (s != null && !allowed)
+            {
+                _lblNoStudent.Text = "The student's details are hidden.\n\n" +
+                                     "Ask the administrator for the Student Card permission to see them.";
+                return;
+            }
             if (s == null)
             {
                 _lblNoStudent.Text = _students.Count == 0 && _loaded.Count > 0
@@ -2464,7 +2496,7 @@ namespace NPIC_CARD_APP
                 target = names.FirstOrDefault(_settings.IsCardPrinter) ?? names.FirstOrDefault();
             }
             if (target != null) _cboPrinter.SelectedItem = target;
-            _cboPrinter.Enabled = _cboPrinter.Items.Count > 0;
+            ApplyPrintSetupPermission();   // the printer box: something to choose, and the Print Setup permission
             _loading = false;
 
             if ((_settings.PrinterName ?? "") != (target ?? ""))
@@ -2480,7 +2512,7 @@ namespace NPIC_CARD_APP
 
         private void OnPrinterChanged()
         {
-            if (_loading) return;
+            if (_loading || !Session.Can(Permission.PrintSetup)) return;   // the box is disabled without it anyway
             string name = _cboPrinter.SelectedItem as string;
             if (name == null || name == _settings.PrinterName) return;
 
@@ -3429,6 +3461,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void CopyCardImage(PreviewSide side, Student student = null)
         {
+            if (!Allow(Permission.CardPreview)) return;   // MainForm.Roles.cs
             Student s = student ?? CurrentStudent();
             if (s == null && side != PreviewSide.Back)
             {
@@ -3477,18 +3510,23 @@ namespace NPIC_CARD_APP
                 shown = tile == 0 ? PreviewSide.Front : PreviewSide.Back;
             }
             if (s == null && shown == PreviewSide.Front) return;   // nothing shown
+            bool images = Session.Can(Permission.CardPreview);     // Copy Card Image is a preview tool (MainForm.Roles.cs)
+            if (s == null && !images) return;                       // the back alone: nothing else to copy
 
             ContextMenuStrip menu = ThemedMenu.Create();
-            menu.Items.Add(ThemedMenu.Item(Lang.T(shown == PreviewSide.Front ? "Copy front image" : "Copy back image"),
-                () => CopyCardImage(shown, s)));
-            if (s != null)
-                menu.Items.Add(ThemedMenu.Item(Lang.T("Copy front + back image") + "\tCtrl+Alt+C", () => CopyCardImage(PreviewSide.Both, s)));
+            if (images)
+            {
+                menu.Items.Add(ThemedMenu.Item(Lang.T(shown == PreviewSide.Front ? "Copy front image" : "Copy back image"),
+                    () => CopyCardImage(shown, s)));
+                if (s != null)
+                    menu.Items.Add(ThemedMenu.Item(Lang.T("Copy front + back image") + "\tCtrl+Alt+C", () => CopyCardImage(PreviewSide.Both, s)));
+            }
             if (s != null)
             {
                 string id = (s.StudentId ?? "").Trim();
                 string name = (s.NameEn ?? "").Trim();
                 string phone = StudentGroupsForm.PhoneOf(s);
-                menu.Items.Add(new ToolStripSeparator());
+                if (images) menu.Items.Add(new ToolStripSeparator());
                 menu.Items.Add(id.Length > 0
                     ? ThemedMenu.Item(Lang.T("Copy NPIC-ID") + "\t" + id, () => CopyStudentText(s, "NPIC-ID", id))
                     : ThemedMenu.Item(Lang.T("Copy NPIC-ID") + "\t—", () => { }, false));   // greyed out: blank ID
@@ -3662,6 +3700,7 @@ namespace NPIC_CARD_APP
 
         private void ShowFullScreen(PreviewSide side)
         {
+            if (!Allow(Permission.CardPreview)) return;   // MainForm.Roles.cs
             List<Student> list = BrowseList();
             int index = Math.Max(0, list.IndexOf(_current));
             using (var form = new CardPreviewForm(list, index, _settings, side, _showGrid))
@@ -3675,6 +3714,7 @@ namespace NPIC_CARD_APP
         /// <summary>3D View: the current student's card as a real card that can be turned, flipped and zoomed.</summary>
         private void Show3DPreview()
         {
+            if (!Allow(Permission.CardPreview)) return;   // MainForm.Roles.cs
             List<Student> list = BrowseList();
             int index = Math.Max(0, list.IndexOf(_current));
             using (var form = new CardPreview3DForm(list, index, _settings))
@@ -3690,6 +3730,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void ShowDesignPreview()
         {
+            if (!Allow(Permission.CardPreview)) return;   // MainForm.Roles.cs
             try
             {
                 using (var form = new PdfExportForm(_settings, CurrentDesignName(), CurrentStudent(), SelectedStudents(), BrowseList()))
@@ -3828,6 +3869,7 @@ namespace NPIC_CARD_APP
 
         private void TestPrint()
         {
+            if (!Allow(Permission.PrintSetup)) return;   // MainForm.Roles.cs
             if (!EnsureCardPrinter()) return;
             SaveSettings(false);
             var printer = new CardPrinter(_settings);
@@ -3931,15 +3973,18 @@ namespace NPIC_CARD_APP
                     return;
                 }
             }
+            bool rfid = Session.Can(Permission.RfidTab);   // the RFID tab is the next step only for those who may use it
             SetStatus(historyError != null
                 ? string.Format("Missing history: {0} card(s) printed, but the print history could not be saved ({1}).", list.Count, historyError)
-                : string.Format("Done: {0} card(s), {1} side. Tap each card on the RFID reader to save its number.", list.Count, side));
+                : rfid ? string.Format("Done: {0} card(s), {1} side. Tap each card on the RFID reader to save its number.", list.Count, side)
+                       : string.Format("Done: {0} card(s), {1} side.", list.Count, side));
             UpdatePrintedStat();
             OfferTagsAfterPrint(list);
+            if (!rfid) return;
 
             // Next step: register the printed card's RFID chip. The selection is kept (the back side may be printed next);
             // the RFID tab saves the card for the current row.
-            _setupTabs.SelectedIndex = 2;
+            _setupTabs.SelectedIndex = RfidSetupTab;
             UpdateRfidPanel();
             _txtRfid.Focus();
         }
@@ -4155,9 +4200,13 @@ namespace NPIC_CARD_APP
             }
         }
 
-        /// <summary>Shows every card printed so far; double-clicking a row selects that student here.</summary>
+        /// <summary>
+        /// Shows every card printed so far; double-clicking a row selects that student here. Needs Print History: the menu, Ctrl+H,
+        /// the "printed today" link and the notifications all come here.
+        /// </summary>
         private void ShowPrintHistory()
         {
+            if (!Allow(Permission.PrintHistory)) return;   // MainForm.Roles.cs
             using (var form = new PrintHistoryForm(SelectStudentById, _settings))
             {
                 form.ShowDialog(this);
@@ -4627,7 +4676,11 @@ namespace NPIC_CARD_APP
             }
             if (view == MainView.Telegram && _telegramView == null)
             {
-                _telegramView = new TelegramReaderView(Telegram, _settings, () => SaveSettings(false), FindStudentByName) { Dock = DockStyle.Fill, Visible = false };
+                _telegramView = new TelegramReaderView(Telegram, _settings, () => SaveSettings(false), FindStudentByName)
+                {
+                    Dock = DockStyle.Fill, Visible = false,
+                    CanManage = Session.Can(Permission.Telegram)   // Connect, Bot Settings, Create Topic, Clear: bot managers only
+                };
                 _bodyHost.Controls.Add(_telegramView);
             }
             _bodyHost.SuspendLayout();
@@ -4699,9 +4752,13 @@ namespace NPIC_CARD_APP
                 form.ShowDialog(this);
         }
 
-        /// <summary>Photo + details gallery of the loaded students; the student chosen there is selected here.</summary>
+        /// <summary>
+        /// Photo + details gallery of the loaded students; the student chosen there is selected here. Needs Gallery: the menu,
+        /// Ctrl+G, View List, the students link under the greeting and the notifications all come here.
+        /// </summary>
         private void ShowGallery()
         {
+            if (!Allow(Permission.Gallery)) return;   // MainForm.Roles.cs
             Student current = CurrentStudent();
             // The rows selected here open already chosen in the Gallery, so a pick can be adjusted there and sent back
             List<string> selected = SelectedStudents().Select(s => s.StudentId ?? "").ToList();
@@ -4887,6 +4944,7 @@ namespace NPIC_CARD_APP
         /// <summary>Chooses where the RFID CSV file is kept. An existing RFID file is used as it is; otherwise the current one is copied there.</summary>
         private void ChangeRfidFile()
         {
+            if (!Allow(Permission.RfidTab)) return;   // MainForm.Roles.cs
             string current = RfidCardWriter.FilePath(_settings);
             string chosen;
             using (var dlg = new SaveFileDialog
@@ -4945,6 +5003,7 @@ namespace NPIC_CARD_APP
         private async void UploadRfid()
         {
             if (_rfidBusy) return;
+            if (!Allow(Permission.RfidTab)) return;   // MainForm.Roles.cs (the tab cannot be opened without it either)
 
             Student s = CurrentStudent();
             if (s == null)

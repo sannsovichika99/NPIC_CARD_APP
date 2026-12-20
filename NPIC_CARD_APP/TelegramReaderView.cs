@@ -33,6 +33,9 @@ namespace NPIC_CARD_APP
         private readonly Label _lblState, _lblDetail, _lblBot, _lblCount;
         private readonly ListView _list;
         private readonly PillButton _btnConnect;
+        /// <summary>Bot Settings…, Open Messages File, Connect, Create Topic…, Clear: shown only with <see cref="CanManage"/>.</summary>
+        private readonly List<Control> _manageButtons = new List<Control>();
+        private bool _canManage = true;
         private readonly Dictionary<string, ListViewItem> _rows = new Dictionary<string, ListViewItem>(StringComparer.Ordinal);
         private bool _busy;
 
@@ -125,6 +128,7 @@ namespace NPIC_CARD_APP
             actions.Controls.Add(btnHistory);
             actions.Controls.Add(btnFile);
             actions.Controls.Add(_btnConnect);
+            _manageButtons.AddRange(new Control[] { btnBot, btnFile, _btnConnect });
 
             var headerRow = new TableLayoutPanel
             {
@@ -229,6 +233,8 @@ namespace NPIC_CARD_APP
             _tip.SetTip(btnTopic, "The bot creates a forum topic in a group and posts the students of the selected messages whose card is printed");
             bar.Controls.Add(btnTopic, 6, 0);
             bar.Controls.Add(btnClear, 7, 0);
+            _manageButtons.Add(btnTopic);
+            _manageButtons.Add(btnClear);
             _txtSearch = new TextBox { Dock = DockStyle.Fill, Margin = new Padding(8, 7, 0, 0) };
             _txtSearch.HandleCreated += (s, e) => Lang.SetCueBanner(_txtSearch, "Search messages, groups, senders… (Ctrl+F)");
             _txtSearch.TextChanged += (s, e) => LoadMessages(false);
@@ -350,11 +356,28 @@ namespace NPIC_CARD_APP
             return false;
         }
 
+        /// <summary>
+        /// True (default) when the signed-in user may manage the bot (the Telegram Bot &amp; Corrections permission): Connect,
+        /// Bot Settings…, Open Messages File, Create Topic…, Clear and Delete. False: the reader only shows, searches and copies
+        /// messages; those buttons are hidden and their keys and menu items do nothing. Set again when the administrator
+        /// changes the permissions.
+        /// </summary>
+        public bool CanManage
+        {
+            get { return _canManage; }
+            set
+            {
+                _canManage = value;
+                foreach (Control c in _manageButtons) c.Visible = value;
+                RefreshState();
+            }
+        }
+
         // ===================== Connect / Disconnect =====================
 
         private async void ToggleConnect()
         {
-            if (_busy) return;
+            if (_busy || !_canManage) return;
             _busy = true;
             _btnConnect.Enabled = false;
             try
@@ -406,7 +429,9 @@ namespace NPIC_CARD_APP
             string detail = _reader.StatusDetail;
             Color color;
             string text = TelegramBotSettingsForm.StatusText(status, out color);
-            if (status == ReaderStatus.Disconnected)
+            if (status == ReaderStatus.Disconnected && !_canManage)
+                text = "● Disconnected — someone who manages the Telegram bot has to connect it";
+            else if (status == ReaderStatus.Disconnected)
                 text = string.IsNullOrEmpty(_settings.TelegramBotToken)
                     ? "● No bot set up yet — open Bot Settings… and paste its token"
                     : "● Disconnected — press Connect to read the groups";
@@ -430,6 +455,7 @@ namespace NPIC_CARD_APP
         /// <summary>Bot Settings…: the token, auto-connect and file of the bot (Settings &amp; Help → Telegram Bot…).</summary>
         private void ShowBotSettings()
         {
+            if (!_canManage) return;
             using (var form = new TelegramBotSettingsForm(_reader, _settings, _saveSettings)) form.ShowDialog(FindForm());
             if (!IsDisposed) RefreshState();
         }
@@ -862,6 +888,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void ClearMessages()
         {
+            if (!_canManage) return;
             string query = _txtSearch.Text.Trim();
             List<TelegramMessage> doomed = _reader.Store.Snapshot().Where(ForActiveBot).Where(m => Matches(m, query)).ToList();
             if (doomed.Count == 0)
@@ -882,6 +909,7 @@ namespace NPIC_CARD_APP
         /// <summary>Delete Message (right-click): deletes the selected messages from messages.json, after asking.</summary>
         private void DeleteSelected()
         {
+            if (!_canManage) return;
             List<TelegramMessage> picked = SelectedMessages();
             if (picked.Count == 0) return;
             string ask = picked.Count == 1
@@ -931,6 +959,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void CreateTopic()
         {
+            if (!_canManage) return;
             List<TelegramMessage> picked = _list.SelectedItems.Cast<ListViewItem>().OrderBy(i => i.Index)
                 .Select(i => (TelegramMessage)i.Tag).ToList();
             if (picked.Count == 0)
@@ -1275,18 +1304,22 @@ namespace NPIC_CARD_APP
             menu.Items.Add(ThemedMenu.Item(name != null ? Lang.F("Copy Name: {0}", name) : Lang.T("Copy Name (none found)"),
                 CopyName, name != null));
             menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Message"), CopySelected));
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(ThemedMenu.Item(Lang.T("Create Topic for Printed Students…"), CreateTopic));
-            menu.Items.Add(new ToolStripSeparator());
-            int selected = _list.SelectedItems.Count;
-            menu.Items.Add(ThemedMenu.Item((selected == 1 ? Lang.T("Delete Message")
-                : Lang.F("Delete {0} Messages", selected.ToString("N0"))) + "\tDel", DeleteSelected));
+            if (_canManage)   // posting and deleting manage the bot (Telegram Bot & Corrections permission)
+            {
+                menu.Items.Add(new ToolStripSeparator());
+                menu.Items.Add(ThemedMenu.Item(Lang.T("Create Topic for Printed Students…"), CreateTopic));
+                menu.Items.Add(new ToolStripSeparator());
+                int selected = _list.SelectedItems.Count;
+                menu.Items.Add(ThemedMenu.Item((selected == 1 ? Lang.T("Delete Message")
+                    : Lang.F("Delete {0} Messages", selected.ToString("N0"))) + "\tDel", DeleteSelected));
+            }
             menu.Closed += (s, e) => BeginInvoke((Action)menu.Dispose);
             menu.Show(_list, at);
         }
 
         private void OpenFile()
         {
+            if (!_canManage) return;
             string path = _reader.Store.FilePath;
             try
             {

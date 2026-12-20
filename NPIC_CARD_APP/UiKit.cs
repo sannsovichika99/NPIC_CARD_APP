@@ -795,6 +795,15 @@ namespace NPIC_CARD_APP
             Size = new Size(x + Track, H);
         }
 
+        /// <summary>Disabled (read-only, e.g. no Print Setup permission): greyed out, the choice still shown.</summary>
+        protected override void OnEnabledChanged(EventArgs e)
+        {
+            _hover = -1;
+            Cursor = Enabled ? Cursors.Hand : Cursors.Default;
+            Invalidate();
+            base.OnEnabledChanged(e);
+        }
+
         protected override void OnFontChanged(EventArgs e) { base.OnFontChanged(e); Relayout(); }
         protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
         protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
@@ -850,11 +859,11 @@ namespace NPIC_CARD_APP
                 {
                     using (GraphicsPath p = Theme.RoundRect(r, 6))
                     {
-                        using (var b = new SolidBrush(sel ? Theme.AccentSoft : Theme.SurfaceHover)) g.FillPath(b, p);
-                        if (sel) using (var pen = new Pen(Theme.AccentOutline)) g.DrawPath(pen, p);
+                        using (var b = new SolidBrush(sel && Enabled ? Theme.AccentSoft : Theme.SurfaceHover)) g.FillPath(b, p);
+                        if (sel) using (var pen = new Pen(Enabled ? Theme.AccentOutline : Theme.Border)) g.DrawPath(pen, p);
                     }
                 }
-                Color ink = sel ? Theme.Accent : Theme.TextSoft;
+                Color ink = !Enabled ? Theme.TextMuted : sel ? Theme.Accent : Theme.TextSoft;
                 if (DrawGlyph != null) DrawGlyph(g, i, r, ink);
                 else Theme.DrawText(g, _items[i], Font, ink, r, StringAlignment.Center);
             }
