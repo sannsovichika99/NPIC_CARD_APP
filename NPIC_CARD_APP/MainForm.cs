@@ -1547,16 +1547,19 @@ namespace NPIC_CARD_APP
                 Dock = DockStyle.Fill, AutoEllipsis = true, ForeColor = TextMuted, Font = CaptionFont,
                 TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(1, 0, 0, 0)
             };
-            var targetRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = new Padding(0) };
+            var targetRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Margin = new Padding(0) };
             targetRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            targetRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             targetRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             targetRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             targetRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             targetRow.Controls.Add(_lblRfidTarget, 0, 0);
             targetRow.Controls.Add(MakeButton("List…", PillKind.Ghost, (s, e) => ShowRfidList(),
                 "Every saved card number, and loaded students who have no card yet (Ctrl+Shift+R)"), 1, 0);
+            targetRow.Controls.Add(MakeButton("History…", PillKind.Ghost, (s, e) => ShowRfidHistory(),
+                "The cards the selected student had before: replaced, deleted, lost (no student selected: every student)"), 2, 0);
             targetRow.Controls.Add(MakeButton("Change…", PillKind.Ghost, (s, e) => ChangeRfidFile(),
-                "Choose where the RFID CSV file is kept, e.g. a shared network folder used by several PCs"), 2, 0);
+                "Choose where the RFID CSV file is kept, e.g. a shared network folder used by several PCs"), 3, 0);
 
             var body = new TableLayoutPanel { ColumnCount = 1, RowCount = 5, Margin = new Padding(0), BackColor = Surface, Font = SetupFont };
             body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
@@ -4881,6 +4884,15 @@ namespace NPIC_CARD_APP
             UpdateStudentInfo();   // the Student card's Tags
         }
 
+        /// <summary>RFID tab › History…: the card changes (replaced, deleted, lost) of the selected student, or of every student.</summary>
+        private void ShowRfidHistory()
+        {
+            if (!Allow(Permission.RfidTab)) return;   // MainForm.Roles.cs
+            Student s = CurrentStudent();
+            using (var form = new RfidHistoryForm(_settings, s == null ? null : s.StudentId, s == null ? null : s.NameEn))
+                form.ShowDialog(this);
+        }
+
         /// <summary>Chooses where the RFID CSV file is kept. An existing RFID file is used as it is; otherwise the current one is copied there.</summary>
         private void ChangeRfidFile()
         {
@@ -4916,6 +4928,9 @@ namespace NPIC_CARD_APP
                     int cards = RfidCardWriter.CheckFile(current);
                     Directory.CreateDirectory(Path.GetDirectoryName(chosen));
                     File.Copy(current, chosen);
+                    // The card history (old numbers of replaced cards) goes with it, unless the new place has its own.
+                    string history = RfidCardWriter.HistoryPath(current), newHistory = RfidCardWriter.HistoryPath(chosen);
+                    if (File.Exists(history) && !File.Exists(newHistory)) File.Copy(history, newHistory);
                     message = "The " + cards + " saved card(s) were copied to the new RFID file:\n" + chosen +
                               "\n\nThe old file is kept:\n" + current;
                 }
@@ -4981,17 +4996,37 @@ namespace NPIC_CARD_APP
                 string gen = _txtRfidGen.Text.Trim();
                 RfidSaveResult result = await RfidCardWriter.SaveAsync(_settings, s, uid, when, false, CancellationToken.None, gen);
 
+                // A card reported lost is not used again; an administrator may save it when it was marked lost by mistake.
+                bool allowLost = false;
+                if (result.Status == RfidSaveStatus.Lost)
+                {
+                    if (!RfidLostCard.AllowAnyway(this, Text, uid, result))
+                    {
+                        ShowRfidResult(Lang.T("Not saved:") + " " + RfidLostCard.Describe(uid, result), Danger);
+                        _txtRfid.SelectAll();
+                        return;
+                    }
+                    allowLost = true;
+                    result = await RfidCardWriter.SaveAsync(_settings, s, uid, when, false, CancellationToken.None, gen, null, true);
+                }
+
                 if (result.Status == RfidSaveStatus.NeedsReplace)
                 {
-                    if (AppDialog.Show(this,
-                            Describe(s) + " already has RFID card " + result.PreviousUid + ".\n\n" +
-                            "Replace it with " + uid + "? (e.g. the card was reprinted)",
-                            Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    // Lost, damaged, reprinted…: the reason goes to the card history with the old card number.
+                    RfidReplacement replacement = RfidReplaceDialog.Ask(this, Describe(s), result.PreviousUid, uid);
+                    if (replacement == null)
                     {
                         ShowRfidResult("Not saved — kept card " + result.PreviousUid + " for " + s.StudentId + ".", Warning);
                         return;
                     }
-                    result = await RfidCardWriter.SaveAsync(_settings, s, uid, when, true, CancellationToken.None, gen);
+                    result = await RfidCardWriter.SaveAsync(_settings, s, uid, when, true, CancellationToken.None, gen, replacement, allowLost);
+                }
+
+                if (result.Status == RfidSaveStatus.Lost)
+                {
+                    // Reported lost from another PC while the questions were open.
+                    ShowRfidResult(Lang.T("Not saved:") + " " + RfidLostCard.Describe(uid, result), Danger);
+                    return;
                 }
 
                 if (result.Status == RfidSaveStatus.InUse)

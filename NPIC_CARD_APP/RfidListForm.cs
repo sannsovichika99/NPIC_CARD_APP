@@ -214,6 +214,10 @@ namespace NPIC_CARD_APP
             toolbar.Controls.Add(_btnCopyRow);
             toolbar.Controls.Add(_btnDelete);
             toolbar.Controls.Add(_btnExport);
+            Button btnLost = ModalUi.ToolButton("Export Lost Cards…", (s, e) => LostCardsExport.Run(this, _settings));
+            toolbar.Controls.Add(btnLost);
+            Button btnHistory = ModalUi.ToolButton("Card History…", (s, e) => ShowHistory());
+            toolbar.Controls.Add(btnHistory);
             toolbar.Controls.Add(ModalUi.ToolButton("Open in Excel", (s, e) => OpenFile()));
             toolbar.Controls.Add(ModalUi.ToolButton("Open Folder", (s, e) => OpenFolder()));
 
@@ -295,8 +299,11 @@ namespace NPIC_CARD_APP
             _btnCopy.Visible = Session.Can(Permission.CopyRfid);   // Copy RFID (MainForm.Roles.cs)
             tip.SetTip(_btnCopyRow, "Copy the register row of the selected cards, one line per card, to paste in the sheet (Ctrl+Shift+C).\n" +
                                     "Students not in the loaded list get only their ID, names and gen_no.");
-            tip.SetTip(_btnDelete, "Remove the selected cards from the RFID file (Del) — e.g. a lost card. Tap a new card on the RFID tab.");
+            tip.SetTip(_btnDelete, "Remove the selected cards from the RFID file (Del), with the reason. The card numbers are kept in the card history; " +
+                                   "lost cards are blocked.");
             tip.SetTip(_btnExport, "Save the rows shown now as a CSV file for Excel");
+            tip.SetTip(btnLost, LostCardsExport.MenuTip + " (.xlsx or .csv)");
+            tip.SetTip(btnHistory, "The cards the selected student had before: replaced, deleted, lost. With no row selected: every student.");
         }
 
         protected override void OnShown(EventArgs e)
@@ -815,16 +822,38 @@ namespace NPIC_CARD_APP
             try
             {
                 RfidSaveResult result = await RfidCardWriter.SaveAsync(_settings, s, uid, printed, false, CancellationToken.None);
+
+                // A card reported lost is not used again; an administrator may save it when it was marked lost by mistake.
+                bool allowLost = false;
+                if (result.Status == RfidSaveStatus.Lost)
+                {
+                    if (!RfidLostCard.AllowAnyway(this, Text, uid, result))
+                    {
+                        ShowScanResult(Lang.T("Not saved:") + " " + RfidLostCard.Describe(uid, result), Theme.Danger);
+                        return;
+                    }
+                    allowLost = true;
+                    result = await RfidCardWriter.SaveAsync(_settings, s, uid, printed, false, CancellationToken.None, allowLost: true);
+                }
+
                 if (result.Status == RfidSaveStatus.NeedsReplace)
                 {
                     // Saved from another PC since this window read the file.
-                    if (AppDialog.Show(this, Lang.F("{0} already has RFID card {1}.\n\nReplace it with {2}?", who, result.PreviousUid, uid),
-                            Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    // Lost, damaged, reprinted…: the reason goes to the card history with the old card number.
+                    RfidReplacement replacement = RfidReplaceDialog.Ask(this, who, result.PreviousUid, uid);
+                    if (replacement == null)
                     {
                         ShowScanResult(Lang.F("Not saved: kept card {0} for {1}.", result.PreviousUid, id), Theme.Warning);
                         return;
                     }
-                    result = await RfidCardWriter.SaveAsync(_settings, s, uid, printed, true, CancellationToken.None);
+                    result = await RfidCardWriter.SaveAsync(_settings, s, uid, printed, true, CancellationToken.None,
+                        replacement: replacement, allowLost: allowLost);
+                }
+                if (result.Status == RfidSaveStatus.Lost)
+                {
+                    // Reported lost from another PC while the questions were open.
+                    ShowScanResult(Lang.T("Not saved:") + " " + RfidLostCard.Describe(uid, result), Theme.Danger);
+                    return;
                 }
                 if (result.Status == RfidSaveStatus.InUse)
                 {
@@ -1008,6 +1037,16 @@ namespace NPIC_CARD_APP
                 Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
+        /// <summary>Card History…: the card changes of the selected student (a saved card or a student without one), else of everyone.</summary>
+        private void ShowHistory()
+        {
+            object tag = _grid.SelectedRows.Count == 1 ? _grid.SelectedRows[0].Tag : null;
+            string id = tag is RfidRecord ? ((RfidRecord)tag).StudentId : tag is Student ? ((Student)tag).StudentId : null;
+            string name = tag is RfidRecord ? ((RfidRecord)tag).NameEn : tag is Student ? ((Student)tag).NameEn : null;
+            using (var form = new RfidHistoryForm(_settings, id, name))
+                form.ShowDialog(this);
+        }
+
         private List<RfidRecord> SelectedRecords()
         {
             return _grid.SelectedRows.Cast<DataGridViewRow>().OrderBy(r => r.Index)
@@ -1070,19 +1109,22 @@ namespace NPIC_CARD_APP
             if (selected.Count == 0) return;
 
             string question = selected.Count == 1
-                ? "Delete the RFID card of " + selected[0].StudentId + " (" + selected[0].RfidUid + ")?"
-                : "Delete the RFID cards of " + selected.Count + " students?";
-            if (AppDialog.Show(this, question + "\n\nThe card number(s) are removed from the RFID file. " +
-                    "A backup of the file is kept as " + Path.GetFileName(_path) + ".bak.",
-                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
-                return;
+                ? Lang.F("Delete the RFID card of {0} ({1})?", selected[0].StudentId, selected[0].RfidUid)
+                : Lang.F("Delete the RFID cards of {0} students?", selected.Count);
+            // Why (lost, damaged, the student left…): written to the card history with each card number; Lost blocks the cards.
+            RfidReplacement reason = RfidReplaceDialog.AskDelete(this, question, selected.Count);
+            if (reason == null) return;
 
             _busy = true;
             UseWaitCursor = true;
             UpdateButtons();
             try
             {
-                await RfidCardWriter.DeleteAsync(_path, selected.Select(r => r.StudentId).ToList(), CancellationToken.None);
+                int removed = await RfidCardWriter.DeleteAsync(_path, selected.Select(r => r.StudentId).ToList(), reason, CancellationToken.None);
+                if (!IsDisposed)
+                    ShowScanResult(Lang.F("{0} card(s) deleted and kept in the card history.", removed) +
+                                   (reason.Reason == RfidReplacement.Lost ? "  " + Lang.T("They are blocked as lost.") : ""),
+                                   Theme.Success);
             }
             catch (Exception ex)
             {

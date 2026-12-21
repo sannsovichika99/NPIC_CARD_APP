@@ -1194,6 +1194,9 @@ namespace NPIC_CARD_APP
             if (Session.Can(Permission.ExportStudents))   // the students themselves: Export Student List (MainForm.Roles.cs)
                 menu.Items.Add(ExportItem(icons, StudentFileKind.Excel.Glyph, "Student list with RFID (.xlsx)…", "Ctrl+Shift+H",
                     "Save the students shown (RFID, NPIC-ID, names, gender, date of birth, start date, end date) as an Excel workbook (Ctrl+Shift+H)", ExportStudents));
+            if (Session.Can(Permission.ExportStudents))
+                menu.Items.Add(ExportItem(icons, Theme.IcoWarning, LostCardsExport.MenuText, null, LostCardsExport.MenuTip,
+                    () => { if (PermissionPrompt.Allow(FindForm(), Permission.ExportStudents)) LostCardsExport.Run(this, _settings); }));
             menu.Closed += (s, e) =>
             {
                 if (e.CloseReason == ToolStripDropDownCloseReason.AppClicked) _exportClosedAt = DateTime.Now;

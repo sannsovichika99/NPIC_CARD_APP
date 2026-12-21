@@ -212,6 +212,12 @@
     <Compile Include="ChangePasswordForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="RfidReplaceDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="RfidHistoryForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="PhotoFolderForm.cs">
       <SubType>Form</SubType>
     </Compile>

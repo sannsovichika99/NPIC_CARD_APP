@@ -121,8 +121,9 @@ namespace NPIC_CARD_APP
                 "កាតដែលបានរក្សាទុក = រាល់លេខកាតក្នុងឯកសារ RFID។\n" +
                 "និស្សិតដែលបានផ្ទុក តែគ្មានកាត = និស្សិតក្នុងបញ្ជីមេ ដែលកាតរបស់ពួកគេមិនទាន់បានប៉ះ។");
             A("Copy the card numbers of the selected rows (Ctrl+C)", "ចម្លងលេខកាតនៃជួរដែលបានជ្រើស (Ctrl+C)");
-            A("Remove the selected cards from the RFID file (Del) — e.g. a lost card. Tap a new card on the RFID tab.",
-                "ដកកាតដែលបានជ្រើសចេញពីឯកសារ RFID (Del) — ឧ. កាតបាត់។ ប៉ះកាតថ្មីនៅផ្ទាំង RFID។");
+            A("Remove the selected cards from the RFID file (Del), with the reason. The card numbers are kept in the card history; " +
+              "lost cards are blocked.",
+                "ដកកាតដែលបានជ្រើសចេញពីឯកសារ RFID (Del) ជាមួយមូលហេតុ។ លេខកាតត្រូវបានរក្សាទុកក្នុងប្រវត្តិកាត ហើយកាតដែលបាត់ត្រូវបានបិទ។");
             A("Could not read the RFID file:", "មិនអាចអានឯកសារ RFID បានទេ៖");
             A("No student list loaded", "មិនទាន់ផ្ទុកបញ្ជីនិស្សិត");
             A("{0} of {1} loaded students have a card", "និស្សិត {0} ក្នុងចំណោម {1} ដែលបានផ្ទុក មានកាត");
@@ -198,6 +199,109 @@ namespace NPIC_CARD_APP
             A("Not saved: card {0} for {1}.", "មិនបានរក្សាទុក៖ កាត {0} សម្រាប់ {1}។");
             A("{0} already has RFID card {1}.\n\nReplace it with {2}?", "{0} មានកាត RFID {1} រួចហើយ។\n\nជំនួសវាដោយ {2}?");
             A("Not saved: kept card {0} for {1}.", "មិនបានរក្សាទុក៖ រក្សាកាត {0} សម្រាប់ {1}។");
+
+            // ---- Replace RFID Card (reason for the card history) ----
+            A("Replace RFID Card", "ជំនួសកាត RFID");
+            A("Replace it with {0}? The old card number is kept in the card history.",
+                "ជំនួសវាដោយ {0}? លេខកាតចាស់ត្រូវបានរក្សាទុកក្នុងប្រវត្តិកាត។");
+            A("Why is the card replaced?", "ហេតុអ្វីបានជាជំនួសកាត?");
+            A("Lost (the card is blocked from now on)", "បាត់ (កាតត្រូវបានបិទចាប់ពីពេលនេះ)");
+            A("Damaged", "ខូច");
+            A("Reprinted (new design or misprint)", "បោះពុម្ពឡើងវិញ (ម៉ូដថ្មី ឬបោះពុម្ពខុស)");
+            A("Correction (the wrong card was saved)", "កែតម្រូវ (បានរក្សាទុកកាតខុស)");
+            A("Other (write a note)", "ផ្សេងៗ (សរសេរកំណត់ចំណាំ)");
+            A("Note (optional), e.g. receipt number", "កំណត់ចំណាំ (មិនចាំបាច់) ឧ. លេខបង្កាន់ដៃ");
+            A("Replace Card", "ជំនួសកាត");
+            A("Keep Old Card", "រក្សាកាតចាស់");
+            A("Choose a reason.", "សូមជ្រើសមូលហេតុ។");
+            A("Write a note that says why.", "សូមសរសេរកំណត់ចំណាំអំពីមូលហេតុ។");
+
+            // ---- RFID Card History ----
+            A("RFID Card History", "ប្រវត្តិកាត RFID");
+            A("History…", "ប្រវត្តិ…");
+            A("Card History…", "ប្រវត្តិកាត…");
+            A("The cards the selected student had before: replaced, deleted, lost (no student selected: every student)",
+                "កាតដែលនិស្សិតដែលបានជ្រើសធ្លាប់មាន៖ បានជំនួស បានលុប បាត់ (មិនបានជ្រើសនិស្សិត៖ និស្សិតទាំងអស់)");
+            A("The cards the selected student had before: replaced, deleted, lost. With no row selected: every student.",
+                "កាតដែលនិស្សិតដែលបានជ្រើសធ្លាប់មាន៖ បានជំនួស បានលុប បាត់។ មិនបានជ្រើសជួរ៖ និស្សិតទាំងអស់។");
+            A("Search ID, name, card number, reason… (Ctrl+F)", "ស្វែងរក ID ឈ្មោះ លេខកាត មូលហេតុ… (Ctrl+F)");
+            A("Show All Students", "បង្ហាញនិស្សិតទាំងអស់");
+            A("Show the card changes of every student (double-click a row to see one student again)",
+                "បង្ហាញការផ្លាស់ប្ដូរកាតរបស់និស្សិតទាំងអស់ (ចុចពីរដងលើជួរ ដើម្បីមើលនិស្សិតម្នាក់ម្ដងទៀត)");
+            A("Every student", "និស្សិតទាំងអស់");
+            A("When", "ពេលវេលា");
+            A("Change", "ការផ្លាស់ប្ដូរ");
+            A("Old card", "កាតចាស់");
+            A("New card", "កាតថ្មី");
+            A("Reason", "មូលហេតុ");
+            A("Replaced", "បានជំនួស");
+            A("Deleted", "បានលុប");
+            A("Saved again", "បានរក្សាទុកម្ដងទៀត");
+            A("Lost", "បាត់");
+            A("Lost · blocked", "បាត់ · ត្រូវបានបិទ");
+            A("Reprinted", "បោះពុម្ពឡើងវិញ");
+            A("Correction", "កែតម្រូវ");
+            A("Left or graduated", "បានឈប់ ឬបញ្ចប់ការសិក្សា");
+            A("Unblocked by an administrator", "បានបើកវិញដោយអ្នកគ្រប់គ្រង");
+            A("No card change matches “{0}”.", "គ្មានការផ្លាស់ប្ដូរកាតណាត្រូវនឹង “{0}” ទេ។");
+            A("No card change has been recorded for {0}.", "មិនទាន់មានការផ្លាស់ប្ដូរកាតណាត្រូវបានកត់ត្រាសម្រាប់ {0} ទេ។");
+            A("No card change has been recorded yet.", "មិនទាន់មានការផ្លាស់ប្ដូរកាតណាត្រូវបានកត់ត្រាទេ។");
+            A("Changes are recorded when a card is replaced or deleted.", "ការផ្លាស់ប្ដូរត្រូវបានកត់ត្រា នៅពេលកាតត្រូវបានជំនួស ឬលុប។");
+            A("Card now: {0}", "កាតបច្ចុប្បន្ន៖ {0}");
+            A("none", "គ្មាន");
+            A("{0} change(s)", "ការផ្លាស់ប្ដូរ {0}");
+            A("{0} card(s) lost, {1} still blocked", "កាតបាត់ {0} នៅតែបិទ {1}");
+            A("{0} card(s) blocked as lost", "កាត {0} ត្រូវបានបិទថាបាត់");
+            A("Double-click a row to see that student only.", "ចុចពីរដងលើជួរ ដើម្បីមើលតែនិស្សិតនោះ។");
+            A("No card change has been recorded yet, so the history file does not exist:",
+                "មិនទាន់មានការផ្លាស់ប្ដូរកាតណាត្រូវបានកត់ត្រាទេ ដូច្នេះឯកសារប្រវត្តិមិនទាន់មាន៖");
+            A("Close the history file in Excel before replacing or deleting a card: Excel locks it, so cards cannot be replaced or deleted while it is open.",
+                "សូមបិទឯកសារប្រវត្តិក្នុង Excel មុនពេលជំនួស ឬលុបកាត៖ Excel ចាក់សោវា ដូច្នេះមិនអាចជំនួស ឬលុបកាតបានទេ ពេលវាកំពុងបើក។");
+
+            // ---- Delete RFID Card (reason for the card history) ----
+            A("Delete RFID Card", "លុបកាត RFID");
+            A("Delete RFID Cards", "លុបកាត RFID");
+            A("{0} card(s) selected", "បានជ្រើសកាត {0}");
+            A("The card numbers are removed from the RFID file and kept in the card history.",
+                "លេខកាតត្រូវបានដកចេញពីឯកសារ RFID ហើយរក្សាទុកក្នុងប្រវត្តិកាត។");
+            A("Why is the card deleted?", "ហេតុអ្វីបានជាលុបកាត?");
+            A("Why are the cards deleted?", "ហេតុអ្វីបានជាលុបកាតទាំងនេះ?");
+            A("The student left or graduated", "និស្សិតបានឈប់ ឬបញ្ចប់ការសិក្សា");
+            A("Delete Card", "លុបកាត");
+            A("Delete Cards", "លុបកាត");
+            A("{0} card(s) deleted and kept in the card history.", "បានលុបកាត {0} ហើយរក្សាទុកក្នុងប្រវត្តិកាត។");
+            A("They are blocked as lost.", "កាតទាំងនេះត្រូវបានបិទថាបាត់។");
+
+            // ---- Lost cards are blocked ----
+            A("RFID card {0} was reported lost by {1} on {2}.", "កាត RFID {0} ត្រូវបានរាយការណ៍ថាបាត់ដោយ {1} នៅ {2}។");
+            A("A lost card cannot be saved for any student: give the student a new card.",
+                "កាតដែលបាត់មិនអាចរក្សាទុកសម្រាប់និស្សិតណាម្នាក់បានទេ៖ សូមផ្ដល់កាតថ្មីដល់និស្សិត។");
+            A("If the card was marked lost by mistake, ask an administrator to save it.",
+                "ប្រសិនបើកាតត្រូវបានកត់ថាបាត់ដោយច្រឡំ សូមស្នើអ្នកគ្រប់គ្រងឱ្យរក្សាទុកវា។");
+            A("A lost card should not be used again: whoever found it could use it.",
+                "កាតដែលបាត់មិនគួរប្រើម្ដងទៀតទេ៖ អ្នកដែលរើសបានអាចប្រើវាបាន។");
+            A("Save it anyway? Only do this if the card was marked lost by mistake.",
+                "នៅតែរក្សាទុកឬ? ធ្វើបែបនេះតែក្នុងករណីកាតត្រូវបានកត់ថាបាត់ដោយច្រឡំប៉ុណ្ណោះ។");
+
+            // ---- Export Lost Cards (for the gate system) ----
+            A("Export Lost Cards…", "នាំចេញកាតដែលបាត់…");
+            A("Export Lost Cards", "នាំចេញកាតដែលបាត់");
+            A("Lost cards for the gate (.xlsx / .csv)…", "កាតដែលបាត់សម្រាប់ទ្វារ (.xlsx / .csv)…");
+            A("Save the RFID cards reported lost, so the gate and attendance systems can block them",
+                "រក្សាទុកកាត RFID ដែលត្រូវបានរាយការណ៍ថាបាត់ ដើម្បីឱ្យប្រព័ន្ធទ្វារ និងវត្តមានអាចបិទវាបាន");
+            A("Save the RFID cards reported lost, so the gate and attendance systems can block them (.xlsx or .csv)",
+                "រក្សាទុកកាត RFID ដែលត្រូវបានរាយការណ៍ថាបាត់ ដើម្បីឱ្យប្រព័ន្ធទ្វារ និងវត្តមានអាចបិទវាបាន (.xlsx ឬ .csv)");
+            A("Export lost RFID cards", "នាំចេញកាត RFID ដែលបាត់");
+            A("Could not read the RFID card history file:", "មិនអាចអានឯកសារប្រវត្តិកាត RFID បានទេ៖");
+            A("No RFID card has been reported lost, so there is nothing to export.",
+                "មិនទាន់មានកាត RFID ណាត្រូវបានរាយការណ៍ថាបាត់ទេ ដូច្នេះគ្មានអ្វីត្រូវនាំចេញទេ។");
+            A("A card is reported lost when it is replaced with the reason Lost.",
+                "កាតត្រូវបានរាយការណ៍ថាបាត់ នៅពេលវាត្រូវបានជំនួសដោយមូលហេតុ «បាត់»។");
+            A("That is the RFID file or its card history. Choose another file name for the export.",
+                "នោះជាឯកសារ RFID ឬប្រវត្តិកាតរបស់វា។ សូមជ្រើសឈ្មោះឯកសារផ្សេងសម្រាប់ការនាំចេញ។");
+            A("{0} lost card(s) are saved to:\n{1}", "កាតដែលបាត់ {0} ត្រូវបានរក្សាទុកទៅ៖\n{1}");
+            A("Import this list into the gate system so these cards stop working there too.",
+                "សូមនាំចូលបញ្ជីនេះទៅប្រព័ន្ធទ្វារ ដើម្បីឱ្យកាតទាំងនេះឈប់ដំណើរការនៅទីនោះដែរ។");
             A("Not saved: card {0} belongs to student {1}.", "មិនបានរក្សាទុក៖ កាត {0} ជារបស់និស្សិត {1}។");
             A("RFID card {0} is already saved for student {1}.\n\nNothing was changed.",
                 "កាត RFID {0} បានរក្សាទុកសម្រាប់និស្សិត {1} រួចហើយ។\n\nគ្មានអ្វីត្រូវបានផ្លាស់ប្ដូរទេ។");

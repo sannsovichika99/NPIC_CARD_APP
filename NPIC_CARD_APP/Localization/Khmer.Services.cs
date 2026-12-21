@@ -105,6 +105,10 @@ namespace NPIC_CARD_APP
                 "ឯកសារ RFID កំពុងបើកក្នុងកម្មវិធីផ្សេង (Excel?) ដូច្នេះមិនអាចផ្លាស់ប្ដូរវាបានទេ។");
             A("Close the file, then try again.", "សូមបិទឯកសារ រួចព្យាយាមម្ដងទៀត។");
             A("Windows does not allow this app to write the RFID file:", "Windows មិនអនុញ្ញាតឱ្យកម្មវិធីនេះសរសេរឯកសារ RFID ទេ៖");
+            A("The RFID card history file is open in another program (Excel?), so the card cannot be replaced or deleted.",
+                "ឯកសារប្រវត្តិកាត RFID កំពុងបើកក្នុងកម្មវិធីផ្សេង (Excel?) ដូច្នេះមិនអាចជំនួស ឬលុបកាតបានទេ។");
+            A("Windows does not allow this app to write the RFID card history file:",
+                "Windows មិនអនុញ្ញាតឱ្យកម្មវិធីនេះសរសេរឯកសារប្រវត្តិកាត RFID ទេ៖");
             A("Choose another location with 'Change…' on the RFID tab, or check that the file is not read-only.",
                 "ជ្រើសទីតាំងផ្សេងដោយ 'ផ្លាស់ប្ដូរ…' នៅផ្ទាំង RFID ឬពិនិត្យថាឯកសារមិនមែនសម្រាប់អានតែប៉ុណ្ណោះ។");
             A("The folder of the RFID file was not found:", "រកមិនឃើញថតនៃឯកសារ RFID ទេ៖");

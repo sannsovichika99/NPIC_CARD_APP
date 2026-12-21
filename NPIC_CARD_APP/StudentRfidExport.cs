@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Security;
 using System.Windows.Forms;
 using System.Xml;
@@ -183,17 +184,126 @@ namespace NPIC_CARD_APP
             return end.HasValue ? AppDate.Format(end.Value) : (s.ValidUntil ?? "").Trim();
         }
 
-        private static bool IsFileError(Exception ex)
+        internal static bool IsFileError(Exception ex)
         {
             return ex is IOException || ex is UnauthorizedAccessException || ex is SecurityException ||
                    ex is ArgumentException || ex is NotSupportedException;
         }
 
-        private static string FirstLine(string text)
+        internal static string FirstLine(string text)
         {
             text = (text ?? "").Trim();
             int cut = text.IndexOfAny(new[] { '\r', '\n' });
             return cut < 0 ? text : text.Substring(0, cut).Trim();
+        }
+    }
+
+    /// <summary>
+    /// Export Lost Cards… (RFID Cards window; Export menu of the Student List and the Student Dashboard): the RFID cards that
+    /// are blocked because they were reported lost (<see cref="RfidCardWriter.LoadLostCards"/>), for the gate and attendance
+    /// systems to block too. An .xlsx workbook (sheet "LostCards") or a UTF-8 CSV file, chosen by the file type; the header is
+    /// always in English and the card number is the first column, as in the Student list with RFID export:
+    /// RFID, NPIC-ID, Name(Khmer), Name(English), LostAt (yyyy-MM-dd HH:mm:ss), NewRFID (the card the student got instead),
+    /// Note, ReportedBy. A card an administrator saved again is no longer in the list.
+    /// </summary>
+    internal static class LostCardsExport
+    {
+        public const string MenuText = "Lost cards for the gate (.xlsx / .csv)…";
+        public const string MenuTip = "Save the RFID cards reported lost, so the gate and attendance systems can block them";
+
+        private static readonly string[] Header =
+            { "RFID", "NPIC-ID", "Name(Khmer)", "Name(English)", "LostAt", "NewRFID", "Note", "ReportedBy" };
+
+        public static void Run(Control owner, AppSettings settings)
+        {
+            Form form = owner.FindForm() ?? owner as Form;
+            string caption = Lang.T("Export Lost Cards");
+            string rfidPath = RfidCardWriter.FilePath(settings);
+            string historyPath = RfidCardWriter.HistoryPath(rfidPath);
+
+            List<LostCardRecord> cards;
+            try { cards = RfidCardWriter.LoadLostCards(rfidPath); }
+            catch (Exception ex) when (StudentRfidExport.IsFileError(ex))
+            {
+                AppDialog.Show(form, Lang.T("Could not read the RFID card history file:") + "\n" + historyPath + "\n\n" + ex.Message,
+                    caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (cards.Count == 0)
+            {
+                AppDialog.Show(form, Lang.T("No RFID card has been reported lost, so there is nothing to export.") + "\n\n" +
+                    Lang.T("A card is reported lost when it is replaced with the reason Lost."),
+                    caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            string path;
+            using (var dlg = new SaveFileDialog
+            {
+                Filter = Lang.T("Excel workbook (*.xlsx)") + "|*.xlsx|CSV UTF-8 (*.csv)|*.csv",
+                Title = Lang.T("Export lost RFID cards"),
+                FileName = "lost-cards-" + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".xlsx",
+                OverwritePrompt = true
+            })
+            {
+                if (dlg.ShowDialog(form) != DialogResult.OK) return;
+                path = dlg.FileName;
+            }
+            if (SamePath(path, rfidPath) || SamePath(path, historyPath))
+            {
+                AppDialog.Show(form, Lang.T("That is the RFID file or its card history. Choose another file name for the export."),
+                    caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            // Every value as text: card numbers and NPIC-IDs keep their leading zeros.
+            var rows = cards.Select(c => (IList<string>)new List<string>
+            {
+                c.RfidUid ?? "", c.StudentId ?? "", c.NameKh ?? "", c.NameEn ?? "", c.LostAt ?? "", c.ReplacedBy ?? "",
+                c.Note ?? "", c.ReportedBy ?? ""
+            }).ToList();
+
+            Cursor old = owner.Cursor;
+            try
+            {
+                owner.Cursor = Cursors.WaitCursor;
+                if (string.Equals(Path.GetExtension(path), ".csv", StringComparison.OrdinalIgnoreCase))
+                {
+                    PrintHistory.WriteCsv(path, Header, rows);
+                }
+                else
+                {
+                    var sheet = new ReportSheet { Name = "LostCards", AutoFilter = true };
+                    sheet.Header.AddRange(Header);
+                    sheet.Widths.AddRange(new double[] { 16, 14, 28, 28, 20, 16, 30, 16 });
+                    foreach (IList<string> row in rows) sheet.Add(row.Cast<object>().ToArray());
+                    ReportExcelWriter.Write(path, new List<ReportSheet> { sheet });
+                }
+            }
+            catch (Exception ex) when (StudentRfidExport.IsFileError(ex))
+            {
+                AppDialog.Show(form, Lang.F("Could not save the file:\n\n{0}\n\nIf the file is open in Excel, close it and try again.", ex.Message),
+                    caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            finally { owner.Cursor = old; }
+
+            string message = Lang.F("{0} lost card(s) are saved to:\n{1}", cards.Count, path) + "\n\n" +
+                             Lang.T("Import this list into the gate system so these cards stop working there too.");
+            if (AppDialog.Show(form, message + "\n\n" + Lang.T("Open it now?"), caption,
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
+            try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || StudentRfidExport.IsFileError(ex))
+            {
+                AppDialog.Show(form, Lang.T("Could not open the file:") + " " + StudentRfidExport.FirstLine(ex.Message), caption,
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
+
+        private static bool SamePath(string a, string b)
+        {
+            try { return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }
+            catch (Exception ex) when (StudentRfidExport.IsFileError(ex)) { return false; }
         }
     }
 }

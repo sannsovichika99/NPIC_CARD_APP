@@ -256,6 +256,10 @@ namespace NPIC_CARD_APP.Services
             }
             if (!string.IsNullOrEmpty(src.RfidFile) && SafeFileExists(src.RfidFile) && !IsUnder(src.RfidFile, data))
                 items.Add(new Item(src.RfidFile, RfidPrefix + Path.GetFileName(src.RfidFile)));
+            // The card history beside it (old numbers of replaced cards).
+            string rfidHistory = string.IsNullOrEmpty(src.RfidFile) ? null : RfidCardWriter.HistoryPath(src.RfidFile);
+            if (rfidHistory != null && SafeFileExists(rfidHistory) && !IsUnder(rfidHistory, data))
+                items.Add(new Item(rfidHistory, RfidPrefix + Path.GetFileName(rfidHistory)));
 
             // ---- Write: to a .partial file first, so a stopped backup never looks like a good one ----
             string final = UniqueName(kind);
@@ -450,7 +454,13 @@ namespace NPIC_CARD_APP.Services
                         foreach (ZipArchiveEntry e in excel) put(e, SafeTarget(folder, e.FullName.Substring(ExcelPrefix.Length), result));
                     }
 
-                    ZipArchiveEntry rfid = Under(entries, RfidPrefix).FirstOrDefault();
+                    // rfid/ holds the RFID file and, in newer backups, its card history (named after it: …-history.csv).
+                    List<ZipArchiveEntry> rfidEntries = Under(entries, RfidPrefix).ToList();
+                    string historyName = string.IsNullOrEmpty(info.RfidFile) ? null : Path.GetFileName(RfidCardWriter.HistoryPath(info.RfidFile));
+                    Func<ZipArchiveEntry, bool> isHistory = e =>
+                        historyName != null && string.Equals(e.Name, historyName, StringComparison.OrdinalIgnoreCase);
+                    ZipArchiveEntry rfid = rfidEntries.FirstOrDefault(e => !isHistory(e));
+                    ZipArchiveEntry rfidHistory = rfidEntries.FirstOrDefault(isHistory);
                     if (rfid != null)
                     {
                         string target = RfidCardWriter.FilePath(restored);
@@ -463,6 +473,7 @@ namespace NPIC_CARD_APP.Services
                             changed = true;
                         }
                         put(rfid, target);
+                        if (rfidHistory != null) put(rfidHistory, RfidCardWriter.HistoryPath(target));
                     }
 
                     if (changed) restored.Save();

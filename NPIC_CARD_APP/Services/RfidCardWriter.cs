@@ -24,7 +24,12 @@ namespace NPIC_CARD_APP.Services
         /// <summary>The student already has another UID; nothing saved. Call again with replace = true.</summary>
         NeedsReplace,
         /// <summary>The UID belongs to another student; nothing saved.</summary>
-        InUse
+        InUse,
+        /// <summary>
+        /// The card was reported lost (card history, reason Lost) and must not be used again; nothing saved.
+        /// Only call again with allowLost = true when an administrator confirms the card was marked lost by mistake.
+        /// </summary>
+        Lost
     }
 
     public class RfidSaveResult
@@ -32,8 +37,78 @@ namespace NPIC_CARD_APP.Services
         public RfidSaveStatus Status { get; set; }
         /// <summary>The student's UID before this save (NeedsReplace / Updated).</summary>
         public string PreviousUid { get; set; }
-        /// <summary>The student who already owns the UID (InUse).</summary>
+        /// <summary>The student who already owns the UID (InUse), or who lost the card (Lost).</summary>
         public string OtherStudentId { get; set; }
+        /// <summary>Lost: the English name of the student who lost the card, and when it was reported ("" when unknown).</summary>
+        public string LostByName { get; set; }
+        public string LostAt { get; set; }
+    }
+
+    /// <summary>
+    /// Why a student's saved card is replaced by another one, or deleted. Written, with the old (and new) card number, to the
+    /// card history file (see <see cref="RfidCardWriter.HistoryPath"/>).
+    /// </summary>
+    public sealed class RfidReplacement
+    {
+        public const string Lost = "Lost", Damaged = "Damaged", Reprint = "Reprint", Correction = "Correction", Other = "Other";
+        /// <summary>Delete only: the student left or graduated, so the card is no longer needed.</summary>
+        public const string Left = "Left";
+
+        /// <summary>The reasons, in the order the Replace RFID Card dialog lists them. Saved in English, whatever the app's language.</summary>
+        public static readonly string[] Reasons = { Lost, Damaged, Reprint, Correction, Other };
+
+        /// <summary>The reasons the Delete RFID Card dialog lists, in that order.</summary>
+        public static readonly string[] DeleteReasons = { Lost, Damaged, Left, Correction, Other };
+
+        /// <summary>
+        /// Not a choice in the dialog: the history row written when an administrator saves a card that was reported lost
+        /// (it was marked lost by mistake). From then on the card is no longer blocked.
+        /// </summary>
+        public const string Unblocked = "Unblocked";
+
+        /// <summary>One of <see cref="Reasons"/>.</summary>
+        public string Reason { get; set; }
+        /// <summary>Free text, e.g. a receipt number. "" when none.</summary>
+        public string Note { get; set; }
+    }
+
+    /// <summary>One row of the card history file (<see cref="RfidCardWriter.LoadHistory"/>).</summary>
+    public sealed class RfidHistoryRecord
+    {
+        public DateTime? ChangedAt { get; set; }
+        /// <summary>ChangedAt as written in the file, for a value that is not a date.</summary>
+        public string ChangedAtText { get; set; }
+        public string StudentId { get; set; }
+        public string NameKh { get; set; }
+        public string NameEn { get; set; }
+        /// <summary>The card that left the student ("" for an Unblocked row).</summary>
+        public string OldUid { get; set; }
+        /// <summary>The card that took its place ("" when the card was deleted).</summary>
+        public string NewUid { get; set; }
+        /// <summary>A reason of <see cref="RfidReplacement"/> (Lost, Damaged…, Unblocked), as saved; "" when none was given.</summary>
+        public string Reason { get; set; }
+        public string Note { get; set; }
+        public string ChangedBy { get; set; }
+        public string Computer { get; set; }
+        /// <summary>This row reported <see cref="OldUid"/> lost, and the card is still blocked.</summary>
+        public bool Blocked { get; set; }
+    }
+
+    /// <summary>A card that is blocked because it was reported lost (<see cref="RfidCardWriter.LoadLostCards"/>).</summary>
+    public sealed class LostCardRecord
+    {
+        public string RfidUid { get; set; }
+        /// <summary>The student who lost it, with their names as they were when it was reported.</summary>
+        public string StudentId { get; set; }
+        public string NameKh { get; set; }
+        public string NameEn { get; set; }
+        /// <summary>When it was reported lost, as written in the history (yyyy-MM-dd HH:mm:ss).</summary>
+        public string LostAt { get; set; }
+        /// <summary>The card the student got in its place.</summary>
+        public string ReplacedBy { get; set; }
+        public string Note { get; set; }
+        /// <summary>Windows user who recorded it.</summary>
+        public string ReportedBy { get; set; }
     }
 
     /// <summary>One saved card: a row of the RFID CSV file.</summary>
@@ -60,6 +135,16 @@ namespace NPIC_CARD_APP.Services
     /// The file is <see cref="AppSettings.RfidCsvPath"/>, or %AppData%\NPIC_CARD_APP\rfid-cards.csv when that is empty.
     /// It is UTF-8 with BOM (Excel shows the Khmer names) and is locked while a card is saved, so several PCs can share
     /// one file in a network folder. Columns added by hand in Excel are kept.
+    /// <para>
+    /// When a student's card is replaced by another one (lost, damaged, reprinted…) or deleted (NewUid empty), a row is
+    /// added to the card history file beside it (<see cref="HistoryPath"/>): <c>ChangedAt, StudentId, NameKh, NameEn, OldUid, NewUid, Reason, Note,
+    /// ChangedBy, Computer</c>. Rows are only ever added, so the numbers of old cards are never lost.
+    /// </para>
+    /// <para>
+    /// A card replaced with the reason Lost is blocked: it cannot be saved again for any student (status Lost), so a found
+    /// or stolen card cannot be given to someone else. An administrator can still save it (allowLost), which adds an
+    /// Unblocked row to the history; the card is blocked again only if it is reported lost again.
+    /// </para>
     /// </summary>
     public static class RfidCardWriter
     {
@@ -70,6 +155,10 @@ namespace NPIC_CARD_APP.Services
 
         private static readonly string[] Columns =
             { "StudentId", "RfidUid", "NameKh", "NameEn", "PrintedAt", "UploadedAt", "UploadedBy", "Computer" };
+
+        private const string HistorySuffix = "-history";
+        private static readonly string[] HistoryColumns =
+            { "ChangedAt", "StudentId", "NameKh", "NameEn", "OldUid", "NewUid", "Reason", "Note", "ChangedBy", "Computer" };
 
         /// <summary>The generation column: added as gen_no, but a Generation / Gen column made in Excel is used instead.</summary>
         private static readonly string[] GenColumns = { StudentColumns.Generation, "Generation", "Gen", "Gen.", "GenNo", "Gen_No" };
@@ -100,13 +189,28 @@ namespace NPIC_CARD_APP.Services
         }
 
         /// <summary>
+        /// The card history file of the RFID file <paramref name="rfidPath"/>: beside it, named after it
+        /// (rfid-cards.csv → rfid-cards-history.csv), so a shared network RFID file has a shared history.
+        /// </summary>
+        public static string HistoryPath(string rfidPath)
+        {
+            string ext = Path.GetExtension(rfidPath);
+            if (string.IsNullOrEmpty(ext)) ext = ".csv";
+            return Path.Combine(Path.GetDirectoryName(rfidPath) ?? "", Path.GetFileNameWithoutExtension(rfidPath) + HistorySuffix + ext);
+        }
+
+        /// <summary>
         /// Saves <paramref name="uid"/> (already normalized) for the student in the RFID CSV file.
         /// Returns NeedsReplace instead of overwriting another UID unless <paramref name="replace"/> is true.
         /// <paramref name="generation"/> is the gen_no to save (typed on the RFID tab); null = the student's.
         /// When it is empty, a gen_no already in the file is kept.
+        /// When another UID is replaced, <paramref name="replacement"/> (the reason and note) is written to the card history
+        /// file with the old and new UID, before the RFID file changes: if the history cannot be written, nothing is saved.
+        /// A UID reported lost returns Lost unless <paramref name="allowLost"/> is true (an administrator confirmed it).
         /// </summary>
         public static Task<RfidSaveResult> SaveAsync(AppSettings settings, Student student, string uid,
-            DateTime? printedAt, bool replace, CancellationToken cancel, string generation = null)
+            DateTime? printedAt, bool replace, CancellationToken cancel, string generation = null,
+            RfidReplacement replacement = null, bool allowLost = false)
         {
             if (student == null || string.IsNullOrWhiteSpace(student.StudentId))
                 throw new ArgumentException("The student has no StudentId.");
@@ -114,7 +218,7 @@ namespace NPIC_CARD_APP.Services
 
             string path = FilePath(settings);
             string gen = (generation ?? student.Generation ?? "").Trim();
-            return Task.Run(() => Save(path, student, uid, gen, printedAt, replace, cancel), cancel);
+            return Task.Run(() => Save(path, student, uid, gen, printedAt, replace, replacement, allowLost, cancel), cancel);
         }
 
         /// <summary>
@@ -161,15 +265,33 @@ namespace NPIC_CARD_APP.Services
             return list;
         }
 
-        /// <summary>Removes the cards of these students from the file. Returns how many rows were removed.</summary>
-        public static Task<int> DeleteAsync(string path, ICollection<string> studentIds, CancellationToken cancel)
+        /// <summary>
+        /// Removes the cards of these students from the file. Returns how many rows were removed.
+        /// Each removed card is first written to the card history (OldUid = the card, NewUid empty) with
+        /// <paramref name="reason"/>; with the reason Lost the card is blocked from then on. If the history cannot be written,
+        /// nothing is removed.
+        /// </summary>
+        public static Task<int> DeleteAsync(string path, ICollection<string> studentIds, RfidReplacement reason, CancellationToken cancel)
         {
             var ids = new HashSet<string>(studentIds.Select(i => (i ?? "").Trim()), StringComparer.OrdinalIgnoreCase);
+            string why = reason == null ? "" : reason.Reason ?? "";
+            string note = reason == null ? "" : (reason.Note ?? "").Trim();
             return Task.Run(() =>
             {
                 if (!File.Exists(path)) return 0;
                 return Update(path, cancel, (List<string> header, List<Dictionary<string, string>> rows, out bool write) =>
                 {
+                    write = false;
+                    List<Dictionary<string, string>> doomed = rows.Where(r => ids.Contains(Get(r, "StudentId"))).ToList();
+                    if (doomed.Count == 0) return 0;
+
+                    // History first, in one write: the old card numbers are kept before they leave the RFID file.
+                    List<Dictionary<string, string>> history = doomed
+                        .Where(r => Get(r, "RfidUid").Length > 0)
+                        .Select(r => HistoryRow(Get(r, "StudentId"), Get(r, "NameKh"), Get(r, "NameEn"), Get(r, "RfidUid"), "", why, note))
+                        .ToList();
+                    if (history.Count > 0) AppendHistory(HistoryPath(path), history, cancel);
+
                     int removed = rows.RemoveAll(r => ids.Contains(Get(r, "StudentId")));
                     write = removed > 0;
                     return removed;
@@ -180,7 +302,7 @@ namespace NPIC_CARD_APP.Services
         // ===================== Save =====================
 
         private static RfidSaveResult Save(string path, Student student, string uid, string gen, DateTime? printedAt,
-            bool replace, CancellationToken cancel)
+            bool replace, RfidReplacement replacement, bool allowLost, CancellationToken cancel)
         {
             string id = student.StudentId.Trim();
             return Update(path, cancel, (List<string> header, List<Dictionary<string, string>> rows, out bool write) =>
@@ -197,8 +319,37 @@ namespace NPIC_CARD_APP.Services
                 string previous = row == null ? null : Get(row, "RfidUid");
                 if (previous == "") previous = null;
 
+                // ---- Check: a card reported lost is never used again (unless an administrator allows it) ----
+                // Not for the student's own current card: saving it again changes nothing.
+                string historyPath = HistoryPath(path);
+                Dictionary<string, string> lost = previous != null && Same(previous, uid) ? null : FindLost(historyPath, uid);
+                if (lost != null && !allowLost)
+                    return new RfidSaveResult
+                    {
+                        Status = RfidSaveStatus.Lost, PreviousUid = previous, OtherStudentId = Get(lost, "StudentId"),
+                        LostByName = Get(lost, "NameEn"), LostAt = Get(lost, "ChangedAt")
+                    };
+
                 if (previous != null && !Same(previous, uid) && !replace)
                     return new RfidSaveResult { Status = RfidSaveStatus.NeedsReplace, PreviousUid = previous };
+
+                if (lost != null)
+                {
+                    // Allowed by an administrator: recorded, and from now on the card is not blocked (FindLost).
+                    AppendHistory(historyPath, HistoryRow(id, student, "", uid, RfidReplacement.Unblocked,
+                        "Reported lost by " + Get(lost, "StudentId") + " on " + Get(lost, "ChangedAt") + "; saved again by an administrator"),
+                        cancel);
+                }
+
+                // ---- History: the old card is recorded before it leaves the RFID file ----
+                // Written while the RFID file is still locked, so saves from several PCs add their rows one at a time.
+                // A history that cannot be written (open in Excel…) throws here, and the RFID file is left as it was.
+                if (previous != null && !Same(previous, uid))
+                {
+                    AppendHistory(historyPath, HistoryRow(id, student, previous, uid,
+                        replacement == null ? "" : replacement.Reason ?? "",
+                        replacement == null ? "" : (replacement.Note ?? "").Trim()), cancel);
+                }
 
                 // ---- Change ----
                 if (row == null)
@@ -314,8 +465,215 @@ namespace NPIC_CARD_APP.Services
             return null;
         }
 
-        /// <summary>Opens the file for exclusive read/write, waiting briefly when another PC is saving to it.</summary>
-        private static FileStream OpenLocked(string path, CancellationToken cancel)
+        // ===================== Card history =====================
+
+        private static Dictionary<string, string> HistoryRow(string id, Student student, string oldUid, string newUid,
+            string reason, string note)
+        {
+            return HistoryRow(id, student.NameKh, student.NameEn, oldUid, newUid, reason, note);
+        }
+
+        private static Dictionary<string, string> HistoryRow(string id, string nameKh, string nameEn, string oldUid, string newUid,
+            string reason, string note)
+        {
+            return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "ChangedAt", DateTime.Now.ToString(DateFormat, CultureInfo.InvariantCulture) },
+                { "StudentId", id },
+                { "NameKh", nameKh ?? "" },
+                { "NameEn", nameEn ?? "" },
+                { "OldUid", oldUid ?? "" },
+                { "NewUid", newUid ?? "" },
+                { "Reason", reason ?? "" },
+                { "Note", note ?? "" },
+                { "ChangedBy", Environment.UserName ?? "" },
+                { "Computer", Environment.MachineName ?? "" }
+            };
+        }
+
+        /// <summary>The history row that reported <paramref name="uid"/> lost, when the card is still blocked; else null.</summary>
+        private static Dictionary<string, string> FindLost(string historyPath, string uid)
+        {
+            Dictionary<string, string> row;
+            return BlockedCards(historyPath).TryGetValue((uid ?? "").Trim(), out row) ? row : null;
+        }
+
+        /// <summary>
+        /// Every card that is blocked now, by card number, with the history row that reported it lost.
+        /// The rows are read in order and the last one about a card decides: replaced with the reason Lost = blocked;
+        /// saved again afterwards (NewUid, e.g. an Unblocked row) or replaced with another reason = not blocked.
+        /// Reads while Excel has the file open. A history that cannot be read throws, so a lost card is never let through.
+        /// </summary>
+        private static Dictionary<string, Dictionary<string, string>> BlockedCards(string historyPath)
+        {
+            return BlockedCards(ReadHistoryRows(historyPath));
+        }
+
+        private static Dictionary<string, Dictionary<string, string>> BlockedCards(List<Dictionary<string, string>> rows)
+        {
+            var blocked = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+            foreach (Dictionary<string, string> row in rows)
+            {
+                string newUid = Get(row, "NewUid"), oldUid = Get(row, "OldUid");
+                if (newUid.Length > 0) blocked.Remove(newUid);
+                if (oldUid.Length > 0)
+                {
+                    if (Same(Get(row, "Reason"), RfidReplacement.Lost)) blocked[oldUid] = row;
+                    else blocked.Remove(oldUid);
+                }
+            }
+            return blocked;
+        }
+
+        /// <summary>
+        /// The rows of the card history file in file order (oldest first), as column → value. Empty when there is no file.
+        /// Reads while Excel has the file open.
+        /// </summary>
+        private static List<Dictionary<string, string>> ReadHistoryRows(string historyPath)
+        {
+            var rows = new List<Dictionary<string, string>>();
+            if (!File.Exists(historyPath)) return rows;
+            string text;
+            using (var stream = new FileStream(historyPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(stream, Encoding.UTF8, true))
+                text = reader.ReadToEnd();
+
+            List<string> header = null;
+            foreach (string line in text.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.None))
+            {
+                if (string.IsNullOrWhiteSpace(line)) continue;
+                List<string> cells = CsvStudentLoader.ParseLine(line);
+                if (header == null)
+                {
+                    header = cells.Select(c => c.Trim().TrimStart('\uFEFF')).ToList();
+                    continue;
+                }
+                var row = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < header.Count && i < cells.Count; i++)
+                    if (header[i].Length > 0 && !row.ContainsKey(header[i])) row[header[i]] = cells[i].Trim();
+                rows.Add(row);
+            }
+            return rows;
+        }
+
+        /// <summary>
+        /// Every row of the card history of the RFID file <paramref name="rfidPath"/>, oldest first, with
+        /// <see cref="RfidHistoryRecord.Blocked"/> set on the reports of cards that are still blocked as lost.
+        /// Empty when there is no history yet. Throws when the file cannot be read.
+        /// </summary>
+        public static List<RfidHistoryRecord> LoadHistory(string rfidPath)
+        {
+            List<Dictionary<string, string>> rows = ReadHistoryRows(HistoryPath(rfidPath));
+            // The row that blocks each card now (by reference): only that report is marked Blocked, not an older one.
+            var blocking = new HashSet<Dictionary<string, string>>(BlockedCards(rows).Values);
+
+            return rows.Select(r => new RfidHistoryRecord
+            {
+                ChangedAt = ParseDate(Get(r, "ChangedAt")),
+                ChangedAtText = Get(r, "ChangedAt"),
+                StudentId = Get(r, "StudentId"),
+                NameKh = Get(r, "NameKh"),
+                NameEn = Get(r, "NameEn"),
+                OldUid = Get(r, "OldUid"),
+                NewUid = Get(r, "NewUid"),
+                Reason = Get(r, "Reason"),
+                Note = Get(r, "Note"),
+                ChangedBy = Get(r, "ChangedBy"),
+                Computer = Get(r, "Computer"),
+                Blocked = blocking.Contains(r)
+            }).ToList();
+        }
+
+        /// <summary>
+        /// The cards that are blocked now (reported lost and not saved again), oldest report first: the list for the gate
+        /// and attendance systems. Empty when there is no history yet. Throws when the history cannot be read.
+        /// </summary>
+        public static List<LostCardRecord> LoadLostCards(string rfidPath)
+        {
+            return BlockedCards(HistoryPath(rfidPath))
+                .Select(p => new LostCardRecord
+                {
+                    RfidUid = p.Key,
+                    StudentId = Get(p.Value, "StudentId"),
+                    NameKh = Get(p.Value, "NameKh"),
+                    NameEn = Get(p.Value, "NameEn"),
+                    LostAt = Get(p.Value, "ChangedAt"),
+                    ReplacedBy = Get(p.Value, "NewUid"),
+                    Note = Get(p.Value, "Note"),
+                    ReportedBy = Get(p.Value, "ChangedBy")
+                })
+                .OrderBy(r => ParseDate(r.LostAt) ?? DateTime.MaxValue)
+                .ToList();
+        }
+
+        private static void AppendHistory(string path, Dictionary<string, string> row, CancellationToken cancel)
+        {
+            AppendHistory(path, new[] { row }, cancel);
+        }
+
+        /// <summary>
+        /// Adds rows to the card history file, creating it with its header when missing. Earlier rows are kept exactly as
+        /// they are; columns added by hand in Excel are kept, and missing standard columns are added to the header.
+        /// </summary>
+        private static void AppendHistory(string path, IList<Dictionary<string, string>> newRows, CancellationToken cancel)
+        {
+            using (FileStream file = OpenLocked(path, cancel, true))
+            {
+                var original = new MemoryStream();
+                file.CopyTo(original);
+                byte[] originalBytes = original.ToArray();
+                string text;
+                using (var reader = new StreamReader(new MemoryStream(originalBytes), Encoding.UTF8, true))
+                    text = reader.ReadToEnd().TrimStart('\uFEFF');
+
+                // Header = the first non-empty line; everything after it is kept as it is.
+                List<string> header;
+                string rest = "";
+                string trimmed = text.TrimStart('\r', '\n');
+                if (trimmed.Trim().Length == 0)
+                {
+                    header = new List<string>();
+                }
+                else
+                {
+                    int nl = trimmed.IndexOf('\n');
+                    string first = (nl < 0 ? trimmed : trimmed.Substring(0, nl)).TrimEnd('\r');
+                    rest = nl < 0 ? "" : trimmed.Substring(nl + 1);
+                    header = CsvStudentLoader.ParseLine(first).Select(c => c.Trim().TrimStart('\uFEFF')).ToList();
+                }
+                foreach (string column in HistoryColumns)
+                    if (!header.Contains(column, StringComparer.OrdinalIgnoreCase)) header.Add(column);
+                if (rest.Trim().Length == 0) rest = "";
+                else if (!rest.EndsWith("\n", StringComparison.Ordinal)) rest += "\r\n";
+
+                var sb = new StringBuilder(string.Join(",", header.Select(Escape))).Append("\r\n").Append(rest);
+                foreach (Dictionary<string, string> row in newRows)
+                    sb.Append(string.Join(",", header.Select(h => Escape(Get(row, h))))).Append("\r\n");
+
+                cancel.ThrowIfCancellationRequested();
+                try
+                {
+                    if (originalBytes.Length > 0) File.WriteAllBytes(path + ".bak", originalBytes);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    // A missing backup must not stop the save.
+                }
+
+                byte[] data = Utf8Bom.GetBytes(sb.ToString());
+                byte[] bom = Utf8Bom.GetPreamble();
+                file.SetLength(0);
+                file.Write(bom, 0, bom.Length);
+                file.Write(data, 0, data.Length);
+                file.Flush(true);
+            }
+        }
+
+        /// <summary>
+        /// Opens the file for exclusive read/write, waiting briefly when another PC is saving to it.
+        /// <paramref name="history"/>: the card history file (only the error messages differ).
+        /// </summary>
+        private static FileStream OpenLocked(string path, CancellationToken cancel, bool history = false)
         {
             for (int attempt = 0; ; attempt++)
             {
@@ -328,14 +686,16 @@ namespace NPIC_CARD_APP.Services
                 {
                     if (attempt >= LockRetries)
                         throw new InvalidOperationException(
-                            "The RFID file is open in another program (Excel?), so it cannot be changed.\n\n" +
+                            (history ? "The RFID card history file is open in another program (Excel?), so the card cannot be replaced or deleted."
+                                     : "The RFID file is open in another program (Excel?), so it cannot be changed.") + "\n\n" +
                             "Close the file, then try again.\n\n" + path, ex);
                     Thread.Sleep(200);
                 }
                 catch (UnauthorizedAccessException ex)
                 {
                     throw new InvalidOperationException(
-                        "Windows does not allow this app to write the RFID file:\n" + path + "\n\n" +
+                        (history ? "Windows does not allow this app to write the RFID card history file:"
+                                 : "Windows does not allow this app to write the RFID file:") + "\n" + path + "\n\n" +
                         "Choose another location with 'Change…' on the RFID tab, or check that the file is not read-only.", ex);
                 }
                 catch (DirectoryNotFoundException ex)

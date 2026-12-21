@@ -1019,6 +1019,8 @@ namespace NPIC_CARD_APP
                 "Plain text with commas, for other programs; Khmer is kept (UTF-8)", ExportCsv));
             menu.Items.Add(ExportItem(icons, StudentFileKind.Excel.Glyph, "Student list with RFID (.xlsx)…", "Ctrl+Shift+H",
                 "Save the students shown (RFID, NPIC-ID, names, gender, date of birth, start date, end date) as an Excel workbook (Ctrl+Shift+H)", ExportStudents));
+            menu.Items.Add(ExportItem(icons, Theme.IcoWarning, LostCardsExport.MenuText, null, LostCardsExport.MenuTip,
+                () => { if (AllowExport()) LostCardsExport.Run(this, _settings); }));
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(ExportItem(icons, IcoCopy, "Copy to the clipboard", null,
                 "Paste the table straight into Excel, Google Sheets or Word", CopyRows));
