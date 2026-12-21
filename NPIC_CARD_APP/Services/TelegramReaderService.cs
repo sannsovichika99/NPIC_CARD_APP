@@ -395,6 +395,7 @@ namespace NPIC_CARD_APP.Services
             string text = TelegramMessage.Json.Str(msg, "text");
             if (string.IsNullOrWhiteSpace(text)) text = TelegramMessage.Json.Str(msg, "caption");
             if (string.IsNullOrWhiteSpace(text)) return true;
+            text = TextNormalizer.Normalize(text);   // ស+ី+ុ typed on a phone = ស+៊+ី in the student list
 
             long? thread = TelegramMessage.Json.Bool(msg, "is_topic_message") ? TelegramMessage.Json.Long(msg, "message_thread_id") : null;
             Func<string, Task> reply = answer => edited ? Task.FromResult(0)
@@ -582,7 +583,7 @@ namespace NPIC_CARD_APP.Services
             };
             if (c.ThreadId.HasValue)
                 fields.Add(new KeyValuePair<string, string>("message_thread_id", c.ThreadId.Value.ToString(CultureInfo.InvariantCulture)));
-            await CallAsync(token, "sendMessage", ct, new FormUrlEncodedContent(fields)).ConfigureAwait(false);
+            await CallAsync(token, "sendMessage", ct, Form(fields)).ConfigureAwait(false);
         }
 
         /// <summary>Answers a student's message; a failure (network, the student blocked the bot…) is only logged.</summary>
@@ -601,7 +602,7 @@ namespace NPIC_CARD_APP.Services
             if (replyMarkup != null) fields.Add(new KeyValuePair<string, string>("reply_markup", replyMarkup));
             try
             {
-                await CallAsync(token, "sendMessage", ct, new FormUrlEncodedContent(fields)).ConfigureAwait(false);
+                await CallAsync(token, "sendMessage", ct, Form(fields)).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
             catch (Exception ex) when (IsTransient(ex))
@@ -633,7 +634,7 @@ namespace NPIC_CARD_APP.Services
                 if (hasUpdate) return;
                 commands.Insert(0, new Dictionary<string, object> { { "command", "update" }, { "description", BotText.UpdateCommandDescription } });
                 if (!hasStart) commands.Add(new Dictionary<string, object> { { "command", "start" }, { "description", BotText.StartCommandDescription } });
-                await CallAsync(token, "setMyCommands", ct, new FormUrlEncodedContent(new[]
+                await CallAsync(token, "setMyCommands", ct, Form(new[]
                 {
                     new KeyValuePair<string, string>("commands", new JavaScriptSerializer().Serialize(commands))
                 })).ConfigureAwait(false);
@@ -750,7 +751,7 @@ namespace NPIC_CARD_APP.Services
             if (name.Length == 0) throw new ArgumentException("A topic needs a name.", "name");
             if (name.Length > MaxTopicNameLength) name = name.Substring(0, MaxTopicNameLength);
 
-            var topic = await CallAsync(token, "createForumTopic", ct, new FormUrlEncodedContent(new[]
+            var topic = await CallAsync(token, "createForumTopic", ct, Form(new[]
             {
                 new KeyValuePair<string, string>("chat_id", chatId.ToString(CultureInfo.InvariantCulture)),
                 new KeyValuePair<string, string>("name", name)
@@ -768,8 +769,9 @@ namespace NPIC_CARD_APP.Services
         public async Task PostToTopicAsync(string token, long chatId, long threadId, string text, CancellationToken ct)
         {
             token = CheckToken(token);
+            text = TextNormalizer.Normalize(text);   // before the split, so a part's length is its final length
             foreach (string part in SplitMessage(text))
-                await CallAsync(token, "sendMessage", ct, new FormUrlEncodedContent(new[]
+                await CallAsync(token, "sendMessage", ct, Form(new[]
                 {
                     new KeyValuePair<string, string>("chat_id", chatId.ToString(CultureInfo.InvariantCulture)),
                     new KeyValuePair<string, string>("message_thread_id", threadId.ToString(CultureInfo.InvariantCulture)),
@@ -840,6 +842,19 @@ namespace NPIC_CARD_APP.Services
             if (ex is TaskCanceledException || ex is HttpRequestException || ex is WebException || ex is IOException)
                 return Lang.T("Could not reach Telegram. Check the internet connection, then connect again.") + " " + Describe(ex);
             return SecureTokenProvider.Redact(ex.Message);
+        }
+
+        /// <summary>
+        /// The POST body of a Bot API call. Every value goes through <see cref="TextNormalizer.Normalize"/>: Khmer typed out
+        /// of order (ស+ី+ុ) is sent as ស+៊+ី, accents are joined to their letters (NFC) and broken characters, which
+        /// Telegram refuses, are replaced. Ids, numbers and other plain ASCII values are left as they are.
+        /// </summary>
+        private static FormUrlEncodedContent Form(IEnumerable<KeyValuePair<string, string>> fields)
+        {
+            var normalized = new List<KeyValuePair<string, string>>();
+            foreach (KeyValuePair<string, string> f in fields)
+                normalized.Add(new KeyValuePair<string, string>(f.Key, TextNormalizer.Normalize(f.Value)));
+            return new FormUrlEncodedContent(normalized);
         }
 
         /// <summary>

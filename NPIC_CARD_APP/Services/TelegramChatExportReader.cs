@@ -263,7 +263,7 @@ namespace NPIC_CARD_APP.Services
         {
             string s = html.Replace("\r", "").Replace("\n", "");   // the export puts line breaks as <br> only
             s = LineBreak.Replace(s, "\n");
-            return WebUtility.HtmlDecode(Tags.Replace(s, "")).Trim();
+            return TextNormalizer.Normalize(WebUtility.HtmlDecode(Tags.Replace(s, "")).Trim());
         }
 
         private static string PlainText(string html)
@@ -378,14 +378,14 @@ namespace NPIC_CARD_APP.Services
             object value;
             if (!j.TryGetValue("text_entities", out value) || !(value is object[]) || ((object[])value).Length == 0)
                 j.TryGetValue("text", out value);
-            if (value is string) return ((string)value).Trim();
+            if (value is string) return TextNormalizer.Normalize(((string)value).Trim());
             var sb = new StringBuilder();
             foreach (object part in value as object[] ?? new object[0])
             {
                 if (part is string) sb.Append((string)part);
                 else sb.Append(TelegramMessage.Json.Str(part as Dictionary<string, object>, "text"));
             }
-            return sb.ToString().Trim();
+            return TextNormalizer.Normalize(sb.ToString().Trim());
         }
 
         // ===================== Topics =====================

@@ -73,6 +73,7 @@ namespace NPIC_CARD_APP.Services
             string text = Json.Str(msg, "text");
             if (string.IsNullOrEmpty(text)) text = Json.Str(msg, "caption");
             if (string.IsNullOrEmpty(text)) return null;
+            text = TextNormalizer.Normalize(text);   // any language; Khmer in Unicode order (ស+ី+ុ = ស+៊+ី)
 
             long? groupId = Json.Long(chat, "id"), messageId = Json.Long(msg, "message_id");
             if (!groupId.HasValue || !messageId.HasValue) return null;
@@ -96,7 +97,7 @@ namespace NPIC_CARD_APP.Services
             if (Json.Bool(msg, "is_topic_message"))
             {
                 string topic = Json.Str(Json.Obj(Json.Obj(msg, "reply_to_message"), "forum_topic_created"), "name");
-                if (!string.IsNullOrWhiteSpace(topic)) m.TopicName = topic.Trim();
+                if (!string.IsNullOrWhiteSpace(topic)) m.TopicName = TextNormalizer.Normalize(topic.Trim());
             }
 
             // Sender: the user, or — when Telegram sends none (anonymous admin, linked channel) — the chat it was sent as.
@@ -104,8 +105,8 @@ namespace NPIC_CARD_APP.Services
             if (from != null)
             {
                 m.SenderId = Json.Long(from, "id");
-                m.SenderFirstName = Json.Str(from, "first_name");
-                m.SenderLastName = Json.Str(from, "last_name");
+                m.SenderFirstName = TextNormalizer.Normalize(Json.Str(from, "first_name"));
+                m.SenderLastName = TextNormalizer.Normalize(Json.Str(from, "last_name"));
                 m.SenderUsername = Json.Str(from, "username");
             }
             else

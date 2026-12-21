@@ -494,7 +494,7 @@ namespace NPIC_CARD_APP.Services
         {
             try
             {
-                return await CallAsync(token, method, ct, new FormUrlEncodedContent(fields.Where(f => f.Value != null))).ConfigureAwait(false)
+                return await CallAsync(token, method, ct, Form(fields.Where(f => f.Value != null))).ConfigureAwait(false)
                     ?? true;
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)

@@ -55,6 +55,8 @@
     <Compile Include="Localization\Khmer.cs" />
     <Compile Include="Localization\LocalizedProperties.cs" />
     <Compile Include="Localization\KhmerBreaks.cs" />
+    <Compile Include="Localization\KhmerNormalizer.cs" />
+    <Compile Include="Localization\TextNormalizer.cs" />
     <Compile Include="Localization\Khmer.Main.cs" />
     <Compile Include="Localization\Khmer.Import.cs" />
     <Compile Include="Localization\Khmer.Students.cs" />

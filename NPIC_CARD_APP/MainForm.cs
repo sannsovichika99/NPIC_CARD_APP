@@ -48,7 +48,7 @@ namespace NPIC_CARD_APP
 
         /// <summary>Every student of the list loaded last (Excel, CSV, API, Google Sheets, SQL Server).</summary>
         private List<Student> _loaded = new List<Student>();
-
+            
         /// <summary>
         /// The students the whole app works with: <see cref="_loaded"/> narrowed and sorted by the SQL data filter
         /// (<see cref="_dataFilter"/>), or the same list as <see cref="_loaded"/> while that filter is off.
