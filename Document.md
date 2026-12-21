@@ -1,3 +1,73 @@
+### v1.0.2.0
+
+Release date: not released yet
+
+This version adds user accounts: everyone signs in to Card Studio as an Admin, who can do everything, or a Member, who can do only what the administrator allows. Users, roles and permissions are managed from Card Studio Admin. The Group Message Reader can now find a student named in a message, tick the students already contacted, post the printed students in a forum topic and import a group's history from Telegram Desktop. Students can send corrections to their names, gender or date of birth to the bot with /update, and staff check and apply them in Student Corrections.
+
+## Feature
+* Sign In: Card Studio opens with a Sign In window. On the first start of a PC, Create Administrator makes the account that manages Card Studio there. Remember password fills in the password next time, for this Windows user on this PC only
+* Sign In: after 5 wrong passwords in a row, Sign In waits 30 seconds. A disabled account cannot sign in
+* Roles: an Admin can do everything. A Member can do what Member Permissions allow, or what that one user is allowed when they have permissions of their own. Commands a user may not use are hidden or greyed out, and say which permission is needed
+* Permissions, by area: Students (Student List, Student Card, Card Preview, Gallery, Upload & Edit Photos, Student Tags & RFID Cards, Import & Edit Student Data, Export Student List), Printing (Print Cards, Print Queue, Check Printer, RFID Tab, Print Setup, Test Print, Driver Setup, Design Cards), Print History (view, Export, Delete), Copy (Full Info, Student Info, Name, NPIC-ID, Phone, RFID), Reports & Dashboard (Reports, Export Reports, Student Dashboard, Export Dashboard), Telegram & Phone (Group Message Reader, Telegram Bot & Corrections, Mobile App) and Administration (Create Members, App Settings, Data Workspaces)
+* A new Member gets the daily card work: printing, Print Queue, Check Printer, the RFID tab, Print History and its export, the Gallery, Student List, Student Card, card previews, photos, tags and RFID cards, reports, the Dashboard, and the copy and export commands. Setup (Print Setup, Test Print, Driver Setup, card design, importing data, settings, workspaces), deleting print history, Telegram and Create Members are left to the administrator
+* Without Print Setup the Print setup card shows "View only". Without Student Card the Student card says the details are hidden; the card preview shows anyway
+* The header shows who is signed in (👤 Name · Admin) where the greeting was. Click it for Change Password… and Sign Out. Both are also in the App menu
+* App › Add Member… (Create Members permission): makes a Member account on this PC. The new Member gets only the permissions the person who adds them has too. Admin accounts, roles and deleting users stay in Card Studio Admin
+* Changes made in Card Studio Admin apply straight away: a user made Admin or Member sees the menus of the new role, and a user who is disabled or deleted is signed out (once no window is open and no card is printing)
+* Users and Member permissions are kept in users.xml in %AppData%\NPIC_CARD_APP, shared by every data workspace of this Windows user. Passwords are kept only as salted hashes
+* Under each card on the main window: Copy RFID copies the student's RFID card number (its tip shows the number), or a red "No RFID card" says none is saved. Remove BG opens Remove Background for that student's photo. The card's right-click menu has Copy RFID too
+* Telegram › Bot Settings… (also Settings & Help › Telegram Bot…, and Bot Settings… on the reader): the bot token, Connect / Disconnect, the bot's @username and status, where messages.json is saved, Connect when Card Studio starts, the Name after phrases, and how to add the bot to a group
+* Group Message Reader: a Groups & topics sidebar with the number of messages of each: every message, one group, or one forum topic. Only the groups of the bot in use are listed
+* Group Message Reader: each message that names a student shows "Find Student ›". A click, the Find Student button or Enter opens Find Student with that name. When the student's card is printed already it shows "✓ Printed date ›" in orange, with how many times and when in the tip
+* Group Message Reader: Printed switch (Every message / Printed / Not printed yet) shows the messages whose student's card is printed, or not yet
+* Group Message Reader: tick a message's box (or Space) to mark its student as contacted. The row turns green and its tip says when. The Contacted switch (All / Contacted / Not contacted yet) shows the contacted messages or the others. Kept in contacted.tsv next to messages.json
+* Group Message Reader: Edit Message… (F2) changes the text of a message as saved in messages.json, for example to fix a misspelt name. The message in Telegram stays as it is. Put Back Original brings back the text Telegram sent, which is also in the tip of an edited message
+* Group Message Reader: Delete (Del) deletes the selected messages from messages.json after asking. Clear deletes the messages shown (of the topic and search in use)
+* Create Topic for Printed Students… (Create Topic… on the reader): the bot posts the students of the selected messages whose card is printed, as "Student cards printed and ready to collect", in a forum topic of the group. Type a topic name: a topic the group already has is used, else a new one is made. Tick the students to post
+* Create Topic: a student is never posted twice in the same topic. Students already posted there are shown and left out, and students without a printed card or a name are named
+* Sent History… (on the reader): the students posted with Create Topic…, newest first, with when, the group and the topic. Search with Ctrl+F, copy, and delete rows. Deleting a row does not remove the message from Telegram, and the student can then be posted again. Kept in posted-students.tsv next to messages.json
+* Telegram › Import Chat Export…: adds the messages of a group's history exported by Telegram Desktop (messages.html or result.json), also those sent before the bot was in the group. It shows the group, messages, dates and topics; choose the group to save them under, and a From / To date and search to import only some. Messages saved already are kept as they are, so a chat can be imported again
+* Import Chat Export: corrections students wrote in the group (wrong names, gender, date of birth…) can be added to Student Corrections at the same time
+* Student corrections: students send /update to the bot to correct their NPIC-ID, Khmer name, Latin name, gender, date of birth, phone or note. In a private chat with the bot, /update (or any message) shows one button per field, then Send and Cancel. In a group, /update alone answers with the form to fill in and a button that opens the bot in a private chat. The bot answers in Khmer, and /update and /start are added to the bot's command menu
+* Student corrections: a correction a student writes in a group in their own words (e.g. "លេខរៀងទី 14 ខុសថ្ងៃខែកំណើត…") is saved too, about the one student of the loaded list whose name it gives. The new values are read only when the message makes them clear; otherwise type them on Student Corrections
+* Student corrections: an alert in the bottom-right corner of the screen says who sent a correction and what to change. Click it to check it
+* Telegram › Student Corrections…: the corrections waiting, with the student's values now and the new ones. Tick the fields to change, edit the new value if needed, then Update Student writes name_kh, name_en, gender and dob into the Excel file the list was loaded from. Reject… marks it rejected and changes nothing. With Tell the student on Telegram ticked (the default), the bot answers their message with the result. Show updated and rejected lists the requests done already
+* Student Corrections: a request with no NPIC-ID (from a group or a chat export) asks for it: type it, then press Enter
+* Telegram › Student Corrections (Excel) opens student-corrections.xlsx, every request with the values now and the new ones. Telegram › Copy /update Form for Students copies the instructions and the form to post in your Telegram group
+* Telegram messages: Khmer text is put in one Unicode order when it is saved and sent, so a name typed on a phone (e.g. ស + ី + ុ) matches the same name in the student list (ស + ៊ + ី). Accents typed as separate marks and Thai / Lao vowels are joined the same way
+* Khmer translations for all of the above
+
+## Admin tool
+* Users & Permissions… (Ctrl+Shift+U, sidebar, right-click menu, or Users… in Details): who can sign in to Card Studio on the selected PCs. Add User…, Edit… (full name, role, Disabled, new password, which is also how to reset a forgotten one), Delete, Member Permissions… and a user's own permissions
+* Users & Permissions: with several PCs selected, "Apply changes to all N selected PCs" (on by default) makes every change on all of them, by user name. A summary says what happened on each PC
+* Every PC keeps at least one active administrator: that one cannot be demoted, disabled or deleted until another user is an Admin
+* A PC at the Sign In window shows as Busy ("At the Sign In window") and Users & Permissions still works, so a locked-out user's password can be reset. On a PC with no account yet, adding an Admin makes it show Sign In instead of Create Administrator
+* New Signed in column, and Signed in in Details: who is signed in to Card Studio on each PC
+* The password is never sent to the PC, only its salted hash
+
+## Change
+* Ctrl+P prints the front of the selected students (the tip and the user guide now say so). Ctrl+Shift+P still prints card backs
+* The language button is removed from the header. Use Settings & Help › Language or Ctrl+Shift+L
+* Group Message Reader: the bot token and the Name after phrases are set in Bot Settings… instead of on the reader page
+* Print History: Export CSV…, Delete Selected and Clear History… are shown only to users with Export Print History or Delete Print History. RFID Cards: Copy Card No. needs Copy RFID
+
+## Known issue
+* After updating, every PC shows Create Administrator at the first start. Create the administrator there, or add one from Card Studio Admin › Users & Permissions…
+* Users are kept per PC and per Windows user: an account made on one PC cannot sign in on another until it is added there too. Use "Apply changes to all N selected PCs" in Card Studio Admin
+* A forgotten password can only be reset from Card Studio Admin, while the PC is online
+* Card Studio Admin is in English only. What the bot answers students is always in Khmer
+* Print History still shows the Windows user who printed, not the Card Studio user
+* Card Studio Admin's traffic is signed, not encrypted: someone on the network could record user names and the hash of a new password. Use passwords that are not short or common
+* Update Student can change only a list loaded from Excel. For a list from CSV, the web API, Google Sheets or SQL Server it asks to change the student in Card Studio only, until the list is loaded again
+* student-corrections.xlsx cannot be written while it is open in Excel. The request is kept and is in the workbook next time
+* What a student entered with the /update buttons is kept for 24 hours, and only while Card Studio is open. After that they must send /update again
+* A student is told on Telegram only for requests the bot read: not for those from an imported chat export
+* Create Topic needs Topics turned on in the group, and the bot must be a group admin with the Manage topics right
+* Import Chat Export leaves out messages without text (photos, voice messages, stickers…), as the bot does
+* The user guide (F1) does not explain Sign In, users and permissions, or the new Telegram commands yet
+
+---
+
 ### v1.0.1.9
 
 Release date: not released yet
