@@ -82,6 +82,8 @@ namespace NPIC_CARD_APP
         {
             if (!Allow(Permission.Telegram)) return;   // MainForm.Roles.cs
             using (var form = new TelegramBotSettingsForm(Telegram, _settings, () => SaveSettings(false))) form.ShowDialog(this);
+            // The Name after phrases may have changed there: the reader finds the names of its messages again.
+            if (_telegramView != null) _telegramView.ReloadMessages();
         }
 
         /// <summary>The reader's state for the Settings &amp; Help page; null when no bot token is saved yet.</summary>

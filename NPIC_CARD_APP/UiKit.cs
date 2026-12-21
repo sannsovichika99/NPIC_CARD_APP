@@ -1097,99 +1097,6 @@ namespace NPIC_CARD_APP
         }
     }
 
-    /// <summary>
-    /// Header language picker:the current language's flag and code with a ▾ chevron. Clicking it (or Enter / Space /
-    /// ↓ while it has focus) raises <see cref="Control.Click"/>; the owner opens the language menu below it.
-    /// </summary>
-    internal sealed class LanguageButton : Control
-    {
-        private const int FlagW = 20, FlagH = 14, PadX = 12, Gap = 7, ChevronW = 8;
-        private bool _hover, _open;
-
-        public LanguageButton()
-        {
-            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer |
-                     ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw | ControlStyles.UserPaint |
-                     ControlStyles.Selectable, true);
-            BackColor = Color.Transparent;
-            Font = Theme.NavBold;
-            Cursor = Cursors.Hand;
-            TabStop = true;
-            AccessibleName = "Language";
-            AccessibleRole = AccessibleRole.ButtonDropDown;
-            Text = Lang.Khmer ? "KH" : "EN";
-        }
-
-        /// <summary>True while the menu is showing: the button stays highlighted and the chevron points up.</summary>
-        public bool Open { get { return _open; } set { if (_open != value) { _open = value; Invalidate(); } } }
-
-        /// <summary>The last click came from Enter / Space / ↓ (the menu then starts with an item selected).</summary>
-        public bool OpenedWithKeyboard { get; private set; }
-
-        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Relayout(); }
-        protected override void OnFontChanged(EventArgs e) { base.OnFontChanged(e); Relayout(); }
-
-        private void Relayout()
-        {
-            int textW = TextRenderer.MeasureText(Text, Font).Width;
-            Size = new Size(PadX + FlagW + Gap + textW + Gap + ChevronW + PadX, 32);
-            Invalidate();
-        }
-
-        protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
-        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
-        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
-        protected override void OnMouseDown(MouseEventArgs e) { Focus(); OpenedWithKeyboard = false; base.OnMouseDown(e); }
-
-        protected override bool IsInputKey(Keys keyData)
-        {
-            return keyData == Keys.Down || base.IsInputKey(keyData);
-        }
-
-        protected override void OnKeyDown(KeyEventArgs e)
-        {
-            if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space || e.KeyCode == Keys.Down)
-            {
-                e.Handled = true;
-                OpenedWithKeyboard = true;
-                OnClick(EventArgs.Empty);
-            }
-            base.OnKeyDown(e);
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            base.OnPaint(e);
-            Graphics g = e.Graphics;
-            Theme.HighQuality(g);
-            var r = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
-            using (GraphicsPath p = Theme.RoundRect(r, r.Height / 2))
-            {
-                Color fill = _open ? Theme.AccentSoft : _hover ? Color.FromArgb(120, Theme.AccentSoft) : Theme.Surface;
-                using (var b = new SolidBrush(fill)) g.FillPath(b, p);
-                Color edge = Focused && ShowFocusCues ? Color.FromArgb(160, Theme.Accent) : _open ? Theme.AccentSoft : Theme.Border;
-                using (var pen = new Pen(edge)) g.DrawPath(pen, p);
-            }
-
-            var flag = new RectangleF(PadX, (Height - FlagH) / 2f, FlagW, FlagH);
-            FlagArt.Draw(g, Lang.Khmer ? "kh" : "gb", flag);
-
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            Color text = _open ? Theme.Accent : Theme.TextMain;
-            float textX = flag.Right + Gap;
-            float chevronX = Width - PadX - ChevronW;
-            Theme.DrawText(g, Text, Font, text, new RectangleF(textX - 2, 0, chevronX - textX + 4, Height));
-
-            float cy = Height / 2f, half = ChevronW / 2f, rise = _open ? -2f : 2f;
-            using (var pen = new Pen(_open ? Theme.Accent : Theme.TextMuted, 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                g.DrawLines(pen, new[]
-                {
-                    new PointF(chevronX, cy - rise), new PointF(chevronX + half, cy + rise), new PointF(chevronX + ChevronW, cy - rise)
-                });
-        }
-    }
-
     /// <summary>Small vector flags (crisp at any scaling): "gb" Union Jack for English, "kh" Cambodia for Khmer.</summary>
     internal static class FlagArt
     {
@@ -1291,7 +1198,7 @@ namespace NPIC_CARD_APP
     internal sealed class PillButton : Button
     {
         private const string Chevron = "";   // ChevronDown (Segoe Fluent Icons / MDL2 Assets)
-        private const int IconBox = 18, ChevronBox = 10, Gap = 6;
+        private const int ChevronBox = 10, Gap = 6;
         private const int StackIconBox = 24, StackChevronBox = 9, StackGap = 3;   // Stacked: big icon on top, caption under it
         private bool _hover, _down, _checked, _dropDown, _showText = true, _stacked;
         private string _glyph;
@@ -1304,11 +1211,20 @@ namespace NPIC_CARD_APP
         public Color Tint { get { return _tint; } set { if (_tint == value) return; _tint = value; Invalidate(); } }
         private Color _tint = Color.Empty;
 
+        /// <summary>Caption and icon drawn in this colour instead of the kind's (not the chevron); Empty = the kind's.</summary>
+        public Color InkColor { get { return _inkColor; } set { if (_inkColor == value) return; _inkColor = value; Invalidate(); } }
+        private Color _inkColor = Color.Empty;
+
         /// <summary>Caption, in the app's language.</summary>
         public override string Text { get { return base.Text; } set { base.Text = Lang.T(value); } }
 
         /// <summary>Line icon (<c>Theme.Ico…</c>) drawn left of the caption; null = none. Skipped when Windows has no icon font.</summary>
         public string Glyph { get { return _glyph; } set { _glyph = value; Relayout(); } }
+
+        /// <summary>Size of the <see cref="Glyph"/> beside the caption (16 by default; bigger for a big caption).</summary>
+        public float GlyphSize { get { return _glyphSize; } set { _glyphSize = value; Relayout(); } }
+        private float _glyphSize = 16f;
+        private int IconBox { get { return (int)Math.Ceiling(_glyphSize) + 2; } }
 
         /// <summary>The button opens a menu: a chevron is drawn after the caption, and a "▾" at the end of the caption is dropped.</summary>
         public bool DropDown { get { return _dropDown; } set { _dropDown = value; Relayout(); } }
@@ -1481,6 +1397,8 @@ namespace NPIC_CARD_APP
                     using (var pen = new Pen(Theme.AccentLight)) g.DrawPath(pen, p);
             }
 
+            if (Enabled && !_inkColor.IsEmpty) text = _inkColor;
+
             if (Focused && ShowFocusCues && Enabled)
             {
                 var f = new RectangleF(2.5f, 2.5f, Width - 5.5f, Height - 5.5f);
@@ -1502,7 +1420,7 @@ namespace NPIC_CARD_APP
         /// <summary>Icon, caption and chevron, centred; a caption too long for the button (MaximumSize) ends in "…".</summary>
         private void DrawContent(Graphics g, Color text)
         {
-            Color icon = !Enabled ? Theme.TextMuted : Kind == PillKind.Primary ? Color.White : Theme.Accent;
+            Color icon = !Enabled ? Theme.TextMuted : !_inkColor.IsEmpty ? _inkColor : Kind == PillKind.Primary ? Color.White : Theme.Accent;
             Color chevron = !Enabled ? Theme.TextMuted : Kind == PillKind.Primary ? Color.White : Theme.TextSoft;
             if (_stacked)
             {
@@ -1521,7 +1439,7 @@ namespace NPIC_CARD_APP
             float x = inner.X + Math.Max(0, (inner.Width - content) / 2);
             if (HasIcon)
             {
-                Theme.DrawIcon(g, _glyph, 16f, icon, new RectangleF(x, 0, IconBox, Height));
+                Theme.DrawIcon(g, _glyph, _glyphSize, icon, new RectangleF(x, 0, IconBox, Height));
                 x += IconBox + (textWidth > 0 ? Gap : 0);
             }
             if (textWidth > 0)

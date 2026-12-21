@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 using NPIC_CARD_APP.Services;
 
@@ -10,8 +12,10 @@ namespace NPIC_CARD_APP
     /// <summary>
     /// Settings &amp; Help → Telegram Bot… (also Telegram → Bot Settings…, and Bot Settings… on the Group Message Reader): the
     /// bot the group reader uses. The bot token (masked), Connect / Disconnect, the bot's @username, the reader's status,
-    /// where messages.json is saved, "Connect when Card Studio starts", and how to add the bot to a group. The token is
-    /// saved (DPAPI-encrypted) only once Telegram accepted it. The reader keeps running when this page closes.
+    /// where messages.json is saved, "Connect when Card Studio starts", the Name after phrases (the words a student's name
+    /// follows in a group message, used by the reader to find the student) and how to add the bot to a group. The token is
+    /// saved (DPAPI-encrypted) only once Telegram accepted it; the phrases are saved at once. The reader keeps running when
+    /// this page closes.
     /// </summary>
     internal sealed class TelegramBotSettingsForm : ModalForm
     {
@@ -26,6 +30,11 @@ namespace NPIC_CARD_APP
         private readonly Label _lblState, _lblDetail, _lblBot, _lblFile;
         private readonly PillButton _btnConnect;
         private readonly ToolTip _tip = new ToolTip();
+        // ---- Name after: one chip per phrase (a click removes it), then the box and buttons to add or reset them ----
+        private List<string> _markers;
+        private readonly FlowLayoutPanel _phrases;
+        private readonly TextBox _txtPhrase;
+        private readonly PillButton _btnAddPhrase, _btnResetPhrases;
         private bool _busy;
         private bool _syncing;   // the auto-start box follows the settings: no save
 
@@ -41,8 +50,8 @@ namespace NPIC_CARD_APP
             Glyph = Theme.IcoMessage;
             KeyPreview = true;
             Rectangle work = Screen.FromPoint(Cursor.Position).WorkingArea;
-            Size = new Size(Math.Min(760, work.Width), Math.Min(500, work.Height));
-            MinimumSize = new Size(Math.Min(600, work.Width), Math.Min(440, work.Height));
+            Size = new Size(Math.Min(760, work.Width), Math.Min(640, work.Height));
+            MinimumSize = new Size(Math.Min(600, work.Width), Math.Min(520, work.Height));
 
             // ---- Token, bot, status, file, auto-start ----
             var grid = new TableLayoutPanel
@@ -106,6 +115,38 @@ namespace NPIC_CARD_APP
             grid.Controls.Add(_lblFile, 1, 4);
             grid.Controls.Add(_chkAutoStart, 1, 5);
 
+            // ---- Name after ----
+            var namesTitle = new Label
+            {
+                Dock = DockStyle.Top, AutoSize = false, Height = 30, Text = "Name after", Font = Theme.UiFont(9.75f, true),
+                ForeColor = Theme.TextMain, BackColor = Theme.Surface, TextAlign = ContentAlignment.BottomLeft
+            };
+            var namesHint = new Label
+            {
+                Dock = DockStyle.Top, AutoSize = false, Height = 40, BackColor = Theme.Surface, ForeColor = Theme.TextSoft,
+                Font = Theme.Small, UseMnemonic = false, Padding = new Padding(0, 4, 0, 0),
+                Text = "The words a student's name comes after in a group message, e.g. ខ្ញុំបាទឈ្មោះ. The Group Message Reader " +
+                       "finds the student with them (Find Student, Copy Name, Create Topic…). Click a phrase to remove it."
+            };
+            _markers = TelegramNameFinder.ParseMarkers(settings.TelegramNameMarkers);
+            _phrases = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true,
+                BackColor = Theme.Surface, Padding = new Padding(0, 2, 0, 10)
+            };
+            _txtPhrase = new TextBox { Width = 190, Margin = new Padding(0, 5, 6, 0) };
+            _txtPhrase.HandleCreated += (s, e) => Lang.SetCueBanner(_txtPhrase, "New phrase, e.g. ខ្ញុំបាទឈ្មោះ");
+            _txtPhrase.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode != Keys.Enter) return;
+                e.SuppressKeyPress = true;
+                AddPhrase();
+            };
+            _btnAddPhrase = ModalUi.ToolButton("Add", (s, e) => AddPhrase());
+            _btnResetPhrases = ModalUi.ToolButton("Reset", (s, e) => ResetPhrases());
+            _tip.SetTip(_btnResetPhrases, "Put back the phrases Card Studio starts with");
+            BuildPhraseButtons();
+
             var hint = new Label
             {
                 Dock = DockStyle.Top, AutoSize = false, Height = 64, BackColor = Theme.Surface, ForeColor = Theme.TextSoft,
@@ -118,7 +159,11 @@ namespace NPIC_CARD_APP
             var body = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Surface, Padding = new Padding(22, 14, 22, 8) };
             // Docking runs in reverse add order: the bottom one first.
             body.Controls.Add(hint);
-            body.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.GridLine, Margin = new Padding(0) });
+            body.Controls.Add(Hairline());
+            body.Controls.Add(_phrases);
+            body.Controls.Add(namesHint);
+            body.Controls.Add(namesTitle);
+            body.Controls.Add(Hairline());
             body.Controls.Add(grid);
 
             // ---- Footer: Open Messages File · Close · Connect ----
@@ -268,7 +313,78 @@ namespace NPIC_CARD_APP
             }
         }
 
+        // ===================== Name after =====================
+
+        /// <summary>The Name after row: one chip per phrase (a click removes it), then the box and buttons to add or reset them.</summary>
+        private void BuildPhraseButtons()
+        {
+            _phrases.SuspendLayout();
+            _phrases.Controls.Remove(_txtPhrase);
+            _phrases.Controls.Remove(_btnAddPhrase);
+            _phrases.Controls.Remove(_btnResetPhrases);
+            foreach (Control old in _phrases.Controls.Cast<Control>().ToList()) old.Dispose();
+
+            foreach (string marker in _markers)
+            {
+                string phrase = marker;
+                PillButton chip = ModalUi.ToolButton(phrase + "  ✕", (s, e) => RemovePhrase(phrase));
+                chip.UseMnemonic = false;
+                _tip.SetToolTip(chip, Lang.F("Remove \"{0}\"", phrase));
+                _phrases.Controls.Add(chip);
+            }
+            if (_markers.Count == 0)
+                _phrases.Controls.Add(new Label
+                {
+                    Text = "No phrases: add the words that come before a student's name", AutoSize = true,
+                    ForeColor = Theme.Warning, BackColor = Theme.Surface, Margin = new Padding(0, 9, 8, 0)
+                });
+            _phrases.SetFlowBreak(_phrases.Controls[_phrases.Controls.Count - 1], true);   // the box on a line of its own
+            _phrases.Controls.Add(_txtPhrase);
+            _phrases.Controls.Add(_btnAddPhrase);
+            _phrases.Controls.Add(_btnResetPhrases);
+            _phrases.ResumeLayout(true);
+        }
+
+        private void AddPhrase()
+        {
+            string phrase = _txtPhrase.Text.Trim();
+            if (phrase.Length == 0)
+            {
+                _txtPhrase.Focus();
+                return;
+            }
+            if (!_markers.Any(m => string.Equals(m, phrase, StringComparison.OrdinalIgnoreCase))) _markers.Add(phrase);
+            _txtPhrase.Clear();
+            PhrasesChanged();
+            _txtPhrase.Focus();
+        }
+
+        private void RemovePhrase(string phrase)
+        {
+            _markers.RemoveAll(m => string.Equals(m, phrase, StringComparison.OrdinalIgnoreCase));
+            PhrasesChanged();
+        }
+
+        private void ResetPhrases()
+        {
+            _markers = TelegramNameFinder.DefaultMarkers.ToList();
+            PhrasesChanged();
+        }
+
+        /// <summary>Saves the phrases at once and rebuilds their chips; the reader finds the names again when this page closes.</summary>
+        private void PhrasesChanged()
+        {
+            _settings.TelegramNameMarkers = TelegramNameFinder.JoinMarkers(_markers);
+            _saveSettings();
+            BuildPhraseButtons();
+        }
+
         // ===================== Layout helpers =====================
+
+        private static Panel Hairline()
+        {
+            return new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.GridLine, Margin = new Padding(0) };
+        }
 
         private static Label Value(bool bold)
         {

@@ -509,65 +509,6 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>
-        /// Header language picker: a 🇬🇧 EN ▾ / 🇰🇭 KH ▾ button that drops down a menu of both languages, the one in
-        /// use ticked. Picking the other one asks, saves it and restarts the app (the language of every window).
-        /// </summary>
-        private Control BuildLanguageSwitch()
-        {
-            var button = new LanguageButton();
-            _tip.SetToolTip(button, "English · ភាសាខ្មែរ  (Ctrl+Shift+L)");
-
-            ContextMenuStrip menu = null;
-            Image gbFlag = FlagArt.Create("gb"), khFlag = FlagArt.Create("kh");
-            DateTime closedAt = DateTime.MinValue;
-            button.Click += (s, e) =>
-            {
-                // The mouse-down that closed the menu also clicks the button: let that click just close it.
-                if ((DateTime.Now - closedAt).TotalMilliseconds < 250) return;
-
-                if (menu != null) menu.Dispose();
-                menu = ThemedMenu.Create();
-                menu.ShowImageMargin = true;
-                menu.Items.Add(ThemedMenu.Header(Lang.T("LANGUAGE")));
-                menu.Items.Add(LanguageItem(menu, gbFlag, "English", false));
-                menu.Items.Add(LanguageItem(menu, khFlag, "ភាសាខ្មែរ  (Khmer)", true));
-                menu.Closed += (s2, e2) =>
-                {
-                    button.Open = false;
-                    if (e2.CloseReason == ToolStripDropDownCloseReason.AppClicked) closedAt = DateTime.Now;
-                };
-                button.Open = true;
-                menu.Show(button, new Point(button.Width, button.Height + 4), ToolStripDropDownDirection.BelowLeft);
-                if (button.OpenedWithKeyboard) menu.Items[Lang.Khmer ? 2 : 1].Select();   // start on the language in use
-            };
-            button.Disposed += (s, e) =>
-            {
-                if (menu != null) menu.Dispose();
-                gbFlag.Dispose();
-                khFlag.Dispose();
-            };
-            return button;
-        }
-
-        /// <summary>One language of the header menu: flag, native name, bold with a ✓ when it is the language in use.</summary>
-        private ToolStripMenuItem LanguageItem(ContextMenuStrip menu, Image flag, string name, bool khmer)
-        {
-            bool current = khmer == Lang.Khmer;
-            ToolStripMenuItem item = ThemedMenu.Item(name, () => { if (!current) SwitchLanguage(khmer); });
-            item.Image = flag;
-            item.ImageScaling = ToolStripItemImageScaling.None;
-            item.Padding = new Padding(0, 3, 0, 3);
-            if (current)
-            {
-                var bold = new Font(menu.Font, FontStyle.Bold);
-                menu.Disposed += (s, e) => bold.Dispose();
-                item.Font = bold;
-                item.ShortcutKeyDisplayString = "✓";
-            }
-            return item;
-        }
-
-        /// <summary>
         /// Content area: greeting row (with the one-line summary), preview | student + print setup cards, status line.
         /// The cards get all the height between the header and the status line.
         /// </summary>
@@ -590,7 +531,7 @@ namespace NPIC_CARD_APP
             return grid;
         }
 
-        /// <summary>"Good afternoon, …" and the summary line (the print side and print buttons are in the menu bar).</summary>
+        /// <summary>The signed-in user chip and the summary line (the print side and print buttons are in the menu bar).</summary>
         private Control BuildHeader()
         {
             var header = new TableLayoutPanel
@@ -606,16 +547,18 @@ namespace NPIC_CARD_APP
                 FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false,
                 Anchor = AnchorStyles.Left, BackColor = Color.Transparent, Margin = new Padding(0)
             };
-            titles.Controls.Add(_lblGreeting = new Label
-            {
-                Text = Greeting(), Font = Theme.Greeting, ForeColor = TextMain, AutoSize = true,
-                BackColor = Color.Transparent, Margin = new Padding(0)
-            });
+            // Who is signed in ("👤 Name · Admin"; click: Change Password…, Sign Out), where the greeting was.
+            Control chip = BuildUserChip();
+            chip.Margin = new Padding(0);
+            chip.Font = Theme.Greeting;   // as big as the greeting was
+            ((PillButton)chip).GlyphSize = 24f;
+            ((PillButton)chip).InkColor = TextMain;   // name and icon dark, like the greeting
+            titles.Controls.Add(chip);
             titles.Controls.Add(BuildSummary());
 
             header.Controls.Add(titles, 0, 0);
 
-            // Cards | Students | Dashboard | Telegram: what the space under the greeting shows.
+            // Cards | Students | Dashboard | Telegram: what the space under the header shows.
             header.ColumnCount = 2;
             header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             _viewTabs = new PillTabs("Cards", "Students", "Dashboard", "Telegram") { Margin = new Padding(0) };
@@ -635,7 +578,7 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>
-        /// Right side of the menu bar: notifications bell and language, the print side (Front | Back on a soft track),
+        /// Right side of the menu bar: notifications bell, the print side (Front | Back on a soft track),
         /// then Print Back… and Print Selected, all centred vertically in the bar.
         /// </summary>
         private Control BuildBarActions()
@@ -650,8 +593,10 @@ namespace NPIC_CARD_APP
                 "Show every loaded student as a list in the main window: search, sort, filter and export to Excel. " +
                 "Double-click a student to see their card; click again, or press Esc, to go back to the cards");
             all.Glyph = Theme.IcoPeople;
-            all.MinimumSize = new Size(0, 36);
-            all.Margin = new Padding(0, 0, 8, 0);
+            all.ShowText = false;   // icon only, like Refresh All Data: the caption stays its accessible name
+            all.Padding = new Padding(7, 0, 7, 0);
+            all.MinimumSize = new Size(36, 36);
+            all.Margin = new Padding(0, 0, 4, 0);
             actions.Controls.Add(GateControl(all, Permission.StudentList));   // MainForm.Roles.cs
 
             _btnRefreshAll = (PillButton)MakeButton("Refresh All Data", PillKind.Secondary, (s, e) => RefreshAllData(),
@@ -664,8 +609,6 @@ namespace NPIC_CARD_APP
             actions.Controls.Add(_btnRefreshAll);
             actions.Controls.Add(BarDivider());
 
-            actions.Controls.Add(BuildUserChip());   // who is signed in: Change Password…, Sign Out
-
             _bell = new NotificationBell { Margin = new Padding(0, 0, 2, 0) };
             _bell.Click += (s, e) => ShowNotifications();
             _tip.SetTip(_bell, "Notifications: warnings, errors and finished jobs (Ctrl+Shift+N)");
@@ -677,9 +620,6 @@ namespace NPIC_CARD_APP
             _notices.Added += n => { if (n.Kind >= NoticeKind.Warning) _bell.Ring(); };
             actions.Controls.Add(_bell);
 
-            Control language = BuildLanguageSwitch();
-            language.Margin = new Padding(0, 4, 0, 4);
-            actions.Controls.Add(language);
             int printGroup = actions.Controls.Count;   // divider, print side and the print buttons: hidden without Print Cards
             actions.Controls.Add(BarDivider());
 
@@ -722,16 +662,6 @@ namespace NPIC_CARD_APP
         private static Control BarDivider()
         {
             return new Panel { Width = 1, Height = 22, BackColor = Border, Margin = new Padding(12, 9, 12, 9) };
-        }
-
-        private static string Greeting()
-        {
-            int hour = DateTime.Now.Hour;
-            string part = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-            // The signed-in user's name; Windows' user name only when nobody is signed in.
-            string user = Session.Current != null ? Session.Current.Name : Environment.UserName ?? "";
-            if (user.Length == 0) return part;
-            return part + ", " + char.ToUpperInvariant(user[0]) + user.Substring(1);
         }
 
         /// <summary>

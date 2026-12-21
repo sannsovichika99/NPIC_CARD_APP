@@ -158,6 +158,20 @@ namespace NPIC_CARD_APP
             A("{0} saved", "បានរក្សាទុក {0}");
             A("{0} of {1} match", "ត្រូវគ្នា {0} ក្នុងចំណោម {1}");
             A("Printed or not", "បោះពុម្ព ឬមិនទាន់");
+
+            // ---- Dashboard layout: Groups & topics sidebar, Printed switch ----
+            A("Groups & topics", "ក្រុម និងប្រធានបទ");
+            A("Every message", "សារទាំងអស់");
+            A("Search messages, groups, senders…", "ស្វែងរកសារ ក្រុម អ្នកផ្ញើ…");
+
+            // ---- Name after, on Bot Settings… ----
+            A("Name after", "ឈ្មោះនៅក្រោយ");
+            A("The words a student's name comes after in a group message, e.g. ខ្ញុំបាទឈ្មោះ. The Group Message Reader " +
+              "finds the student with them (Find Student, Copy Name, Create Topic…). Click a phrase to remove it.",
+                "ពាក្យដែលនៅមុខឈ្មោះនិស្សិតក្នុងសារក្រុម ឧ. ខ្ញុំបាទឈ្មោះ។ កម្មវិធីអានសារក្រុមប្រើពាក្យទាំងនេះដើម្បីរកនិស្សិត " +
+                "(ស្វែងរកនិស្សិត ចម្លងឈ្មោះ បង្កើតប្រធានបទ…)។ ចុចលើឃ្លាមួយដើម្បីលុបវា។");
+            A("No name found in the selected message. Add the words that come before the name under Name after in Bot Settings.",
+                "រកមិនឃើញឈ្មោះក្នុងសារដែលបានជ្រើសទេ។ សូមបន្ថែមពាក្យដែលនៅមុខឈ្មោះ នៅត្រង់ ឈ្មោះនៅក្រោយ ក្នុង ការកំណត់ Bot។");
             A("Show every message, or only those whose student's card is printed already, or not printed yet",
                 "បង្ហាញសារទាំងអស់ ឬតែសារដែលកាតនិស្សិតបានបោះពុម្ពរួច ឬមិនទាន់បោះពុម្ព");
             A("Not checked yet", "មិនទាន់បានពិនិត្យ");

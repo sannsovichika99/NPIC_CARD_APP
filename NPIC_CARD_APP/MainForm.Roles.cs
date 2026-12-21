@@ -86,7 +86,6 @@ namespace NPIC_CARD_APP
         private readonly List<KeyValuePair<Control, Permission>> _gatedControls = new List<KeyValuePair<Control, Permission>>();
 
         private PillButton _userChip;
-        private Label _lblGreeting;
 
         /// <summary>
         /// What can be changed on the Print setup card (Show all, the Tray page's boxes and Save): enabled only with
@@ -158,7 +157,7 @@ namespace NPIC_CARD_APP
 
         /// <summary>
         /// Reloads what the signed-in user may see, after Card Studio Admin changed the users or the Member permissions: every
-        /// gated menu command and button, the user chip (name, role) and the greeting. A Students, Dashboard or Telegram view
+        /// gated menu command and button, the user chip (name, role). A Students, Dashboard or Telegram view
         /// the user may no longer open goes back to Cards. No restart and no new sign-in needed.
         /// </summary>
         private void ReloadPermissions()
@@ -175,7 +174,6 @@ namespace NPIC_CARD_APP
             UpdateTileRfidButtons();   // Copy RFID under the cards
 
             UpdateUserChip();
-            if (_lblGreeting != null) _lblGreeting.Text = Greeting();
 
             Permission? needed = ViewPermission(CurrentView);
             if (needed != null && !Session.Can(needed.Value)) _viewTabs.SelectedIndex = (int)MainView.Cards;

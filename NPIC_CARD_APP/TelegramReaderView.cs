@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -13,11 +14,15 @@ namespace NPIC_CARD_APP
 {
     /// <summary>
     /// Group Message Reader, shown in the main window in place of the card preview (Cards | … | Telegram in the greeting
-    /// row, Telegram → Group Message Reader, Ctrl+Shift+Y), like the Student Dashboard: Connect / Disconnect, the reader's
-    /// status, and the messages saved in messages.json — newest first, updated live while connected, with the group, forum
-    /// topic and sender of each. The Topic box shows every message, one group, or one group › forum topic. The bot itself
-    /// (token, auto-connect, where messages are saved) is set up on <see cref="TelegramBotSettingsForm"/> (Bot Settings…).
-    /// The reader keeps running while another view is shown.
+    /// row, Telegram → Group Message Reader, Ctrl+Shift+Y), laid out like the Student Dashboard:
+    ///   Top bar: the reader's status as a pill (with the bot's @username) | Sent History…, Bot Settings…, Open Messages
+    ///            File, Connect / Disconnect.
+    ///   Sidebar: Groups &amp; topics with the number of messages of each: every message, one group, or one forum topic.
+    ///   Messages: the Printed switch and the search; Find Student, Copy Name, Copy Message, Create Topic…, Clear; the
+    ///            messages saved in messages.json — newest first, updated live while connected. The student named in each
+    ///            is found after the Name after phrases, set on Bot Settings….
+    /// The bot itself (token, auto-connect, where messages are saved) is set up on <see cref="TelegramBotSettingsForm"/>
+    /// (Bot Settings…). The reader keeps running while another view is shown.
     /// </summary>
     internal sealed class TelegramReaderView : UserControl
     {
@@ -29,9 +34,13 @@ namespace NPIC_CARD_APP
         private readonly AppSettings _settings;
         private readonly Action _saveSettings;
 
-        private readonly TextBox _txtSearch;
-        private readonly Label _lblState, _lblDetail, _lblBot, _lblCount;
+        private readonly SearchField _search;
+        private readonly TextBox _txtSearch;   // the box of _search
+        private readonly Label _lblDetail, _lblCount;
+        private readonly StatusPill _status;
         private readonly ListView _list;
+        /// <summary>Taller rows in the message list (a ListView takes its row height from its image list): Khmer needs the room.</summary>
+        private readonly ImageList _rowHeight = new ImageList { ImageSize = new Size(1, 28) };
         private readonly PillButton _btnConnect;
         /// <summary>Bot Settings…, Open Messages File, Connect, Create Topic…, Clear: shown only with <see cref="CanManage"/>.</summary>
         private readonly List<Control> _manageButtons = new List<Control>();
@@ -39,30 +48,40 @@ namespace NPIC_CARD_APP
         private readonly Dictionary<string, ListViewItem> _rows = new Dictionary<string, ListViewItem>(StringComparer.Ordinal);
         private bool _busy;
 
-        // ---- Topic: all messages, one group, or one group › topic ----
-        private const int TopicColumn = 2;
-        private readonly ComboBox _cboTopic;
+        /// <summary>Live messages update the sidebar counts once things are quiet, not once per message.</summary>
+        private readonly System.Windows.Forms.Timer _summaryTimer = new System.Windows.Forms.Timer { Interval = 400 };
+
+        // ---- Groups & topics sidebar: all messages, one group, or one group › topic ----
+        private const int GroupColumn = 1, TopicColumn = 2, MessageColumn = 6;
+        private readonly ListBox _topicList;
+        private List<TopicChoice> _topics = new List<TopicChoice>();
+        private int _hoverTopic = -1;
         private string _topicFilter = "";   // TopicChoice.Key of the choice in use; "" = every group and topic
+        private string _columnsFor;         // the kind of choice the Group / Topic columns were last sized for
         private bool _fillingTopics;
         private bool _loaded;          // LoadMessages ran once
-        private long? _shownBotId;     // the bot whose groups and topics the box and the list show (null = every bot)
+        private long? _shownBotId;     // the bot whose groups and topics the sidebar and the list show (null = every bot)
         /// <summary>Forum topic names known from the saved messages, by <see cref="BucketKey"/>.</summary>
         private readonly Dictionary<string, string> _topicNames = new Dictionary<string, string>(StringComparer.Ordinal);
 
         // ---- Printed: every message, or only those whose student's card is (not yet) in print-history.csv ----
         private enum PrintedFilter { Any = 0, Printed = 1, NotPrinted = 2 }
-        private readonly ComboBox _cboPrinted;
+        private readonly SegmentPicker _segPrinted;
         private PrintedFilter _printedFilter = PrintedFilter.Any;
 
-        /// <summary>One choice of the Topic box.</summary>
+        private enum TopicKind { All, Group, Topic }
+
+        /// <summary>One row of the Groups &amp; topics sidebar.</summary>
         private sealed class TopicChoice
         {
             public string Key;    // "" every message; "g:<group id>" one whole group; else BucketKey (one group › topic)
             public string Text;
+            public TopicKind Kind;
+            public int Count;     // messages of the bot in it
             public override string ToString() { return Text; }
         }
 
-        // ---- Name after: the phrases a student's name follows ("ខ្ញុំបាទឈ្មោះ", "នាងខ្ញុំ"…), one button each ----
+        // ---- Name after: the phrases a student's name follows ("ខ្ញុំបាទឈ្មោះ", "នាងខ្ញុំ"…), set on Bot Settings… ----
         private const int NameColumn = 4;
         /// <summary>"Find Student ›" on each message with a name: a click shows that student's card.</summary>
         private const int FindColumn = 5;
@@ -78,10 +97,9 @@ namespace NPIC_CARD_APP
         private Dictionary<string, PrintedInfo> _printed = new Dictionary<string, PrintedInfo>(StringComparer.Ordinal);
         private string _printedPath;
         private DateTime _printedStamp;
+        /// <summary>The Name after phrases (set on Bot Settings…), and the settings text they were read from.</summary>
         private List<string> _markers;
-        private readonly FlowLayoutPanel _phrases;
-        private readonly TextBox _txtPhrase;
-        private readonly PillButton _btnAddPhrase, _btnResetPhrases;
+        private string _markersText;
         private readonly ToolTip _tip = new ToolTip();
 
         /// <param name="saveSettings">Saves <paramref name="settings"/> to disk (the main window's settings object).</param>
@@ -96,174 +114,176 @@ namespace NPIC_CARD_APP
             BackColor = Theme.AppBack;
             Margin = new Padding(0);
 
-            // ---- Card header: title and subtitle | Open Messages File, Connect ----
-            var titles = new FlowLayoutPanel
+            // ---- Top bar: the reader's status | Sent History…, Bot Settings…, Open Messages File, Connect ----
+            _status = new StatusPill { Margin = new Padding(0, 10, 0, 0) };
+            var left = new FlowLayoutPanel
             {
-                FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Left,
-                BackColor = Theme.Surface, Margin = new Padding(0)
+                Dock = DockStyle.Fill, WrapContents = false, BackColor = Color.Transparent, Padding = new Padding(Theme.ShadowPad, 0, 0, 0)
             };
-            titles.Controls.Add(new Label
-            {
-                Text = Caption, AutoSize = true, Font = Theme.UiFont(12f, true), ForeColor = Theme.TextMain,
-                BackColor = Theme.Surface, Margin = new Padding(0)
-            });
-            titles.Controls.Add(new Label
-            {
-                Text = "New messages from your Telegram groups and forum topics, read by your bot", AutoSize = true,
-                Font = Theme.Small, ForeColor = Theme.TextSoft, BackColor = Theme.Surface, Margin = new Padding(0, 2, 0, 0)
-            });
+            left.Controls.Add(_status);
 
-            Button btnBot = ModalUi.Button("Bot Settings…", PillKind.Secondary, (s, e) => ShowBotSettings());
-            btnBot.Margin = new Padding(8, 0, 0, 0);
-            _tip.SetTip(btnBot, "The bot token, connecting when Card Studio starts, and where the messages are saved");
-            Button btnHistory = ModalUi.Button("Sent History…", PillKind.Secondary, (s, e) => ShowSentHistory());
-            btnHistory.Margin = new Padding(8, 0, 0, 0);
+            PillButton btnHistory = ModalUi.Button("Sent History…", PillKind.Secondary, (s, e) => ShowSentHistory());
+            btnHistory.Glyph = Theme.IcoHistory;
             _tip.SetTip(btnHistory, "The students the bot posted in forum topics with Create Topic…: when, the group and the topic");
-            Button btnFile = ModalUi.Button("Open Messages File", PillKind.Secondary, (s, e) => OpenFile());
-            btnFile.Margin = new Padding(8, 0, 0, 0);
+            PillButton btnBot = ModalUi.Button("Bot Settings…", PillKind.Secondary, (s, e) => ShowBotSettings());
+            btnBot.Glyph = Theme.IcoSettings;
+            _tip.SetTip(btnBot, "The bot token, connecting when Card Studio starts, and where the messages are saved");
+            PillButton btnFile = ModalUi.Button("Open Messages File", PillKind.Secondary, (s, e) => OpenFile());
+            btnFile.Glyph = Theme.IcoOpenFolder;
             _tip.SetTip(btnFile, "Show messages.json, where the group messages are saved, in Windows Explorer");
             _btnConnect = ModalUi.Button("Connect", PillKind.Primary, (s, e) => ToggleConnect());
-            _btnConnect.Margin = new Padding(8, 0, 0, 0);
+            _btnConnect.Glyph = Theme.IcoSend;
             var actions = new FlowLayoutPanel
             {
-                Anchor = AnchorStyles.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false,
-                BackColor = Theme.Surface, Margin = new Padding(12, 0, 0, 0)
+                Dock = DockStyle.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false,
+                BackColor = Color.Transparent, Padding = new Padding(0, 7, Theme.ShadowPad, 0)
             };
-            actions.Controls.Add(btnBot);
             actions.Controls.Add(btnHistory);
+            actions.Controls.Add(btnBot);
             actions.Controls.Add(btnFile);
             actions.Controls.Add(_btnConnect);
             _manageButtons.AddRange(new Control[] { btnBot, btnFile, _btnConnect });
 
-            var headerRow = new TableLayoutPanel
-            {
-                Dock = DockStyle.Top, Height = 58, ColumnCount = 2, RowCount = 1, BackColor = Theme.Surface,
-                Padding = new Padding(0, 0, 0, 4), Margin = new Padding(0)
-            };
-            headerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            headerRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            headerRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-            headerRow.Controls.Add(titles, 0, 0);
-            headerRow.Controls.Add(actions, 1, 0);
+            var topBar = new Panel { Dock = DockStyle.Top, Height = 52, BackColor = Color.Transparent };
+            topBar.Controls.Add(left);
+            topBar.Controls.Add(actions);
 
-            // ---- Status: "● Connected — reading new group messages   @bot", the last problem under it ----
-            _lblState = Value(true);
-            _lblBot = Value(false);
-            _lblBot.Margin = new Padding(14, 6, 0, 6);
-            _lblDetail = Value(false);
-            _lblDetail.MaximumSize = new Size(900, 0);
-            var stateRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), BackColor = Theme.Surface };
-            stateRow.Controls.Add(_lblState);
-            stateRow.Controls.Add(_lblBot);
-            var top = new TableLayoutPanel
+            // ---- The last problem of the reader, under the status (hidden while there is none) ----
+            _lblDetail = Lang.Keep(new Label
             {
-                Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 2, BackColor = Theme.Surface,
-                Padding = new Padding(0, 4, 0, 2), Margin = new Padding(0)
-            };
-            top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            top.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            top.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            top.Controls.Add(stateRow, 0, 0);
-            top.Controls.Add(_lblDetail, 0, 1);
+                Dock = DockStyle.Top, Height = 20, AutoEllipsis = true, UseMnemonic = false, Font = Theme.Small, Visible = false,
+                ForeColor = Theme.TextSoft, BackColor = Color.Transparent, Padding = new Padding(Theme.ShadowPad + 6, 0, 0, 0),
+                TextAlign = ContentAlignment.MiddleLeft
+            });
 
-            // ---- Name after ----
-            _markers = TelegramNameFinder.ParseMarkers(settings.TelegramNameMarkers);
-            _phrases = new FlowLayoutPanel
+            _summaryTimer.Tick += (s, e) =>
             {
-                Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true,
-                BackColor = Theme.Surface, Padding = new Padding(0, 6, 0, 4)
+                _summaryTimer.Stop();
+                if (!IsDisposed) RefreshTopics();
             };
-            _txtPhrase = new TextBox { Width = 170, Margin = new Padding(6, 5, 6, 0) };
-            _txtPhrase.HandleCreated += (s, e) => Lang.SetCueBanner(_txtPhrase, "New phrase, e.g. ខ្ញុំបាទឈ្មោះ");
-            _txtPhrase.KeyDown += (s, e) =>
-            {
-                if (e.KeyCode != Keys.Enter) return;
-                e.SuppressKeyPress = true;
-                AddPhrase();
-            };
-            _btnAddPhrase = ModalUi.ToolButton("Add", (s, e) => AddPhrase());
-            _btnResetPhrases = ModalUi.ToolButton("Reset", (s, e) => ResetPhrases());
-            _tip.SetToolTip(_btnResetPhrases, Lang.T("Put back the phrases Card Studio starts with"));
-            BuildPhraseButtons();
 
-            // ---- Messages: title, topic, count | Find Student, Copy Name, Copy Message, Create Topic, Clear, search ----
-            var bar = new TableLayoutPanel
+            // ---- Groups & topics: every message, one group, or one forum topic of a group ----
+            // Group and topic names are data: drawn as they are, never translated.
+            _topicList = new ListBox
             {
-                Dock = DockStyle.Top, Height = 46, ColumnCount = 10, RowCount = 1, BackColor = Theme.Surface,
-                Padding = new Padding(0, 4, 0, 4), Margin = new Padding(0)
+                Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, DrawMode = DrawMode.OwnerDrawFixed, IntegralHeight = false,
+                ItemHeight = 34, Font = Theme.Nav, BackColor = Theme.Surface, ForeColor = Theme.TextMain
             };
-            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            bar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 300f));
-            bar.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-            bar.Controls.Add(new Label
+            _topicList.DrawItem += DrawTopic;
+            _topicList.SelectedIndexChanged += (s, e) =>
             {
-                Text = "Messages", AutoSize = true, Font = Theme.UiFont(10f, true), ForeColor = Theme.TextMain,
-                BackColor = Theme.Surface, Margin = new Padding(0, 9, 10, 0)
-            }, 0, 0);
-            // Group and topic names are data: the box is filled with its texts already translated.
-            _cboTopic = Lang.Keep(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280, Margin = new Padding(0, 6, 12, 0) });
-            _cboTopic.SelectedIndexChanged += (s, e) =>
-            {
-                if (_fillingTopics) return;
-                var choice = _cboTopic.SelectedItem as TopicChoice;
-                _topicFilter = choice == null ? "" : choice.Key;
+                if (_fillingTopics || _topicList.SelectedIndex < 0 || _topicList.SelectedIndex >= _topics.Count) return;
+                string key = _topics[_topicList.SelectedIndex].Key;
+                if (key == _topicFilter) return;
+                _topicFilter = key;
                 LoadMessages(false);
             };
-            _tip.SetTip(_cboTopic, "Show the messages of every group, of one group, or of one forum topic of a group read by the bot in use");
-            bar.Controls.Add(_cboTopic, 1, 0);
-            // Its texts are put in translated already (FillPrintedChoices), and again when the language changes.
-            _cboPrinted = Lang.Keep(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150, Margin = new Padding(0, 6, 12, 0) });
-            FillPrintedChoices();
-            _cboPrinted.SelectedIndexChanged += (s, e) =>
+            _topicList.MouseMove += (s, e) =>
             {
-                if (_cboPrinted.SelectedIndex < 0) return;
-                var chosen = (PrintedFilter)_cboPrinted.SelectedIndex;
+                int at = _topicList.IndexFromPoint(e.Location);
+                if (at == _hoverTopic) return;
+                InvalidateTopic(_hoverTopic);
+                _hoverTopic = at;
+                InvalidateTopic(at);
+            };
+            _topicList.MouseLeave += (s, e) =>
+            {
+                InvalidateTopic(_hoverTopic);
+                _hoverTopic = -1;
+            };
+            _tip.SetTip(_topicList, "Show the messages of every group, of one group, or of one forum topic of a group read by the bot in use");
+
+            var sideCard = new ShadowCard(new Padding(8, 6, 8, 12));
+            sideCard.Controls.Add(_topicList);
+            sideCard.Controls.Add(Gap(4));
+            sideCard.Controls.Add(new CardHeader("Groups & topics") { Padding = new Padding(10, 0, 0, 0) });
+
+            // ---- Messages card: title | Printed, search ----
+            _segPrinted = new SegmentPicker(new[] { "Every message", "Printed", "Not printed yet" })
+            {
+                SelectedIndex = 0, Margin = new Padding(0, 7, 12, 0)
+            };
+            _segPrinted.SelectedIndexChanged += (s, e) =>
+            {
+                if (_segPrinted.SelectedIndex < 0) return;
+                var chosen = (PrintedFilter)_segPrinted.SelectedIndex;
                 if (chosen == _printedFilter) return;
                 _printedFilter = chosen;
                 LoadMessages(false);
             };
-            _tip.SetTip(_cboPrinted, "Show every message, or only those whose student's card is printed already, or not printed yet");
-            bar.Controls.Add(_cboPrinted, 2, 0);
-            _lblCount = new Label
+            _tip.SetTip(_segPrinted, "Show every message, or only those whose student's card is printed already, or not printed yet");
+            _search = new SearchField(Theme.Nav)
             {
-                AutoSize = true, ForeColor = Theme.TextSoft, BackColor = Theme.Surface, Margin = new Padding(0, 10, 0, 0), UseMnemonic = false
+                Width = 290, Height = 34, Chip = "Ctrl+F", Clearable = true, FocusFill = true, Margin = new Padding(0, 3, 0, 0)
             };
-            bar.Controls.Add(_lblCount, 3, 0);
+            _txtSearch = _search.Box;
+            _txtSearch.HandleCreated += (s, e) => Lang.SetCueBanner(_txtSearch, "Search messages, groups, senders…");
+            _txtSearch.TextChanged += (s, e) => LoadMessages(false);
+            var header = new CardHeader("Messages", _segPrinted, _search) { Height = 42 };
+
+            // ---- Actions: Find Student, Copy Name, Copy Message · count / notes · Create Topic…, Clear ----
             PillButton btnFind = ModalUi.ToolButton("Find Student", (s, e) => FindStudent());
+            btnFind.Glyph = Theme.IcoSearch;
             _tip.SetTip(btnFind, "Show the card of the student named in the selected message (Enter)");
             PillButton btnCopyName = ModalUi.ToolButton("Copy Name", (s, e) => CopyName());
+            btnCopyName.Glyph = Theme.IcoPeople;
             _tip.SetTip(btnCopyName, "Copy the student name of the selected messages, found after the Name after phrases (Ctrl+Shift+C)");
             PillButton btnCopyMessage = ModalUi.ToolButton("Copy Message", (s, e) => CopySelected());
+            btnCopyMessage.Glyph = Theme.IcoCopy;
             _tip.SetTip(btnCopyMessage, "Copy the text of the selected messages (Ctrl+C)");
-            bar.Controls.Add(btnFind, 4, 0);
-            bar.Controls.Add(btnCopyName, 5, 0);
-            bar.Controls.Add(btnCopyMessage, 6, 0);
-            PillButton btnClear = ModalUi.ToolButton("Clear", (s, e) => ClearMessages());
-            _tip.SetTip(btnClear, "Delete the messages shown in the list (of the topic and search in use) from messages.json");
             PillButton btnTopic = ModalUi.ToolButton("Create Topic…", (s, e) => CreateTopic());
+            btnTopic.Glyph = Theme.IcoSend;
             _tip.SetTip(btnTopic, "The bot creates a forum topic in a group and posts the students of the selected messages whose card is printed");
-            bar.Controls.Add(btnTopic, 7, 0);
-            bar.Controls.Add(btnClear, 8, 0);
+            PillButton btnClear = ModalUi.ToolButton("Clear", (s, e) => ClearMessages());
+            btnClear.Glyph = Theme.IcoDelete;
+            btnClear.Margin = new Padding(0);
+            _tip.SetTip(btnClear, "Delete the messages shown in the list (of the topic and search in use) from messages.json");
             _manageButtons.Add(btnTopic);
             _manageButtons.Add(btnClear);
-            _txtSearch = new TextBox { Dock = DockStyle.Fill, Margin = new Padding(8, 7, 0, 0) };
-            _txtSearch.HandleCreated += (s, e) => Lang.SetCueBanner(_txtSearch, "Search messages, groups, senders… (Ctrl+F)");
-            _txtSearch.TextChanged += (s, e) => LoadMessages(false);
-            bar.Controls.Add(_txtSearch, 9, 0);
 
+            var tools = new FlowLayoutPanel
+            {
+                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, BackColor = Theme.Surface,
+                Margin = new Padding(0), Anchor = AnchorStyles.Left
+            };
+            tools.Controls.Add(btnFind);
+            tools.Controls.Add(btnCopyName);
+            tools.Controls.Add(btnCopyMessage);
+            _lblCount = new Label
+            {
+                AutoSize = true, AutoEllipsis = true, ForeColor = Theme.TextSoft, BackColor = Theme.Surface, Margin = new Padding(8, 0, 8, 0),
+                Anchor = AnchorStyles.Left, UseMnemonic = false
+            };
+            var manage = new FlowLayoutPanel
+            {
+                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, BackColor = Theme.Surface,
+                Margin = new Padding(0), Anchor = AnchorStyles.Right
+            };
+            manage.Controls.Add(btnTopic);
+            manage.Controls.Add(btnClear);
+            var actionRow = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top, Height = 42, ColumnCount = 3, RowCount = 1, BackColor = Theme.Surface,
+                Padding = new Padding(0, 2, 0, 4), Margin = new Padding(0)
+            };
+            actionRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            actionRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            actionRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            actionRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            actionRow.Controls.Add(tools, 0, 0);
+            actionRow.Controls.Add(_lblCount, 1, 0);
+            actionRow.Controls.Add(manage, 2, 0);
+
+            // ---- Name after: the phrases are set on Bot Settings… ----
+            _markersText = settings.TelegramNameMarkers;
+            _markers = TelegramNameFinder.ParseMarkers(_markersText);
+
+            // ---- The messages ----
             _list = new ListView
             {
                 Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HideSelection = false,
-                HeaderStyle = ColumnHeaderStyle.Nonclickable, BorderStyle = BorderStyle.FixedSingle,
-                BackColor = Theme.SurfaceAlt, ForeColor = Theme.TextMain, ShowItemToolTips = true
+                HeaderStyle = ColumnHeaderStyle.Nonclickable, BorderStyle = BorderStyle.None, SmallImageList = _rowHeight,
+                BackColor = Theme.Surface, ForeColor = Theme.TextMain, ShowItemToolTips = true
             };
             _list.Columns.Add("Received", 120);
             _list.Columns.Add("Group", 150);
@@ -272,7 +292,8 @@ namespace NPIC_CARD_APP
             _list.Columns.Add("Name", 140);
             _list.Columns.Add("Student", 170);
             _list.Columns.Add("Message", 400);
-            _list.Resize += (s, e) => _list.Columns[6].Width = Math.Max(160, _list.ClientSize.Width - 860 - 4);
+            _list.Resize += (s, e) => FitMessageColumn();
+            _list.ColumnWidthChanged += (s, e) => { if (e.ColumnIndex != MessageColumn) FitMessageColumn(); };
             // The "Find Student ›" cell works like a link: a hand over it, a click shows the student.
             _list.MouseMove += (s, e) => _list.Cursor = FindCellAt(e.Location) != null ? Cursors.Hand : Cursors.Default;
             _list.MouseLeave += (s, e) => _list.Cursor = Cursors.Default;
@@ -297,17 +318,28 @@ namespace NPIC_CARD_APP
             };
             _list.MouseUp += (s, e) => { if (e.Button == MouseButtons.Right) ShowRowMenu(e.Location); };
 
-            var card = new ShadowCard(new Padding(20, 10, 20, 14));
+            var messagesCard = new ShadowCard(new Padding(20, 6, 20, 14));
             // Docking runs in reverse add order: the fill control first, the edges last.
-            card.Controls.Add(_list);
-            card.Controls.Add(bar);
-            card.Controls.Add(_phrases);
-            card.Controls.Add(Hairline());
-            card.Controls.Add(top);
-            card.Controls.Add(Gap(6));
-            card.Controls.Add(Hairline());
-            card.Controls.Add(headerRow);
-            Controls.Add(card);
+            messagesCard.Controls.Add(_list);
+            messagesCard.Controls.Add(Hairline());
+            messagesCard.Controls.Add(actionRow);
+            messagesCard.Controls.Add(header);
+
+            // ---- Sidebar | messages ----
+            var body = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Theme.AppBack,
+                Padding = new Padding(0, 0, 0, 4), Margin = new Padding(0)
+            };
+            body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 290f));
+            body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            body.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            body.Controls.Add(sideCard, 0, 0);
+            body.Controls.Add(messagesCard, 1, 0);
+
+            Controls.Add(body);
+            Controls.Add(_lblDetail);
+            Controls.Add(topBar);
 
             _reader.StatusChanged += OnStatusChanged;
             _reader.MessageReceived += OnMessageReceived;
@@ -321,7 +353,9 @@ namespace NPIC_CARD_APP
             {
                 _reader.StatusChanged -= OnStatusChanged;
                 _reader.MessageReceived -= OnMessageReceived;
+                _summaryTimer.Dispose();
                 _tip.Dispose();
+                _rowHeight.Dispose();
             }
             base.Dispose(disposing);
         }
@@ -331,8 +365,10 @@ namespace NPIC_CARD_APP
             base.OnVisibleChanged(e);
             if (!Visible) return;
             RefreshState();   // Connect / Disconnect of the Telegram menu may have run while another view was shown
-            // Cards may have been printed on the card page meanwhile: with the Printed box in use, they may move out of the list.
-            if (_loaded && RefreshPrinted())
+            // Cards may have been printed on the card page meanwhile: with the Printed switch in use, they may move out of the list.
+            // The Name after phrases may have been changed on Bot Settings… (Telegram menu) meanwhile.
+            if (_loaded && SyncMarkers()) LoadMessages(false);
+            else if (_loaded && RefreshPrinted())
             {
                 if (_printedFilter == PrintedFilter.Any) UpdateStudentCells();
                 else LoadMessages(false);
@@ -459,22 +495,17 @@ namespace NPIC_CARD_APP
                 text = string.IsNullOrEmpty(_settings.TelegramBotToken)
                     ? "● No bot set up yet — open Bot Settings… and paste its token"
                     : "● Disconnected — press Connect to read the groups";
-            _lblState.Text = Lang.T(text);
-            _lblState.ForeColor = color;
+            _status.SetStatus(Lang.T(text), color, string.IsNullOrEmpty(_reader.BotUsername) ? null : "@" + _reader.BotUsername);
             _lblDetail.Text = detail ?? "";
             _lblDetail.ForeColor = status == ReaderStatus.Error ? Theme.Danger : Theme.TextSoft;
             _lblDetail.Visible = !string.IsNullOrEmpty(detail);
 
             bool active = _reader.IsActive;
-            _lblBot.Text = string.IsNullOrEmpty(_reader.BotUsername) ? "" : "@" + _reader.BotUsername;
-            _lblBot.Visible = _lblBot.Text.Length > 0;
             _btnConnect.Text = Lang.T(active || status == ReaderStatus.Stopping ? "Disconnect" : "Connect");
             _btnConnect.Enabled = !_busy && status != ReaderStatus.Stopping;
 
-            // Another bot connected: its groups and topics in the Topic box, its messages in the list.
-            FillPrintedChoices();   // the language may have changed
+            // Another bot connected: its groups and topics in the sidebar, its messages in the list.
             if (_loaded && ActiveBotId() != _shownBotId) LoadMessages(false);
-            else if (_loaded && _cboTopic.Items.Count > 0 && _cboTopic.Items[0].ToString() != AllChoiceText()) RefreshTopics();
         }
 
         /// <summary>Bot Settings…: the token, auto-connect and file of the bot (Settings &amp; Help → Telegram Bot…).</summary>
@@ -482,7 +513,9 @@ namespace NPIC_CARD_APP
         {
             if (!_canManage) return;
             using (var form = new TelegramBotSettingsForm(_reader, _settings, _saveSettings)) form.ShowDialog(FindForm());
-            if (!IsDisposed) RefreshState();
+            if (IsDisposed) return;
+            RefreshState();
+            if (SyncMarkers()) LoadMessages(false);   // the Name after phrases were changed there
         }
 
         // ===================== Messages =====================
@@ -494,9 +527,13 @@ namespace NPIC_CARD_APP
             catch (InvalidOperationException) { }
         }
 
-        /// <summary>Shows the saved messages again, after messages were added to them outside the reader (Import Chat Export…).</summary>
+        /// <summary>
+        /// Shows the saved messages again, after messages were added to them outside the reader (Import Chat Export…) or the
+        /// Name after phrases were changed on Bot Settings… opened from the Telegram menu.
+        /// </summary>
         public void ReloadMessages()
         {
+            SyncMarkers();
             LoadMessages(false);
         }
 
@@ -544,6 +581,7 @@ namespace NPIC_CARD_APP
             {
                 _list.EndUpdate();
             }
+            SizeColumns();
 
             if (error != null)
             {
@@ -563,8 +601,14 @@ namespace NPIC_CARD_APP
         private void AddOrUpdate(TelegramMessage m, bool live)
         {
             if (live && !ForActiveBot(m)) return;
-            if (live && TopicIsNew(m)) RefreshTopics();  // a new group or topic for the Topic box, or a topic's name learnt
-            if (live && !Matches(m, _txtSearch.Text.Trim())) return;
+            if (live)
+            {
+                // The sidebar counts follow (a new group or topic, or a topic's name learnt, too), once things
+                // are quiet: a burst of messages fills them once.
+                _summaryTimer.Stop();
+                _summaryTimer.Start();
+                if (!Matches(m, _txtSearch.Text.Trim())) return;
+            }
             string key = m.GroupId.ToString(CultureInfo.InvariantCulture) + "/" + m.MessageId.ToString(CultureInfo.InvariantCulture);
             string name = TelegramNameFinder.Find(m.Text, _markers);
             string[] cells =
@@ -677,24 +721,6 @@ namespace NPIC_CARD_APP
             return query.Length == 0 && _topicFilter.Length == 0 && _printedFilter == PrintedFilter.Any;
         }
 
-        /// <summary>The Printed box's choices, in the language in use; the choice in use stays chosen.</summary>
-        private void FillPrintedChoices()
-        {
-            string[] texts = { Lang.T("Printed or not"), Lang.T("Printed"), Lang.T("Not printed yet") };
-            if (_cboPrinted.Items.Count == texts.Length && _cboPrinted.Items.Cast<object>().Select(o => o.ToString()).SequenceEqual(texts)) return;
-            _cboPrinted.BeginUpdate();
-            try
-            {
-                _cboPrinted.Items.Clear();
-                _cboPrinted.Items.AddRange(texts);
-            }
-            finally
-            {
-                _cboPrinted.EndUpdate();
-            }
-            _cboPrinted.SelectedIndex = (int)_printedFilter;
-        }
-
         private bool MatchesTopic(TelegramMessage m)
         {
             if (_topicFilter.Length == 0) return true;
@@ -711,15 +737,17 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>
-        /// Fills the Topic box from <paramref name="all"/>: every group and topic, then for each group (by name) the whole
-        /// group when it has more than one topic, and each topic. The choice in use stays chosen; when its group or topic is
-        /// no longer in the messages, every message is shown again.
+        /// Fills the Groups &amp; topics sidebar from <paramref name="all"/> (the messages of the bot in use), with the number
+        /// of messages of each: every group and topic, then each group (by name) and, under a group that has forum topics,
+        /// each topic. The choice in use stays chosen; when its group or topic is no longer in the messages, every message is
+        /// shown again.
         /// </summary>
         private void FillTopics(List<TelegramMessage> all)
         {
             _topicNames.Clear();
             var titles = new Dictionary<long, string>();
             var threads = new Dictionary<long, List<long?>>();
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (TelegramMessage m in all.OrderBy(x => x.ReceivedDateLocal))   // the newest title and topic name win
             {
                 titles[m.GroupId] = string.IsNullOrEmpty(m.GroupTitle) ? m.GroupId.ToString(CultureInfo.InvariantCulture) : m.GroupTitle;
@@ -727,15 +755,29 @@ namespace NPIC_CARD_APP
                 if (!threads.TryGetValue(m.GroupId, out list)) threads[m.GroupId] = list = new List<long?>();
                 if (!list.Contains(m.MessageThreadId)) list.Add(m.MessageThreadId);
                 if (!string.IsNullOrEmpty(m.TopicName)) _topicNames[BucketKey(m.GroupId, m.MessageThreadId)] = m.TopicName;
+                foreach (string key in new[] { GroupKey(m.GroupId), BucketKey(m.GroupId, m.MessageThreadId) })
+                {
+                    int n;
+                    counts.TryGetValue(key, out n);
+                    counts[key] = n + 1;
+                }
             }
 
-            var choices = new List<TopicChoice> { new TopicChoice { Key = "", Text = AllChoiceText() } };
+            var choices = new List<TopicChoice>
+            {
+                new TopicChoice { Key = "", Text = Lang.T("All groups and topics"), Kind = TopicKind.All, Count = all.Count }
+            };
             foreach (KeyValuePair<long, string> g in titles.OrderBy(t => t.Value, StringComparer.CurrentCultureIgnoreCase))
             {
+                string groupKey = GroupKey(g.Key);
+                choices.Add(new TopicChoice { Key = groupKey, Text = g.Value, Kind = TopicKind.Group, Count = counts[groupKey] });
                 List<long?> list = threads[g.Key].OrderBy(t => t.HasValue).ThenBy(t => t ?? 0).ToList();   // no topic first
-                if (list.Count > 1) choices.Add(new TopicChoice { Key = GroupKey(g.Key), Text = g.Value + "  ›  " + Lang.T("All topics") });
+                if (list.Count == 1 && !list[0].HasValue) continue;   // a group without forum topics: the group row says it all
                 foreach (long? t in list)
-                    choices.Add(new TopicChoice { Key = BucketKey(g.Key, t), Text = g.Value + "  ›  " + TopicLabel(g.Key, t) });
+                {
+                    string key = BucketKey(g.Key, t);
+                    choices.Add(new TopicChoice { Key = key, Text = TopicLabel(g.Key, t), Kind = TopicKind.Topic, Count = counts[key] });
+                }
             }
 
             int keep = choices.FindIndex(c => c.Key == _topicFilter);
@@ -744,27 +786,34 @@ namespace NPIC_CARD_APP
                 keep = 0;
                 _topicFilter = "";
             }
-            bool same = _cboTopic.Items.Count == choices.Count
-                && _cboTopic.Items.Cast<TopicChoice>().Select(c => c.Key + "\n" + c.Text).SequenceEqual(choices.Select(c => c.Key + "\n" + c.Text));
+            bool sameRows = _topics.Count == choices.Count
+                && _topics.Select(c => c.Key + "\n" + c.Text).SequenceEqual(choices.Select(c => c.Key + "\n" + c.Text));
             _fillingTopics = true;
             try
             {
-                if (!same)
+                if (sameRows)
                 {
-                    _cboTopic.BeginUpdate();
+                    // Only the counts changed (a live message): no flicker, the scroll position stays.
+                    for (int i = 0; i < choices.Count; i++) _topics[i].Count = choices[i].Count;
+                    _topicList.Invalidate();
+                }
+                else
+                {
+                    int top = _topicList.TopIndex;
+                    _topics = choices;
+                    _topicList.BeginUpdate();
                     try
                     {
-                        _cboTopic.Items.Clear();
-                        _cboTopic.Items.AddRange(choices.ToArray<object>());
+                        _topicList.Items.Clear();
+                        _topicList.Items.AddRange(choices.ToArray<object>());
                     }
                     finally
                     {
-                        _cboTopic.EndUpdate();
+                        _topicList.EndUpdate();
                     }
-                    int widest = choices.Max(c => TextRenderer.MeasureText(c.Text, _cboTopic.Font).Width);
-                    _cboTopic.DropDownWidth = Math.Max(_cboTopic.Width, Math.Min(widest + SystemInformation.VerticalScrollBarWidth + 12, 640));
+                    if (top > 0 && top < choices.Count) _topicList.TopIndex = top;
                 }
-                if (_cboTopic.SelectedIndex != keep) _cboTopic.SelectedIndex = keep;
+                if (_topicList.SelectedIndex != keep) _topicList.SelectedIndex = keep;
             }
             finally
             {
@@ -772,23 +821,7 @@ namespace NPIC_CARD_APP
             }
         }
 
-        /// <summary>The first choice of the Topic box: "All groups and topics", with the bot's @username once it is known.</summary>
-        private string AllChoiceText()
-        {
-            string bot = _shownBotId.HasValue && _reader.BotId == _shownBotId ? _reader.BotUsername : null;
-            return string.IsNullOrEmpty(bot) ? Lang.T("All groups and topics") : Lang.F("All groups and topics of @{0}", bot);
-        }
-
-        /// <summary>A live message from a group or topic the Topic box does not have yet, or with a topic name not known yet.</summary>
-        private bool TopicIsNew(TelegramMessage m)
-        {
-            string key = BucketKey(m.GroupId, m.MessageThreadId);
-            if (!_cboTopic.Items.Cast<TopicChoice>().Any(c => c.Key == key)) return true;
-            string known;
-            return !string.IsNullOrEmpty(m.TopicName) && (!_topicNames.TryGetValue(key, out known) || known != m.TopicName);
-        }
-
-        /// <summary>Fills the Topic box again from the saved messages and shows the topic names learnt in the Topic column.</summary>
+        /// <summary>Fills the sidebar again from the saved messages and shows the topic names learnt in the Topic column.</summary>
         private void RefreshTopics()
         {
             FillTopics(_reader.Store.Snapshot().Where(ForActiveBot).ToList());
@@ -796,6 +829,96 @@ namespace NPIC_CARD_APP
             {
                 var rm = (TelegramMessage)row.Tag;
                 if (rm.MessageThreadId.HasValue) row.SubItems[TopicColumn].Text = TopicLabel(rm.GroupId, rm.MessageThreadId);
+            }
+        }
+
+        // ===================== Sidebar drawing =====================
+
+        private static readonly Font GroupFont = Theme.UiFont(9.75f, true);
+
+        private void InvalidateTopic(int index)
+        {
+            if (index >= 0 && index < _topicList.Items.Count) _topicList.Invalidate(_topicList.GetItemRectangle(index));
+        }
+
+        /// <summary>
+        /// One sidebar row: a soft accent band with a bar at the left for the choice in use, a lighter one under the mouse;
+        /// the icon (all messages, a group) or "#" (a topic, indented under its group), the name and the count in a pill.
+        /// </summary>
+        private void DrawTopic(object sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0 || e.Index >= _topics.Count) return;
+            TopicChoice c = _topics[e.Index];
+            Graphics g = e.Graphics;
+            Rectangle r = e.Bounds;
+            using (var back = new SolidBrush(Theme.Surface)) g.FillRectangle(back, r);
+            Theme.HighQuality(g);
+
+            bool selected = (e.State & DrawItemState.Selected) != 0;
+            bool hover = e.Index == _hoverTopic;
+            var band = new RectangleF(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4);
+            if (selected || hover)
+                using (GraphicsPath p = Theme.RoundRect(band, 8))
+                using (var b = new SolidBrush(selected ? Theme.AccentSoft : Theme.SurfaceHover))
+                    g.FillPath(b, p);
+            if (selected)
+                using (GraphicsPath p = Theme.RoundRect(new RectangleF(band.X, band.Y + 7, 3, band.Height - 14), 1.5f))
+                using (var bar = new SolidBrush(Theme.Accent))
+                    g.FillPath(bar, p);
+
+            float indent = c.Kind == TopicKind.Topic ? 22 : 0;
+            var icon = new RectangleF(r.X + 8 + indent, r.Y, 24, r.Height);
+            Color iconInk = selected ? Theme.Accent : Theme.TextMuted;
+            if (c.Kind == TopicKind.Topic) Theme.DrawText(g, "#", Theme.Nav, iconInk, icon, StringAlignment.Center);
+            else Theme.DrawIcon(g, c.Kind == TopicKind.All ? Theme.IcoMessage : Theme.IcoGroup, 15f, iconInk, icon);
+
+            string count = c.Count.ToString("N0");
+            float countW = g.MeasureString(count, Theme.Small).Width + 10;
+            var pill = new RectangleF(r.Right - countW - 8, r.Y + (r.Height - 20) / 2f, countW, 20);
+            using (GraphicsPath p = Theme.RoundRect(pill, 10))
+            using (var b = new SolidBrush(selected ? Theme.Surface : Theme.Tile))
+                g.FillPath(b, p);
+            Theme.DrawText(g, count, Theme.Small, selected ? Theme.Accent : Theme.TextSoft, pill, StringAlignment.Center);
+
+            Color ink = selected ? Theme.Accent : c.Kind == TopicKind.Topic ? Theme.TextSoft : Theme.TextMain;
+            Font font = c.Kind == TopicKind.Topic ? Theme.Nav : GroupFont;
+            Theme.DrawText(g, c.Text, font, ink, new RectangleF(icon.Right + 4, r.Y, Math.Max(10, pill.X - icon.Right - 10), r.Height));
+        }
+
+        // ===================== Columns =====================
+
+        /// <summary>
+        /// One group chosen in the sidebar: the Group column says nothing and is hidden; one topic: the Topic column too.
+        /// Sized only when the kind of choice changes, so widths the user dragged stay. The Message column takes the rest.
+        /// </summary>
+        private void SizeColumns()
+        {
+            string kind = _topicFilter.Length == 0 ? "" : _topicFilter.Substring(0, 2);
+            if (kind != _columnsFor)
+            {
+                _columnsFor = kind;
+                _list.Columns[GroupColumn].Width = kind.Length == 0 ? 150 : 0;
+                _list.Columns[TopicColumn].Width = kind == "t:" ? 0 : 130;
+            }
+            FitMessageColumn();
+        }
+
+        private bool _fitting;
+
+        private void FitMessageColumn()
+        {
+            if (_fitting || _list.Columns.Count <= MessageColumn) return;
+            _fitting = true;
+            try
+            {
+                int others = 0;
+                for (int i = 0; i < _list.Columns.Count; i++) if (i != MessageColumn) others += _list.Columns[i].Width;
+                int width = Math.Max(160, _list.ClientSize.Width - others - 4);
+                if (_list.Columns[MessageColumn].Width != width) _list.Columns[MessageColumn].Width = width;
+            }
+            finally
+            {
+                _fitting = false;
             }
         }
 
@@ -811,87 +934,16 @@ namespace NPIC_CARD_APP
 
         // ===================== Name after =====================
 
-        /// <summary>The "Name after:" row: one button per phrase, then the box and buttons to add or reset them.</summary>
-        private void BuildPhraseButtons()
+        /// <summary>
+        /// The Name after phrases changed on Bot Settings… (here, or from the Telegram menu while the reader was shown): the
+        /// names of the listed messages are found again. True when they had changed.
+        /// </summary>
+        private bool SyncMarkers()
         {
-            _phrases.SuspendLayout();
-            _phrases.Controls.Remove(_txtPhrase);
-            _phrases.Controls.Remove(_btnAddPhrase);
-            _phrases.Controls.Remove(_btnResetPhrases);
-            foreach (Control old in _phrases.Controls.Cast<Control>().ToList()) old.Dispose();
-
-            _phrases.Controls.Add(new Label
-            {
-                Text = "Name after:", AutoSize = true, ForeColor = Theme.TextSoft, BackColor = Theme.Surface, Margin = new Padding(0, 9, 8, 0)
-            });
-            foreach (string marker in _markers)
-            {
-                string phrase = marker;
-                PillButton chip = ModalUi.ToolButton(phrase + "  ▾", null);
-                chip.UseMnemonic = false;
-                chip.Click += (s, e) => ShowPhraseMenu(chip, phrase);
-                _tip.SetToolTip(chip, Lang.F("Copy the name after \"{0}\" in the selected message, or remove this phrase", phrase));
-                _phrases.Controls.Add(chip);
-            }
-            if (_markers.Count == 0)
-                _phrases.Controls.Add(new Label
-                {
-                    Text = "No phrases: add the words that come before a student's name", AutoSize = true,
-                    ForeColor = Theme.Warning, BackColor = Theme.Surface, Margin = new Padding(0, 9, 8, 0)
-                });
-            _phrases.Controls.Add(_txtPhrase);
-            _phrases.Controls.Add(_btnAddPhrase);
-            _phrases.Controls.Add(_btnResetPhrases);
-            _phrases.ResumeLayout(true);
-        }
-
-        private void ShowPhraseMenu(Control chip, string phrase)
-        {
-            ContextMenuStrip menu = ThemedMenu.Create();
-            TelegramMessage selected = SelectedMessages().FirstOrDefault();
-            string name = selected == null ? null : TelegramNameFinder.Find(selected.Text, new[] { phrase });
-            menu.Items.Add(ThemedMenu.Item(
-                name != null ? Lang.F("Copy \"{0}\"", name) : Lang.T("Copy the name after this phrase (select a message that has it)"),
-                () => CopyToClipboard(name), name != null));
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(ThemedMenu.Item(Lang.F("Remove \"{0}\"", phrase), () => RemovePhrase(phrase)));
-            menu.Closed += (s, e) => BeginInvoke((Action)menu.Dispose);
-            menu.Show(chip, new Point(0, chip.Height + 2));
-        }
-
-        private void AddPhrase()
-        {
-            string phrase = _txtPhrase.Text.Trim();
-            if (phrase.Length == 0)
-            {
-                _txtPhrase.Focus();
-                return;
-            }
-            if (!_markers.Any(m => string.Equals(m, phrase, StringComparison.OrdinalIgnoreCase))) _markers.Add(phrase);
-            _txtPhrase.Clear();
-            PhrasesChanged();
-            _txtPhrase.Focus();
-        }
-
-        private void RemovePhrase(string phrase)
-        {
-            _markers.RemoveAll(m => string.Equals(m, phrase, StringComparison.OrdinalIgnoreCase));
-            PhrasesChanged();
-        }
-
-        private void ResetPhrases()
-        {
-            _markers = TelegramNameFinder.DefaultMarkers.ToList();
-            PhrasesChanged();
-        }
-
-        /// <summary>Saves the phrases, rebuilds their buttons and finds the names of the listed messages again.</summary>
-        private void PhrasesChanged()
-        {
-            _settings.TelegramNameMarkers = TelegramNameFinder.JoinMarkers(_markers);
-            _saveSettings();
-            BuildPhraseButtons();
-            LoadMessages(false);
+            if (string.Equals(_settings.TelegramNameMarkers, _markersText, StringComparison.Ordinal)) return false;
+            _markersText = _settings.TelegramNameMarkers;
+            _markers = TelegramNameFinder.ParseMarkers(_markersText);
+            return true;
         }
 
         // ===================== Actions =====================
@@ -921,7 +973,7 @@ namespace NPIC_CARD_APP
             List<string> names = picked.Select(m => TelegramNameFinder.Find(m.Text, _markers)).Where(n => n != null).ToList();
             if (names.Count == 0)
             {
-                Flash(Lang.T("No name found in the selected message. Add the words that come before the name under Name after."), Theme.Warning);
+                Flash(Lang.T("No name found in the selected message. Add the words that come before the name under Name after in Bot Settings."), Theme.Warning);
                 return;
             }
             CopyToClipboard(string.Join("\r\n", names));
@@ -945,7 +997,7 @@ namespace NPIC_CARD_APP
             string name = TelegramNameFinder.Find(m.Text, _markers);
             if (name == null)
             {
-                Flash(Lang.T("No name found in the selected message. Add the words that come before the name under Name after."), Theme.Warning);
+                Flash(Lang.T("No name found in the selected message. Add the words that come before the name under Name after in Bot Settings."), Theme.Warning);
                 return;
             }
             if (_findStudent != null) _findStudent(name);
@@ -1070,7 +1122,7 @@ namespace NPIC_CARD_APP
             {
                 Flash(notPrinted.Count > 0
                     ? Lang.T("None of the selected students has a printed card yet.")
-                    : Lang.T("No name found in the selected message. Add the words that come before the name under Name after."),
+                    : Lang.T("No name found in the selected message. Add the words that come before the name under Name after in Bot Settings."),
                     Theme.Warning);
                 return;
             }
@@ -1404,16 +1456,64 @@ namespace NPIC_CARD_APP
 
         // ===================== Layout helpers =====================
 
-        private static Label Value(bool bold)
+        /// <summary>
+        /// The reader's status as a pill on the top bar: a dot in the status colour (with a soft halo while connected), the
+        /// status text and the bot's @username. Sizes itself to its text.
+        /// </summary>
+        private sealed class StatusPill : Control
         {
-            var l = new Label
-            {
-                AutoSize = true, ForeColor = Theme.TextMain, BackColor = Theme.Surface, UseMnemonic = false,
-                Margin = new Padding(0, 6, 0, 6), MaximumSize = new Size(520, 0)
-            };
             // The app's UI font: Control.DefaultFont has no Khmer letters, so bold Khmer came out small and clipped.
-            if (bold) l.Font = Theme.UiFont(9.75f, true);
-            return l;
+            private static readonly Font StateFont = Theme.UiFont(9.75f, true);
+            private const int H = 32, DotX = 14, TextX = 30;
+            private string _state = "", _bot;
+            private Color _color = Theme.TextMuted;
+
+            public StatusPill()
+            {
+                SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer |
+                         ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
+                BackColor = Color.Transparent;
+                Size = new Size(120, H);
+                AccessibleRole = AccessibleRole.StaticText;
+            }
+
+            /// <param name="state">The status in the app's language; a leading "●" is dropped (the pill draws its own dot).</param>
+            /// <param name="bot">"@username", or null while it is not known.</param>
+            public void SetStatus(string state, Color color, string bot)
+            {
+                state = (state ?? "").TrimStart('●', ' ');
+                if (state == _state && color == _color && bot == _bot) return;
+                _state = state;
+                _color = color;
+                _bot = bot;
+                AccessibleName = string.IsNullOrEmpty(bot) ? state : state + "  " + bot;
+                int w = TextX + TextRenderer.MeasureText(_state, StateFont).Width + 14;
+                if (!string.IsNullOrEmpty(_bot)) w += TextRenderer.MeasureText(_bot, Theme.Nav).Width + 10;
+                Size = new Size(w, H);
+                Invalidate();
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                base.OnPaint(e);
+                Graphics g = e.Graphics;
+                Theme.HighQuality(g);
+                var pill = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+                using (GraphicsPath p = Theme.RoundRect(pill, pill.Height / 2f))
+                {
+                    using (var b = new SolidBrush(Theme.Surface)) g.FillPath(b, p);
+                    using (var tint = new SolidBrush(Color.FromArgb(Theme.Dark ? 40 : 22, _color))) g.FillPath(tint, p);
+                    using (var pen = new Pen(Color.FromArgb(Theme.Dark ? 90 : 60, _color))) g.DrawPath(pen, p);
+                }
+                float cy = Height / 2f;
+                using (var halo = new SolidBrush(Color.FromArgb(50, _color))) g.FillEllipse(halo, DotX - 7, cy - 7, 14, 14);
+                using (var dot = new SolidBrush(_color)) g.FillEllipse(dot, DotX - 4, cy - 4, 8, 8);
+
+                int stateW = TextRenderer.MeasureText(_state, StateFont).Width;
+                Theme.DrawText(g, _state, StateFont, Theme.TextMain, new RectangleF(TextX, 0, stateW + 6, Height));
+                if (!string.IsNullOrEmpty(_bot))
+                    Theme.DrawText(g, _bot, Theme.Nav, Theme.Accent, new RectangleF(TextX + stateW + 8, 0, Width - TextX - stateW - 8, Height));
+            }
         }
 
         private static Panel Hairline()
