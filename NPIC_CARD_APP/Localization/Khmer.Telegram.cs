@@ -157,6 +157,9 @@ namespace NPIC_CARD_APP
             A("Copy Name (none found)", "ចម្លងឈ្មោះ (រកមិនឃើញ)");
             A("{0} saved", "បានរក្សាទុក {0}");
             A("{0} of {1} match", "ត្រូវគ្នា {0} ក្នុងចំណោម {1}");
+            A("Printed or not", "បោះពុម្ព ឬមិនទាន់");
+            A("Show every message, or only those whose student's card is printed already, or not printed yet",
+                "បង្ហាញសារទាំងអស់ ឬតែសារដែលកាតនិស្សិតបានបោះពុម្ពរួច ឬមិនទាន់បោះពុម្ព");
             A("Not checked yet", "មិនទាន់បានពិនិត្យ");
             A("● Checking the bot token…", "● កំពុងពិនិត្យ bot token…");
             A("● Connecting…", "● កំពុងភ្ជាប់…");
@@ -225,6 +228,11 @@ namespace NPIC_CARD_APP
                 "សារដែលផ្ញើមុនពេល bot ចូលក្រុម ពីប្រវត្តិសារដែលនាំចេញដោយ Telegram Desktop");
             A("Chat export", "ប្រវត្តិសារ");
             A("Save in group", "រក្សាទុកក្នុងក្រុម");
+            A("Filter", "តម្រង");
+            A("Search messages, senders, topics…", "ស្វែងរកសារ អ្នកផ្ញើ ប្រធានបទ…");
+            A("All {0} messages are imported.", "សារទាំង {0} នឹងត្រូវបាននាំចូល។");
+            A("{0} of {1} messages are imported (the filter leaves out the others).",
+                "សារ {0} ក្នុងចំណោម {1} នឹងត្រូវបាននាំចូល (តម្រងទុកសារផ្សេងទៀតចោល)។");
             A("Topics", "ប្រធានបទ");
             A("Import", "នាំចូល");
             A("{0} (a group of its own)", "{0} (ក្រុមដាច់ដោយឡែក)");

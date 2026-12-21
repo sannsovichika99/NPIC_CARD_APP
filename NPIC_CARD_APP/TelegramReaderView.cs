@@ -49,6 +49,11 @@ namespace NPIC_CARD_APP
         /// <summary>Forum topic names known from the saved messages, by <see cref="BucketKey"/>.</summary>
         private readonly Dictionary<string, string> _topicNames = new Dictionary<string, string>(StringComparer.Ordinal);
 
+        // ---- Printed: every message, or only those whose student's card is (not yet) in print-history.csv ----
+        private enum PrintedFilter { Any = 0, Printed = 1, NotPrinted = 2 }
+        private readonly ComboBox _cboPrinted;
+        private PrintedFilter _printedFilter = PrintedFilter.Any;
+
         /// <summary>One choice of the Topic box.</summary>
         private sealed class TopicChoice
         {
@@ -184,9 +189,10 @@ namespace NPIC_CARD_APP
             // ---- Messages: title, topic, count | Find Student, Copy Name, Copy Message, Create Topic, Clear, search ----
             var bar = new TableLayoutPanel
             {
-                Dock = DockStyle.Top, Height = 46, ColumnCount = 9, RowCount = 1, BackColor = Theme.Surface,
+                Dock = DockStyle.Top, Height = 46, ColumnCount = 10, RowCount = 1, BackColor = Theme.Surface,
                 Padding = new Padding(0, 4, 0, 4), Margin = new Padding(0)
             };
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
@@ -213,32 +219,45 @@ namespace NPIC_CARD_APP
             };
             _tip.SetTip(_cboTopic, "Show the messages of every group, of one group, or of one forum topic of a group read by the bot in use");
             bar.Controls.Add(_cboTopic, 1, 0);
+            // Its texts are put in translated already (FillPrintedChoices), and again when the language changes.
+            _cboPrinted = Lang.Keep(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150, Margin = new Padding(0, 6, 12, 0) });
+            FillPrintedChoices();
+            _cboPrinted.SelectedIndexChanged += (s, e) =>
+            {
+                if (_cboPrinted.SelectedIndex < 0) return;
+                var chosen = (PrintedFilter)_cboPrinted.SelectedIndex;
+                if (chosen == _printedFilter) return;
+                _printedFilter = chosen;
+                LoadMessages(false);
+            };
+            _tip.SetTip(_cboPrinted, "Show every message, or only those whose student's card is printed already, or not printed yet");
+            bar.Controls.Add(_cboPrinted, 2, 0);
             _lblCount = new Label
             {
                 AutoSize = true, ForeColor = Theme.TextSoft, BackColor = Theme.Surface, Margin = new Padding(0, 10, 0, 0), UseMnemonic = false
             };
-            bar.Controls.Add(_lblCount, 2, 0);
+            bar.Controls.Add(_lblCount, 3, 0);
             PillButton btnFind = ModalUi.ToolButton("Find Student", (s, e) => FindStudent());
             _tip.SetTip(btnFind, "Show the card of the student named in the selected message (Enter)");
             PillButton btnCopyName = ModalUi.ToolButton("Copy Name", (s, e) => CopyName());
             _tip.SetTip(btnCopyName, "Copy the student name of the selected messages, found after the Name after phrases (Ctrl+Shift+C)");
             PillButton btnCopyMessage = ModalUi.ToolButton("Copy Message", (s, e) => CopySelected());
             _tip.SetTip(btnCopyMessage, "Copy the text of the selected messages (Ctrl+C)");
-            bar.Controls.Add(btnFind, 3, 0);
-            bar.Controls.Add(btnCopyName, 4, 0);
-            bar.Controls.Add(btnCopyMessage, 5, 0);
+            bar.Controls.Add(btnFind, 4, 0);
+            bar.Controls.Add(btnCopyName, 5, 0);
+            bar.Controls.Add(btnCopyMessage, 6, 0);
             PillButton btnClear = ModalUi.ToolButton("Clear", (s, e) => ClearMessages());
             _tip.SetTip(btnClear, "Delete the messages shown in the list (of the topic and search in use) from messages.json");
             PillButton btnTopic = ModalUi.ToolButton("Create Topic…", (s, e) => CreateTopic());
             _tip.SetTip(btnTopic, "The bot creates a forum topic in a group and posts the students of the selected messages whose card is printed");
-            bar.Controls.Add(btnTopic, 6, 0);
-            bar.Controls.Add(btnClear, 7, 0);
+            bar.Controls.Add(btnTopic, 7, 0);
+            bar.Controls.Add(btnClear, 8, 0);
             _manageButtons.Add(btnTopic);
             _manageButtons.Add(btnClear);
             _txtSearch = new TextBox { Dock = DockStyle.Fill, Margin = new Padding(8, 7, 0, 0) };
             _txtSearch.HandleCreated += (s, e) => Lang.SetCueBanner(_txtSearch, "Search messages, groups, senders… (Ctrl+F)");
             _txtSearch.TextChanged += (s, e) => LoadMessages(false);
-            bar.Controls.Add(_txtSearch, 8, 0);
+            bar.Controls.Add(_txtSearch, 9, 0);
 
             _list = new ListView
             {
@@ -312,7 +331,12 @@ namespace NPIC_CARD_APP
             base.OnVisibleChanged(e);
             if (!Visible) return;
             RefreshState();   // Connect / Disconnect of the Telegram menu may have run while another view was shown
-            if (_loaded && RefreshPrinted()) UpdateStudentCells();   // cards may have been printed on the card page meanwhile
+            // Cards may have been printed on the card page meanwhile: with the Printed box in use, they may move out of the list.
+            if (_loaded && RefreshPrinted())
+            {
+                if (_printedFilter == PrintedFilter.Any) UpdateStudentCells();
+                else LoadMessages(false);
+            }
             if (IsHandleCreated)
                 BeginInvoke(new Action(() =>
                 {
@@ -448,6 +472,7 @@ namespace NPIC_CARD_APP
             _btnConnect.Enabled = !_busy && status != ReaderStatus.Stopping;
 
             // Another bot connected: its groups and topics in the Topic box, its messages in the list.
+            FillPrintedChoices();   // the language may have changed
             if (_loaded && ActiveBotId() != _shownBotId) LoadMessages(false);
             else if (_loaded && _cboTopic.Items.Count > 0 && _cboTopic.Items[0].ToString() != AllChoiceText()) RefreshTopics();
         }
@@ -527,7 +552,7 @@ namespace NPIC_CARD_APP
             }
             else
             {
-                _lblCount.Text = query.Length == 0 && _topicFilter.Length == 0
+                _lblCount.Text = NoFilter(query)
                     ? Lang.F("{0} saved", all.Count.ToString("N0"))
                     : Lang.F("{0} of {1} match", shown.Count.ToString("N0"), all.Count.ToString("N0"));
                 _lblCount.ForeColor = Theme.TextSoft;
@@ -579,7 +604,7 @@ namespace NPIC_CARD_APP
                 }
                 if (atTop) _list.EnsureVisible(0);
                 int saved = _reader.Store.Snapshot().Count(ForActiveBot);
-                if (_topicFilter.Length == 0) _lblCount.Text = Lang.F("{0} saved", saved.ToString("N0"));
+                if (NoFilter(_txtSearch.Text.Trim())) _lblCount.Text = Lang.F("{0} saved", saved.ToString("N0"));
                 else _lblCount.Text = Lang.F("{0} of {1} match", _list.Items.Count.ToString("N0"), saved.ToString("N0"));
                 _lblCount.ForeColor = Theme.TextSoft;
             }
@@ -597,6 +622,7 @@ namespace NPIC_CARD_APP
         private bool Matches(TelegramMessage m, string query)
         {
             if (!MatchesTopic(m)) return false;
+            if (!MatchesPrinted(m)) return false;
             if (string.IsNullOrEmpty(query)) return true;
             return Has(m.Text, query) || Has(m.GroupTitle, query) || Has(m.SenderDisplay, query)
                 || (m.MessageThreadId.HasValue && Has(TopicLabel(m.GroupId, m.MessageThreadId), query));
@@ -630,6 +656,43 @@ namespace NPIC_CARD_APP
         private static string GroupKey(long groupId)
         {
             return "g:" + groupId.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// The Printed box: Printed keeps the messages naming a student whose card is in print-history.csv; Not printed yet,
+        /// those naming a student whose card is not (a message without a name after the phrases names no student: neither).
+        /// </summary>
+        private bool MatchesPrinted(TelegramMessage m)
+        {
+            if (_printedFilter == PrintedFilter.Any) return true;
+            string name = TelegramNameFinder.Find(m.Text, _markers);
+            if (name == null) return false;
+            bool printed = _printed.ContainsKey(TelegramNameFinder.NameKey(name));
+            return _printedFilter == PrintedFilter.Printed ? printed : !printed;
+        }
+
+        /// <summary>No topic, search or Printed choice in use: the list shows every message of the bot.</summary>
+        private bool NoFilter(string query)
+        {
+            return query.Length == 0 && _topicFilter.Length == 0 && _printedFilter == PrintedFilter.Any;
+        }
+
+        /// <summary>The Printed box's choices, in the language in use; the choice in use stays chosen.</summary>
+        private void FillPrintedChoices()
+        {
+            string[] texts = { Lang.T("Printed or not"), Lang.T("Printed"), Lang.T("Not printed yet") };
+            if (_cboPrinted.Items.Count == texts.Length && _cboPrinted.Items.Cast<object>().Select(o => o.ToString()).SequenceEqual(texts)) return;
+            _cboPrinted.BeginUpdate();
+            try
+            {
+                _cboPrinted.Items.Clear();
+                _cboPrinted.Items.AddRange(texts);
+            }
+            finally
+            {
+                _cboPrinted.EndUpdate();
+            }
+            _cboPrinted.SelectedIndex = (int)_printedFilter;
         }
 
         private bool MatchesTopic(TelegramMessage m)
@@ -902,7 +965,7 @@ namespace NPIC_CARD_APP
                 Flash(Lang.T("No messages to clear."), Theme.Warning);
                 return;
             }
-            bool everything = query.Length == 0 && _topicFilter.Length == 0;
+            bool everything = NoFilter(query);
             string count = doomed.Count.ToString("N0");
             string ask = everything
                 ? Lang.F("Delete all {0} saved messages from messages.json?", count)
