@@ -159,6 +159,34 @@ namespace NPIC_CARD_APP
             A("{0} of {1} match", "ត្រូវគ្នា {0} ក្នុងចំណោម {1}");
             A("Printed or not", "បោះពុម្ព ឬមិនទាន់");
 
+            // ---- Contacted: the check box of each message ----
+            A("Mark as Contacted", "សម្គាល់ថាបានទាក់ទងរួច");
+            A("Mark as Not Contacted", "សម្គាល់ថាមិនទាន់ទាក់ទង");
+            A("✓ Contacted already.", "✓ បានទាក់ទងរួចហើយ។");
+            A("✓ Contacted on {0}.", "✓ បានទាក់ទងនៅ {0}។");
+            A("{0} marked as contacted.", "បានសម្គាល់ {0} ថាបានទាក់ទងរួច។");
+            A("{0} marked as not contacted.", "បានសម្គាល់ {0} ថាមិនទាន់ទាក់ទង។");
+            A("Cannot save {0}:", "មិនអាចរក្សាទុក {0} បានទេ៖");
+            A("Not contacted yet", "មិនទាន់ទាក់ទង");
+
+            // ---- Edit Message… ----
+            A("Edit Message…", "កែសារ…");
+            A("Edit Message", "កែសារ");
+            A("Change the text of the selected message as saved in messages.json, e.g. to fix a misspelt name (F2). The message in Telegram stays as it is.",
+                "កែអត្ថបទនៃសារដែលបានជ្រើស ដែលរក្សាទុកក្នុង messages.json ឧ. ដើម្បីកែឈ្មោះដែលសរសេរខុស (F2)។ សារក្នុង Telegram នៅដដែល។");
+            A("MESSAGE", "សារ");
+            A("Only the copy saved in messages.json changes: the message in Telegram stays as it is.",
+                "មានតែច្បាប់ចម្លងដែលរក្សាទុកក្នុង messages.json ប៉ុណ្ណោះដែលត្រូវកែ៖ សារក្នុង Telegram នៅដដែល។");
+            A("Put Back Original", "ដាក់អត្ថបទដើមវិញ");
+            A("Student name found: {0}", "ឈ្មោះនិស្សិតដែលរកឃើញ៖ {0}");
+            A("No student name found after the Name after phrases.", "រកមិនឃើញឈ្មោះនិស្សិតនៅក្រោយឃ្លា ឈ្មោះនៅក្រោយ ទេ។");
+            A("✎ Edited in Card Studio. Telegram sent:", "✎ បានកែក្នុង Card Studio។ Telegram បានផ្ញើ៖");
+            A("This message is no longer saved.", "សារនេះលែងត្រូវបានរក្សាទុកហើយ។");
+            A("Message saved.", "បានរក្សាទុកសារ។");
+            A("Message put back as Telegram sent it.", "បានដាក់សារវិញដូចដែល Telegram បានផ្ញើ។");
+            A("Show every message, or only those whose student was contacted already (ticked), or not contacted yet",
+                "បង្ហាញសារទាំងអស់ ឬតែសារដែលនិស្សិតបានទាក់ទងរួច (បានធីក) ឬមិនទាន់ទាក់ទង");
+
             // ---- Dashboard layout: Groups & topics sidebar, Printed switch ----
             A("Groups & topics", "ក្រុម និងប្រធានបទ");
             A("Every message", "សារទាំងអស់");

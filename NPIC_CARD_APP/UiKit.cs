@@ -74,6 +74,7 @@ namespace NPIC_CARD_APP
         public static readonly Color DangerSoft    = Pick(253, 233, 236,  74, 34, 44);
         public static readonly Color DangerSoftDown = Pick(250, 212, 219, 96, 40, 54);
         public static readonly Color Success       = Pick(34, 160, 100,   72, 199, 132);
+        public static readonly Color SuccessSoft   = Pick(228, 246, 236,  26, 58, 44);
 
         // Filled (primary) buttons and selections with white text: the primary colour in both themes.
         public static readonly Color ButtonA       = Palette.ButtonA;

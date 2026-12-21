@@ -38,6 +38,22 @@ namespace NPIC_CARD_APP.Services
         public DateTimeOffset ReceivedDateLocal { get; set; }
         public bool IsEdited { get; set; }
         public DateTime? EditedDateUtc { get; set; }
+        /// <summary>
+        /// The text as read from Telegram, when it was changed in Card Studio (Edit Message… in the Group Message Reader);
+        /// null when the text is as Telegram sent it. An edit made in Telegram afterwards replaces both.
+        /// </summary>
+        public string OriginalText { get; set; }
+
+        /// <summary>The text was changed in Card Studio (see <see cref="OriginalText"/>).</summary>
+        public bool IsEditedHere
+        {
+            get { return OriginalText != null; }
+        }
+
+        public TelegramMessage Clone()
+        {
+            return (TelegramMessage)MemberwiseClone();
+        }
 
         /// <summary>"First Last (@username)", or what part of it is known.</summary>
         public string SenderDisplay

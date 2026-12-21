@@ -38,7 +38,7 @@ namespace NPIC_CARD_APP
         private readonly TextBox _txtSearch;   // the box of _search
         private readonly Label _lblDetail, _lblCount;
         private readonly StatusPill _status;
-        private readonly ListView _list;
+        private readonly CheckListView _list;
         /// <summary>Taller rows in the message list (a ListView takes its row height from its image list): Khmer needs the room.</summary>
         private readonly ImageList _rowHeight = new ImageList { ImageSize = new Size(1, 28) };
         private readonly PillButton _btnConnect;
@@ -68,6 +68,11 @@ namespace NPIC_CARD_APP
         private enum PrintedFilter { Any = 0, Printed = 1, NotPrinted = 2 }
         private readonly SegmentPicker _segPrinted;
         private PrintedFilter _printedFilter = PrintedFilter.Any;
+
+        // ---- Contacted: every message, or only those whose student was (not yet) contacted (the rows' check boxes) ----
+        private enum ContactFilter { Any = 0, Contacted = 1, NotContacted = 2 }
+        private readonly SegmentPicker _segContacted;
+        private ContactFilter _contactFilter = ContactFilter.Any;
 
         private enum TopicKind { All, Group, Topic }
 
@@ -101,6 +106,13 @@ namespace NPIC_CARD_APP
         private List<string> _markers;
         private string _markersText;
         private readonly ToolTip _tip = new ToolTip();
+
+        // ---- Contacted: the check box of each row, kept in contacted.tsv next to messages.json; contacted rows are green ----
+        private TelegramContactLog _contacts;
+        private string _contactsPath;
+        private DateTime _contactsStamp;
+        /// <summary>Set while the code (not the user) checks rows: the change is not saved.</summary>
+        private bool _settingChecks;
 
         /// <param name="saveSettings">Saves <paramref name="settings"/> to disk (the main window's settings object).</param>
         /// <param name="findStudent">Shows the student with this name on the card page (the main window's Find Student).</param>
@@ -212,14 +224,27 @@ namespace NPIC_CARD_APP
                 LoadMessages(false);
             };
             _tip.SetTip(_segPrinted, "Show every message, or only those whose student's card is printed already, or not printed yet");
+            _segContacted = new SegmentPicker(new[] { "All", "Contacted", "Not contacted yet" })
+            {
+                SelectedIndex = 0, Margin = new Padding(0, 7, 12, 0)
+            };
+            _segContacted.SelectedIndexChanged += (s, e) =>
+            {
+                if (_segContacted.SelectedIndex < 0) return;
+                var chosen = (ContactFilter)_segContacted.SelectedIndex;
+                if (chosen == _contactFilter) return;
+                _contactFilter = chosen;
+                LoadMessages(false);
+            };
+            _tip.SetTip(_segContacted, "Show every message, or only those whose student was contacted already (ticked), or not contacted yet");
             _search = new SearchField(Theme.Nav)
             {
-                Width = 290, Height = 34, Chip = "Ctrl+F", Clearable = true, FocusFill = true, Margin = new Padding(0, 3, 0, 0)
+                Width = 240, Height = 34, Chip = "Ctrl+F", Clearable = true, FocusFill = true, Margin = new Padding(0, 3, 0, 0)
             };
             _txtSearch = _search.Box;
             _txtSearch.HandleCreated += (s, e) => Lang.SetCueBanner(_txtSearch, "Search messages, groups, senders…");
             _txtSearch.TextChanged += (s, e) => LoadMessages(false);
-            var header = new CardHeader("Messages", _segPrinted, _search) { Height = 42 };
+            var header = new CardHeader("Messages", _segPrinted, _segContacted, _search) { Height = 42 };
 
             // ---- Actions: Find Student, Copy Name, Copy Message · count / notes · Create Topic…, Clear ----
             PillButton btnFind = ModalUi.ToolButton("Find Student", (s, e) => FindStudent());
@@ -231,6 +256,10 @@ namespace NPIC_CARD_APP
             PillButton btnCopyMessage = ModalUi.ToolButton("Copy Message", (s, e) => CopySelected());
             btnCopyMessage.Glyph = Theme.IcoCopy;
             _tip.SetTip(btnCopyMessage, "Copy the text of the selected messages (Ctrl+C)");
+            PillButton btnEdit = ModalUi.ToolButton("Edit Message…", (s, e) => EditMessage());
+            btnEdit.Glyph = Theme.IcoEdit;
+            _tip.SetTip(btnEdit, "Change the text of the selected message as saved in messages.json, e.g. to fix a misspelt name (F2). The message in Telegram stays as it is.");
+            _manageButtons.Add(btnEdit);
             PillButton btnTopic = ModalUi.ToolButton("Create Topic…", (s, e) => CreateTopic());
             btnTopic.Glyph = Theme.IcoSend;
             _tip.SetTip(btnTopic, "The bot creates a forum topic in a group and posts the students of the selected messages whose card is printed");
@@ -249,6 +278,7 @@ namespace NPIC_CARD_APP
             tools.Controls.Add(btnFind);
             tools.Controls.Add(btnCopyName);
             tools.Controls.Add(btnCopyMessage);
+            tools.Controls.Add(btnEdit);
             _lblCount = new Label
             {
                 AutoSize = true, AutoEllipsis = true, ForeColor = Theme.TextSoft, BackColor = Theme.Surface, Margin = new Padding(8, 0, 8, 0),
@@ -279,13 +309,18 @@ namespace NPIC_CARD_APP
             _markers = TelegramNameFinder.ParseMarkers(_markersText);
 
             // ---- The messages ----
-            _list = new ListView
+            _list = new CheckListView
             {
-                Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HideSelection = false,
+                Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HideSelection = false, CheckBoxes = true,
                 HeaderStyle = ColumnHeaderStyle.Nonclickable, BorderStyle = BorderStyle.None, SmallImageList = _rowHeight,
                 BackColor = Theme.Surface, ForeColor = Theme.TextMain, ShowItemToolTips = true
             };
-            _list.Columns.Add("Received", 120);
+            _list.ItemChecked += (s, e) =>
+            {
+                if (_settingChecks) return;
+                SetContacted(new List<ListViewItem> { e.Item }, e.Item.Checked);
+            };
+            _list.Columns.Add("Received", 140);
             _list.Columns.Add("Group", 150);
             _list.Columns.Add("Topic", 130);
             _list.Columns.Add("From", 150);
@@ -313,6 +348,7 @@ namespace NPIC_CARD_APP
             {
                 // Double-click the Name cell copies the name; anywhere else, the message.
                 ListViewHitTestInfo hit = _list.HitTest(e.Location);
+                if (hit.Location == ListViewHitTestLocations.StateImage) return;   // a double click on the Contacted box
                 if (hit.Item != null && hit.SubItem != null && hit.Item.SubItems.IndexOf(hit.SubItem) == NameColumn) CopyName();
                 else if (FindCellAt(e.Location) == null) CopySelected();   // the Find cell already acted on the click
             };
@@ -404,6 +440,10 @@ namespace NPIC_CARD_APP
                 case Keys.Delete:
                     if (!_list.Focused) return false;   // a text box deletes its own text
                     DeleteSelected();
+                    return true;
+                case Keys.F2:
+                    if (!_list.Focused) return false;
+                    EditMessage();
                     return true;
                 case Keys.F5:
                     LoadMessages(true);
@@ -544,6 +584,7 @@ namespace NPIC_CARD_APP
         private void LoadMessages(bool fromDisk)
         {
             RefreshPrinted();
+            RefreshContacts();
             List<TelegramMessage> all;
             string error = null;
             if (!fromDisk || _reader.IsActive)
@@ -619,7 +660,7 @@ namespace NPIC_CARD_APP
                 m.SenderDisplay,
                 name ?? "",
                 "",   // SetStudentCell
-                (m.IsEdited ? "✎ " : "") + OneLine(m.Text)
+                (m.IsEdited || m.IsEditedHere ? "✎ " : "") + OneLine(m.Text)
             };
 
             ListViewItem item;
@@ -633,6 +674,11 @@ namespace NPIC_CARD_APP
             item = new ListViewItem(cells) { Tag = m, ToolTipText = m.Text, UseItemStyleForSubItems = false };
             SetStudentCell(item, name);
             _rows[key] = item;
+            CodeChecks(() => AddRow(item, live));
+        }
+
+        private void AddRow(ListViewItem item, bool live)
+        {
             if (live)
             {
                 // The list keeps its top row when a row is put above it, so it would look scrolled down by one: at the top,
@@ -667,6 +713,7 @@ namespace NPIC_CARD_APP
         {
             if (!MatchesTopic(m)) return false;
             if (!MatchesPrinted(m)) return false;
+            if (!MatchesContacted(m)) return false;
             if (string.IsNullOrEmpty(query)) return true;
             return Has(m.Text, query) || Has(m.GroupTitle, query) || Has(m.SenderDisplay, query)
                 || (m.MessageThreadId.HasValue && Has(TopicLabel(m.GroupId, m.MessageThreadId), query));
@@ -718,7 +765,16 @@ namespace NPIC_CARD_APP
         /// <summary>No topic, search or Printed choice in use: the list shows every message of the bot.</summary>
         private bool NoFilter(string query)
         {
-            return query.Length == 0 && _topicFilter.Length == 0 && _printedFilter == PrintedFilter.Any;
+            return query.Length == 0 && _topicFilter.Length == 0 && _printedFilter == PrintedFilter.Any
+                && _contactFilter == ContactFilter.Any;
+        }
+
+        /// <summary>The Contacted switch: Contacted keeps the ticked messages; Not contacted yet, the others.</summary>
+        private bool MatchesContacted(TelegramMessage m)
+        {
+            if (_contactFilter == ContactFilter.Any) return true;
+            bool contacted = _contacts != null && _contacts.ContactedAt(m.GroupId, m.MessageId).HasValue;
+            return _contactFilter == ContactFilter.Contacted ? contacted : !contacted;
         }
 
         private bool MatchesTopic(TelegramMessage m)
@@ -1361,6 +1417,224 @@ namespace NPIC_CARD_APP
                 cell.ForeColor = Theme.Accent;   // reads as a link
                 item.ToolTipText = m.Text;
             }
+            if (m.IsEditedHere)
+                item.ToolTipText += "\n\n" + Lang.T("✎ Edited in Card Studio. Telegram sent:") + "\n" + m.OriginalText;
+            ApplyContact(item);
+        }
+
+        // ===================== Edit Message =====================
+
+        /// <summary>
+        /// Edit Message… (button, F2, right-click): changes the text of the first selected message as saved in messages.json.
+        /// The row shows the new text, and the student name found in it, at once.
+        /// </summary>
+        private void EditMessage()
+        {
+            if (!_canManage) return;
+            ListViewItem item = _list.SelectedItems.Cast<ListViewItem>().OrderBy(i => i.Index).FirstOrDefault();
+            if (item == null)
+            {
+                Flash(Lang.T("Select a message first."), Theme.Warning);
+                return;
+            }
+            var m = (TelegramMessage)item.Tag;
+            string text;
+            using (var form = new TelegramEditMessageForm(m, _markers))
+            {
+                if (form.ShowDialog(FindForm()) != DialogResult.OK || IsDisposed) return;
+                text = form.MessageText;
+            }
+
+            TelegramMessage saved;
+            try
+            {
+                saved = _reader.Store.EditText(m, text);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
+            {
+                AppDialog.Show(this, ex.Message, Lang.T(Caption), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (saved == null)
+            {
+                Flash(Lang.T("This message is no longer saved."), Theme.Warning);
+                LoadMessages(false);
+                return;
+            }
+            if (ReferenceEquals(saved, item.Tag) || (saved.Text == m.Text && saved.OriginalText == m.OriginalText))
+            {
+                item.Tag = saved;
+                return;   // nothing changed
+            }
+            AddOrUpdate(saved, false);   // the row of this message: new text, name and Student cell
+            Flash(saved.IsEditedHere ? Lang.T("Message saved.") : Lang.T("Message put back as Telegram sent it."), Theme.Success);
+        }
+
+        // ===================== Contacted =====================
+
+        /// <summary>Reads contacted.tsv again when it changed (or messages.json moved). True when it was read again.</summary>
+        private bool RefreshContacts()
+        {
+            string path = TelegramContactLog.PathFor(_reader.Store.FilePath);
+            DateTime stamp;
+            try
+            {
+                stamp = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return false;
+            }
+            if (_contacts != null && path == _contactsPath && stamp == _contactsStamp) return false;
+            _contactsPath = path;
+            _contactsStamp = stamp;
+            try
+            {
+                _contacts = TelegramContactLog.Load(_reader.Store.FilePath);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                if (_contacts == null) _contacts = TelegramContactLog.Empty(_reader.Store.FilePath);
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The row's Contacted box, and a green row with "✓ Contacted on …" in its tooltip when the student of the message was
+        /// contacted already. Called after the tooltip of the Student cell is set.
+        /// </summary>
+        private void ApplyContact(ListViewItem item)
+        {
+            var m = (TelegramMessage)item.Tag;
+            DateTime? at = _contacts == null ? null : _contacts.ContactedAt(m.GroupId, m.MessageId);
+            bool contacted = at.HasValue;
+            if (item.Checked != contacted) CodeChecks(() => item.Checked = contacted);
+            Color back = contacted ? Theme.SuccessSoft : Theme.Surface;
+            item.BackColor = back;
+            foreach (ListViewItem.ListViewSubItem cell in item.SubItems) cell.BackColor = back;
+            if (contacted)
+                item.ToolTipText = (at.Value == DateTime.MinValue
+                        ? Lang.T("✓ Contacted already.")
+                        : Lang.F("✓ Contacted on {0}.", at.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)))
+                    + "\n\n" + item.ToolTipText;
+        }
+
+        /// <summary>
+        /// Marks the students of these rows as contacted (or not) in contacted.tsv, then checks and colours the rows. When
+        /// the file cannot be written the rows go back to what they were.
+        /// </summary>
+        private void SetContacted(List<ListViewItem> items, bool contacted)
+        {
+            if (items.Count == 0) return;
+            RefreshContacts();
+            int changed;
+            try
+            {
+                changed = _contacts.Set(items.Select(i => (TelegramMessage)i.Tag)
+                    .Select(m => new KeyValuePair<long, long>(m.GroupId, m.MessageId)).ToList(), contacted);
+                _contactsStamp = File.Exists(_contactsPath) ? File.GetLastWriteTimeUtc(_contactsPath) : DateTime.MinValue;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                changed = -1;
+                BeginInvoke((Action)(() =>
+                {
+                    if (IsDisposed) return;
+                    foreach (ListViewItem i in items) RestyleRow(i);
+                    AppDialog.Show(this, Lang.F("Cannot save {0}:", _contactsPath) + " " + ex.Message, Lang.T(Caption),
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }));
+            }
+            if (changed < 0) return;
+            foreach (ListViewItem i in items) RestyleRow(i);
+            if (changed == 0) return;
+            string note = contacted
+                ? Lang.F("{0} marked as contacted.", changed.ToString("N0"))
+                : Lang.F("{0} marked as not contacted.", changed.ToString("N0"));
+            if (_contactFilter == ContactFilter.Any)
+            {
+                Flash(note, Theme.Success);
+                return;
+            }
+            // The Contacted switch is in use: the rows just ticked (or unticked) leave the list. Not from inside the
+            // check box's own event, which may still be running.
+            BeginInvoke((Action)(() =>
+            {
+                if (IsDisposed) return;
+                LoadMessages(false);
+                Flash(note, Theme.Success);
+            }));
+        }
+
+        /// <summary>The Student cell, tooltip, Contacted box and colour of a row again.</summary>
+        private void RestyleRow(ListViewItem item)
+        {
+            SetStudentCell(item, TelegramNameFinder.Find(((TelegramMessage)item.Tag).Text, _markers));
+        }
+
+        /// <summary>Runs <paramref name="change"/>, which checks or unchecks rows from code: allowed, and not saved.</summary>
+        private void CodeChecks(Action change)
+        {
+            bool wasSetting = _settingChecks, wasAllowed = _list.CodeChecks;
+            _settingChecks = true;
+            _list.CodeChecks = true;
+            try
+            {
+                change();
+            }
+            finally
+            {
+                _settingChecks = wasSetting;
+                _list.CodeChecks = wasAllowed;
+            }
+        }
+
+        /// <summary>
+        /// The message list. Its check boxes (Contacted) change only with a click on the box, the Space key, or from code: a
+        /// ListView would also toggle them on a double click anywhere on the row, which here copies the message.
+        /// </summary>
+        private sealed class CheckListView : ListView
+        {
+            private const int WM_KEYDOWN = 0x0100, WM_CHAR = 0x0102, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONDBLCLK = 0x0203, VK_SPACE = 0x20;
+            private bool _userChecks;
+
+            /// <summary>True while the code checks or unchecks rows (filling the list, the right-click menu).</summary>
+            public bool CodeChecks { get; set; }
+
+            protected override void WndProc(ref Message m)
+            {
+                bool allow = false;
+                if (m.Msg == WM_LBUTTONDOWN || m.Msg == WM_LBUTTONDBLCLK)
+                {
+                    long lp = m.LParam.ToInt64();
+                    var at = new Point(unchecked((short)(lp & 0xFFFF)), unchecked((short)((lp >> 16) & 0xFFFF)));
+                    allow = HitTest(at).Location == ListViewHitTestLocations.StateImage;
+                }
+                else if ((m.Msg == WM_KEYDOWN || m.Msg == WM_CHAR) && m.WParam.ToInt64() == VK_SPACE)
+                    allow = true;
+
+                if (!allow)
+                {
+                    base.WndProc(ref m);
+                    return;
+                }
+                bool was = _userChecks;
+                _userChecks = true;
+                try
+                {
+                    base.WndProc(ref m);
+                }
+                finally
+                {
+                    _userChecks = was;
+                }
+            }
+
+            protected override void OnItemCheck(ItemCheckEventArgs e)
+            {
+                if (!_userChecks && !CodeChecks) e.NewValue = e.CurrentValue;
+                base.OnItemCheck(e);
+            }
         }
 
         /// <summary>The Student cells of every row again, after the print history changed.</summary>
@@ -1425,8 +1699,15 @@ namespace NPIC_CARD_APP
             menu.Items.Add(ThemedMenu.Item(name != null ? Lang.F("Copy Name: {0}", name) : Lang.T("Copy Name (none found)"),
                 CopyName, name != null));
             menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Message"), CopySelected));
-            if (_canManage)   // posting and deleting manage the bot (Telegram Bot & Corrections permission)
+            menu.Items.Add(new ToolStripSeparator());
+            List<ListViewItem> rows = _list.SelectedItems.Cast<ListViewItem>().ToList();
+            bool allContacted = rows.All(r => r.Checked);
+            menu.Items.Add(ThemedMenu.Item(Lang.T("Mark as Contacted"), () => SetContacted(rows, true), !allContacted));
+            menu.Items.Add(ThemedMenu.Item(Lang.T("Mark as Not Contacted"), () => SetContacted(rows, false), rows.Any(r => r.Checked)));
+            if (_canManage)   // editing, posting and deleting manage the bot (Telegram Bot & Corrections permission)
             {
+                menu.Items.Add(new ToolStripSeparator());
+                menu.Items.Add(ThemedMenu.Item(Lang.T("Edit Message…") + "\tF2", EditMessage));
                 menu.Items.Add(new ToolStripSeparator());
                 menu.Items.Add(ThemedMenu.Item(Lang.T("Create Topic for Printed Students…"), CreateTopic));
                 menu.Items.Add(new ToolStripSeparator());

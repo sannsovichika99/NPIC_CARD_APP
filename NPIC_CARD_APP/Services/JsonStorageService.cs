@@ -229,6 +229,42 @@ namespace NPIC_CARD_APP.Services
             }
         }
 
+        /// <summary>
+        /// Edit Message… in the Group Message Reader: changes the text of the saved message (same group and message id) and
+        /// saves the file. The text Telegram sent is kept in <see cref="TelegramMessage.OriginalText"/>; a text equal to it
+        /// puts the message back as Telegram sent it. Returns the saved message, or null when it is no longer saved.
+        /// Throws IOException / UnauthorizedAccessException when the file cannot be written (the list in memory is then
+        /// unchanged), InvalidDataException when the file cannot be read.
+        /// </summary>
+        public TelegramMessage EditText(TelegramMessage message, string text)
+        {
+            if (message == null) throw new ArgumentNullException("message");
+            lock (_gate)
+            {
+                if (!_loaded) Load();
+                int at;
+                if (!_index.TryGetValue(Key(message), out at)) return null;
+                TelegramMessage old = _items[at];
+                string original = old.OriginalText ?? old.Text ?? "";
+                TelegramMessage saved = old.Clone();
+                saved.Text = text ?? "";
+                saved.OriginalText = string.Equals(saved.Text, original, StringComparison.Ordinal) ? null : original;
+                if (string.Equals(saved.Text, old.Text, StringComparison.Ordinal) && saved.OriginalText == old.OriginalText) return old;
+
+                _items[at] = saved;
+                try
+                {
+                    WriteAtomic(FilePath, ToJson(_items));
+                }
+                catch
+                {
+                    _items[at] = old;
+                    throw;
+                }
+                return saved;
+            }
+        }
+
         /// <summary>Whether <paramref name="incoming"/> should replace <paramref name="saved"/> (same group and message).</summary>
         private static bool IsNewer(TelegramMessage incoming, TelegramMessage saved)
         {
@@ -287,7 +323,8 @@ namespace NPIC_CARD_APP.Services
                 Prop(sb, "received_date_local",
                     Quote(m.ReceivedDateLocal.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture)), false);
                 Prop(sb, "is_edited", m.IsEdited ? "true" : "false", false);
-                Prop(sb, "edited_date_utc", m.EditedDateUtc.HasValue ? Quote(Utc(m.EditedDateUtc.Value)) : "null", true);
+                Prop(sb, "edited_date_utc", m.EditedDateUtc.HasValue ? Quote(Utc(m.EditedDateUtc.Value)) : "null", m.OriginalText == null);
+                if (m.OriginalText != null) Prop(sb, "original_text", Quote(m.OriginalText), true);
                 sb.Append("  }");
             }
             sb.Append(items.Count > 0 ? "\n]\n" : "]\n");
@@ -354,7 +391,8 @@ namespace NPIC_CARD_APP.Services
                 MessageDateUtc = ParseUtc(TelegramMessage.Json.Str(o, "message_date_utc")) ?? DateTime.MinValue,
                 ReceivedDateLocal = ParseOffset(TelegramMessage.Json.Str(o, "received_date_local")),
                 IsEdited = TelegramMessage.Json.Bool(o, "is_edited"),
-                EditedDateUtc = ParseUtc(TelegramMessage.Json.Str(o, "edited_date_utc"))
+                EditedDateUtc = ParseUtc(TelegramMessage.Json.Str(o, "edited_date_utc")),
+                OriginalText = TelegramMessage.Json.Str(o, "original_text")
             };
         }
 
