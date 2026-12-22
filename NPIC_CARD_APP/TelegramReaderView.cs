@@ -52,7 +52,9 @@ namespace NPIC_CARD_APP
         private readonly System.Windows.Forms.Timer _summaryTimer = new System.Windows.Forms.Timer { Interval = 400 };
 
         // ---- Groups & topics sidebar: all messages, one group, or one group › topic ----
-        private const int GroupColumn = 1, TopicColumn = 2, MessageColumn = 6;
+        private const int GroupColumn = 2, TopicColumn = 3, MessageColumn = 7;
+        /// <summary>"☐" / "☑": the information in the message was confirmed. A click on it ticks or unticks it.</summary>
+        private const int ConfirmColumn = 1;
         private readonly ListBox _topicList;
         private List<TopicChoice> _topics = new List<TopicChoice>();
         private int _hoverTopic = -1;
@@ -87,9 +89,9 @@ namespace NPIC_CARD_APP
         }
 
         // ---- Name after: the phrases a student's name follows ("ខ្ញុំបាទឈ្មោះ", "នាងខ្ញុំ"…), set on Bot Settings… ----
-        private const int NameColumn = 4;
+        private const int NameColumn = 5;
         /// <summary>"Find Student ›" on each message with a name: a click shows that student's card.</summary>
-        private const int FindColumn = 5;
+        private const int FindColumn = 6;
         private readonly Action<string> _findStudent;
 
         // ---- Printed: names whose card is already in print-history.csv, shown as a note in the Student column ----
@@ -113,6 +115,14 @@ namespace NPIC_CARD_APP
         private DateTime _contactsStamp;
         /// <summary>Set while the code (not the user) checks rows: the change is not saved.</summary>
         private bool _settingChecks;
+
+        // ---- Confirmed: the Confirmed box of each row (the information in the message was checked), kept in confirmed.tsv ----
+        private TelegramContactLog _confirms;
+        private string _confirmsPath;
+        private DateTime _confirmsStamp;
+        private enum ConfirmFilter { Any = 0, Confirmed = 1, NotConfirmed = 2 }
+        private readonly SegmentPicker _segConfirmed;
+        private ConfirmFilter _confirmFilter = ConfirmFilter.Any;
 
         /// <param name="saveSettings">Saves <paramref name="settings"/> to disk (the main window's settings object).</param>
         /// <param name="findStudent">Shows the student with this name on the card page (the main window's Find Student).</param>
@@ -237,6 +247,19 @@ namespace NPIC_CARD_APP
                 LoadMessages(false);
             };
             _tip.SetTip(_segContacted, "Show every message, or only those whose student was contacted already (ticked), or not contacted yet");
+            _segConfirmed = new SegmentPicker(new[] { "All", "Confirmed", "Not confirmed yet" })
+            {
+                SelectedIndex = 0, Margin = new Padding(0, 7, 12, 0)
+            };
+            _segConfirmed.SelectedIndexChanged += (s, e) =>
+            {
+                if (_segConfirmed.SelectedIndex < 0) return;
+                var chosen = (ConfirmFilter)_segConfirmed.SelectedIndex;
+                if (chosen == _confirmFilter) return;
+                _confirmFilter = chosen;
+                LoadMessages(false);
+            };
+            _tip.SetTip(_segConfirmed, "Show every message, or only those whose information was confirmed already (☑), or not confirmed yet");
             _search = new SearchField(Theme.Nav)
             {
                 Width = 240, Height = 34, Chip = "Ctrl+F", Clearable = true, FocusFill = true, Margin = new Padding(0, 3, 0, 0)
@@ -244,7 +267,7 @@ namespace NPIC_CARD_APP
             _txtSearch = _search.Box;
             _txtSearch.HandleCreated += (s, e) => Lang.SetCueBanner(_txtSearch, "Search messages, groups, senders…");
             _txtSearch.TextChanged += (s, e) => LoadMessages(false);
-            var header = new CardHeader("Messages", _segPrinted, _segContacted, _search) { Height = 42 };
+            var header = new CardHeader("Messages", _segPrinted, _segContacted, _segConfirmed, _search) { Height = 42 };
 
             // ---- Actions: Find Student, Copy Name, Copy Message · count / notes · Create Topic…, Clear ----
             PillButton btnFind = ModalUi.ToolButton("Find Student", (s, e) => FindStudent());
@@ -321,6 +344,7 @@ namespace NPIC_CARD_APP
                 SetContacted(new List<ListViewItem> { e.Item }, e.Item.Checked);
             };
             _list.Columns.Add("Received", 140);
+            _list.Columns.Add("Confirmed", 90, HorizontalAlignment.Center);
             _list.Columns.Add("Group", 150);
             _list.Columns.Add("Topic", 130);
             _list.Columns.Add("From", 150);
@@ -329,24 +353,46 @@ namespace NPIC_CARD_APP
             _list.Columns.Add("Message", 400);
             _list.Resize += (s, e) => FitMessageColumn();
             _list.ColumnWidthChanged += (s, e) => { if (e.ColumnIndex != MessageColumn) FitMessageColumn(); };
-            // The "Find Student ›" cell works like a link: a hand over it, a click shows the student.
-            _list.MouseMove += (s, e) => _list.Cursor = FindCellAt(e.Location) != null ? Cursors.Hand : Cursors.Default;
+            // The "Find Student ›" cell works like a link: a hand over it, a click shows the student. The Confirmed cell
+            // works like a check box: a hand over it, a click ticks or unticks it.
+            _list.MouseMove += (s, e) =>
+                _list.Cursor = FindCellAt(e.Location) != null || ConfirmCellAt(e.Location) != null ? Cursors.Hand : Cursors.Default;
             _list.MouseLeave += (s, e) => _list.Cursor = Cursors.Default;
             _list.MouseClick += (s, e) =>
             {
                 if (e.Button != MouseButtons.Left) return;
+                ListViewItem confirm = ConfirmCellAt(e.Location);
+                if (confirm != null)
+                {
+                    ToggleConfirmed(new List<ListViewItem> { confirm });
+                    return;
+                }
                 ListViewItem item = FindCellAt(e.Location);
                 if (item != null) FindStudent((TelegramMessage)item.Tag);
             };
             _list.KeyDown += (s, e) =>
             {
+                if (e.KeyCode == Keys.Space && e.Modifiers == Keys.Control)
+                {
+                    // Ctrl+Space: the Confirmed box of the selected rows (Space alone is the Contacted box).
+                    e.SuppressKeyPress = true;
+                    ToggleConfirmed(_list.SelectedItems.Cast<ListViewItem>().ToList());
+                    return;
+                }
                 if (e.KeyCode != Keys.Enter || e.Modifiers != Keys.None) return;
                 e.SuppressKeyPress = true;
                 FindStudent();
             };
             _list.MouseDoubleClick += (s, e) =>
             {
-                // Double-click the Name cell copies the name; anywhere else, the message.
+                // A double click on the Confirmed cell is a second click on its box; on the Name cell it copies the
+                // name; anywhere else, the message.
+                ListViewItem confirm = ConfirmCellAt(e.Location);
+                if (confirm != null)
+                {
+                    ToggleConfirmed(new List<ListViewItem> { confirm });
+                    return;
+                }
                 ListViewHitTestInfo hit = _list.HitTest(e.Location);
                 if (hit.Location == ListViewHitTestLocations.StateImage) return;   // a double click on the Contacted box
                 if (hit.Item != null && hit.SubItem != null && hit.Item.SubItems.IndexOf(hit.SubItem) == NameColumn) CopyName();
@@ -585,6 +631,7 @@ namespace NPIC_CARD_APP
         {
             RefreshPrinted();
             RefreshContacts();
+            RefreshConfirms();
             List<TelegramMessage> all;
             string error = null;
             if (!fromDisk || _reader.IsActive)
@@ -655,6 +702,7 @@ namespace NPIC_CARD_APP
             string[] cells =
             {
                 m.ReceivedDateLocal == DateTimeOffset.MinValue ? "" : m.ReceivedDateLocal.LocalDateTime.ToString("yyyy-MM-dd HH:mm"),
+                "",   // ApplyContact: the Confirmed box
                 m.GroupTitle ?? "",
                 m.MessageThreadId.HasValue ? TopicLabel(m.GroupId, m.MessageThreadId) : "",
                 m.SenderDisplay,
@@ -714,6 +762,7 @@ namespace NPIC_CARD_APP
             if (!MatchesTopic(m)) return false;
             if (!MatchesPrinted(m)) return false;
             if (!MatchesContacted(m)) return false;
+            if (!MatchesConfirmed(m)) return false;
             if (string.IsNullOrEmpty(query)) return true;
             return Has(m.Text, query) || Has(m.GroupTitle, query) || Has(m.SenderDisplay, query)
                 || (m.MessageThreadId.HasValue && Has(TopicLabel(m.GroupId, m.MessageThreadId), query));
@@ -766,7 +815,15 @@ namespace NPIC_CARD_APP
         private bool NoFilter(string query)
         {
             return query.Length == 0 && _topicFilter.Length == 0 && _printedFilter == PrintedFilter.Any
-                && _contactFilter == ContactFilter.Any;
+                && _contactFilter == ContactFilter.Any && _confirmFilter == ConfirmFilter.Any;
+        }
+
+        /// <summary>The Confirmed switch: Confirmed keeps the messages with a ticked Confirmed box; Not confirmed yet, the others.</summary>
+        private bool MatchesConfirmed(TelegramMessage m)
+        {
+            if (_confirmFilter == ConfirmFilter.Any) return true;
+            bool confirmed = _confirms != null && _confirms.ContactedAt(m.GroupId, m.MessageId).HasValue;
+            return _confirmFilter == ConfirmFilter.Confirmed ? confirmed : !confirmed;
         }
 
         /// <summary>The Contacted switch: Contacted keeps the ticked messages; Not contacted yet, the others.</summary>
@@ -1517,6 +1574,17 @@ namespace NPIC_CARD_APP
                         ? Lang.T("✓ Contacted already.")
                         : Lang.F("✓ Contacted on {0}.", at.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)))
                     + "\n\n" + item.ToolTipText;
+
+            // The Confirmed box: "☑" in green when the information in the message was confirmed, else an empty "☐".
+            DateTime? confirmedAt = _confirms == null ? null : _confirms.ContactedAt(m.GroupId, m.MessageId);
+            ListViewItem.ListViewSubItem box = item.SubItems[ConfirmColumn];
+            box.Text = confirmedAt.HasValue ? "☑" : "☐";
+            box.ForeColor = confirmedAt.HasValue ? Theme.Success : Theme.TextMuted;
+            if (confirmedAt.HasValue)
+                item.ToolTipText = (confirmedAt.Value == DateTime.MinValue
+                        ? Lang.T("☑ Information confirmed.")
+                        : Lang.F("☑ Information confirmed on {0}.", confirmedAt.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)))
+                    + (contacted ? "\n" : "\n\n") + item.ToolTipText;   // one line with "✓ Contacted on …"
         }
 
         /// <summary>
@@ -1570,6 +1638,99 @@ namespace NPIC_CARD_APP
         private void RestyleRow(ListViewItem item)
         {
             SetStudentCell(item, TelegramNameFinder.Find(((TelegramMessage)item.Tag).Text, _markers));
+        }
+
+        // ===================== Confirmed =====================
+
+        /// <summary>Reads confirmed.tsv again when it changed (or messages.json moved). True when it was read again.</summary>
+        private bool RefreshConfirms()
+        {
+            string messages = _reader.Store.FilePath;
+            string path = TelegramContactLog.PathFor(messages, TelegramContactLog.ConfirmedFile);
+            DateTime stamp;
+            try
+            {
+                stamp = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return false;
+            }
+            if (_confirms != null && path == _confirmsPath && stamp == _confirmsStamp) return false;
+            _confirmsPath = path;
+            _confirmsStamp = stamp;
+            try
+            {
+                _confirms = TelegramContactLog.Load(messages, TelegramContactLog.ConfirmedFile);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                if (_confirms == null) _confirms = TelegramContactLog.Empty(messages, TelegramContactLog.ConfirmedFile);
+            }
+            return true;
+        }
+
+        private bool IsConfirmed(ListViewItem item)
+        {
+            var m = (TelegramMessage)item.Tag;
+            return _confirms != null && _confirms.ContactedAt(m.GroupId, m.MessageId).HasValue;
+        }
+
+        /// <summary>A click on the Confirmed box, or Ctrl+Space: unticks the rows when all of them are ticked, else ticks them all.</summary>
+        private void ToggleConfirmed(List<ListViewItem> items)
+        {
+            if (items.Count == 0) return;
+            RefreshConfirms();
+            SetConfirmed(items, !items.All(IsConfirmed));
+        }
+
+        /// <summary>
+        /// Marks the information in the messages of these rows as confirmed (or not) in confirmed.tsv, then shows their
+        /// Confirmed boxes again. When the file cannot be written the rows stay as they were.
+        /// </summary>
+        private void SetConfirmed(List<ListViewItem> items, bool confirmed)
+        {
+            if (items.Count == 0) return;
+            RefreshConfirms();
+            int changed;
+            try
+            {
+                changed = _confirms.Set(items.Select(i => (TelegramMessage)i.Tag)
+                    .Select(m => new KeyValuePair<long, long>(m.GroupId, m.MessageId)).ToList(), confirmed);
+                _confirmsStamp = File.Exists(_confirmsPath) ? File.GetLastWriteTimeUtc(_confirmsPath) : DateTime.MinValue;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                AppDialog.Show(this, Lang.F("Cannot save {0}:", _confirmsPath) + " " + ex.Message, Lang.T(Caption),
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            foreach (ListViewItem i in items) RestyleRow(i);
+            if (changed == 0) return;
+            string note = confirmed
+                ? Lang.F("{0} marked as confirmed.", changed.ToString("N0"))
+                : Lang.F("{0} marked as not confirmed.", changed.ToString("N0"));
+            if (_confirmFilter == ConfirmFilter.Any)
+            {
+                Flash(note, Theme.Success);
+                return;
+            }
+            // The Confirmed switch is in use: the rows just ticked (or unticked) leave the list, after the click's own
+            // events are done.
+            BeginInvoke((Action)(() =>
+            {
+                if (IsDisposed) return;
+                LoadMessages(false);
+                Flash(note, Theme.Success);
+            }));
+        }
+
+        /// <summary>The row whose Confirmed cell is at <paramref name="at"/>; null elsewhere.</summary>
+        private ListViewItem ConfirmCellAt(Point at)
+        {
+            ListViewHitTestInfo hit = _list.HitTest(at);
+            if (hit.Item == null || hit.SubItem == null) return null;
+            return hit.Item.SubItems.IndexOf(hit.SubItem) == ConfirmColumn ? hit.Item : null;
         }
 
         /// <summary>Runs <paramref name="change"/>, which checks or unchecks rows from code: allowed, and not saved.</summary>
@@ -1704,6 +1865,9 @@ namespace NPIC_CARD_APP
             bool allContacted = rows.All(r => r.Checked);
             menu.Items.Add(ThemedMenu.Item(Lang.T("Mark as Contacted"), () => SetContacted(rows, true), !allContacted));
             menu.Items.Add(ThemedMenu.Item(Lang.T("Mark as Not Contacted"), () => SetContacted(rows, false), rows.Any(r => r.Checked)));
+            RefreshConfirms();
+            menu.Items.Add(ThemedMenu.Item(Lang.T("Mark as Confirmed") + "\tCtrl+Space", () => SetConfirmed(rows, true), !rows.All(IsConfirmed)));
+            menu.Items.Add(ThemedMenu.Item(Lang.T("Mark as Not Confirmed"), () => SetConfirmed(rows, false), rows.Any(IsConfirmed)));
             if (_canManage)   // editing, posting and deleting manage the bot (Telegram Bot & Corrections permission)
             {
                 menu.Items.Add(new ToolStripSeparator());

@@ -10,11 +10,17 @@ namespace NPIC_CARD_APP.Services
     /// <summary>
     /// contacted.tsv, next to messages.json: the group messages whose student was already contacted, ticked in the Group
     /// Message Reader. One line per message: "group id TAB message id TAB contacted at (ISO local)".
+    /// The same kind of file, confirmed.tsv (<see cref="ConfirmedFile"/>), keeps the messages whose information was confirmed.
     /// </summary>
     public sealed class TelegramContactLog
     {
         private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
         private readonly Dictionary<string, DateTime> _contacted = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+
+        /// <summary>The file of the Contacted boxes.</summary>
+        public const string ContactedFile = "contacted.tsv";
+        /// <summary>The file of the Confirmed boxes: the information in the message was checked.</summary>
+        public const string ConfirmedFile = "confirmed.tsv";
 
         private TelegramContactLog(string path)
         {
@@ -24,9 +30,10 @@ namespace NPIC_CARD_APP.Services
         public string FilePath { get; private set; }
 
         /// <summary>The file next to <paramref name="messagesPath"/> (messages.json), read now; a missing file = nobody contacted yet.</summary>
-        public static TelegramContactLog Load(string messagesPath)
+        /// <param name="fileName"><see cref="ContactedFile"/> or <see cref="ConfirmedFile"/>.</param>
+        public static TelegramContactLog Load(string messagesPath, string fileName = ContactedFile)
         {
-            var log = new TelegramContactLog(PathFor(messagesPath));
+            var log = new TelegramContactLog(PathFor(messagesPath, fileName));
             if (!File.Exists(log.FilePath)) return log;
             foreach (string line in File.ReadAllLines(log.FilePath, Utf8NoBom))
             {
@@ -44,14 +51,14 @@ namespace NPIC_CARD_APP.Services
         }
 
         /// <summary>Nobody contacted, for when the file cannot be read; <see cref="Set"/> still writes it.</summary>
-        public static TelegramContactLog Empty(string messagesPath)
+        public static TelegramContactLog Empty(string messagesPath, string fileName = ContactedFile)
         {
-            return new TelegramContactLog(PathFor(messagesPath));
+            return new TelegramContactLog(PathFor(messagesPath, fileName));
         }
 
-        public static string PathFor(string messagesPath)
+        public static string PathFor(string messagesPath, string fileName = ContactedFile)
         {
-            return Path.Combine(Path.GetDirectoryName(messagesPath) ?? "", "contacted.tsv");
+            return Path.Combine(Path.GetDirectoryName(messagesPath) ?? "", fileName);
         }
 
         public int Count

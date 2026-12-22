@@ -169,6 +169,18 @@ namespace NPIC_CARD_APP
             A("Cannot save {0}:", "មិនអាចរក្សាទុក {0} បានទេ៖");
             A("Not contacted yet", "មិនទាន់ទាក់ទង");
 
+            // ---- Confirmed: the information in each message was checked ----
+            A("Confirmed", "បានបញ្ជាក់");
+            A("Mark as Confirmed", "សម្គាល់ថាបានបញ្ជាក់ព័ត៌មាន");
+            A("Mark as Not Confirmed", "សម្គាល់ថាមិនទាន់បញ្ជាក់ព័ត៌មាន");
+            A("☑ Information confirmed.", "☑ ព័ត៌មានត្រូវបានបញ្ជាក់រួចហើយ។");
+            A("☑ Information confirmed on {0}.", "☑ ព័ត៌មានត្រូវបានបញ្ជាក់នៅ {0}។");
+            A("{0} marked as confirmed.", "បានសម្គាល់ {0} ថាបានបញ្ជាក់ព័ត៌មាន។");
+            A("{0} marked as not confirmed.", "បានសម្គាល់ {0} ថាមិនទាន់បញ្ជាក់ព័ត៌មាន។");
+            A("Not confirmed yet", "មិនទាន់បញ្ជាក់");
+            A("Show every message, or only those whose information was confirmed already (☑), or not confirmed yet",
+                "បង្ហាញសារទាំងអស់ ឬតែសារដែលព័ត៌មានត្រូវបានបញ្ជាក់រួច (☑) ឬមិនទាន់បញ្ជាក់");
+
             // ---- Edit Message… ----
             A("Edit Message…", "កែសារ…");
             A("Edit Message", "កែសារ");
