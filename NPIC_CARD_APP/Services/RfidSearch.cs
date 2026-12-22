@@ -102,6 +102,43 @@ namespace NPIC_CARD_APP.Services
             return new string((uid ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
         }
 
+        /// <summary>
+        /// The card numbers (as <see cref="Key"/>) a USB RFID reader may have saved for a chip whose UID a phone read over NFC
+        /// as hex bytes ("04:A1:B2:C3" or "C03CBCA5"): the hex itself and with its bytes reversed, the 10-digit decimal number
+        /// of 4 bytes in either byte order (what most USB readers type, e.g. 3225205925), and the 8-digit Wiegand-26 form
+        /// (facility 3 digits + card 5 digits). A 7-byte UID gives both its first and its last 4 bytes. Text that is not
+        /// hex bytes comes back as its own key only.
+        /// </summary>
+        public static List<string> PhoneUidKeys(string uid)
+        {
+            string hex = Key(uid);
+            var keys = new List<string>();
+            if (hex.Length == 0) return keys;
+            keys.Add(hex);
+            if (hex.Length % 2 != 0 || hex.Length < 8 || !hex.All(Uri.IsHexDigit)) return keys;
+
+            byte[] bytes = new byte[hex.Length / 2];
+            for (int i = 0; i < bytes.Length; i++) bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
+            byte[] reversed = bytes.Reverse().ToArray();
+            keys.Add(string.Concat(reversed.Select(b => b.ToString("X2"))));
+
+            foreach (byte[] order in new[] { bytes, reversed })
+            {
+                int n = order.Length;
+                keys.Add(Number(order, n - 4).ToString("D10"));   // the last 4 bytes
+                keys.Add(Number(order, 0).ToString("D10"));       // the first 4 (the same for a 4-byte UID)
+                int facility = order[n - 3], card = (order[n - 2] << 8) | order[n - 1];
+                keys.Add(facility.ToString("D3") + card.ToString("D5"));
+            }
+            return keys.Distinct().ToList();
+        }
+
+        /// <summary>4 bytes from <paramref name="at"/> as one unsigned big-endian number.</summary>
+        private static uint Number(byte[] b, int at)
+        {
+            return ((uint)b[at] << 24) | ((uint)b[at + 1] << 16) | ((uint)b[at + 2] << 8) | b[at + 3];
+        }
+
         /// <summary>The search text as a card number to look for, or null when it is too short to be one.</summary>
         public static string QueryKey(string query)
         {

@@ -473,6 +473,10 @@ namespace NPIC_CARD_APP
             A("Tap a student's RFID card on the reader (or type an NPIC-ID), then press Enter: the tags the student carries are marked in the list",
                 "ប៉ះកាត RFID របស់និស្សិតលើឧបករណ៍អាន (ឬវាយអត្តលេខ) រួចចុច Enter៖ ស្លាកដែលនិស្សិតមាន ត្រូវបានសម្គាល់ក្នុងបញ្ជី");
             A("No student found with RFID card or NPIC-ID “{0}”.", "រកមិនឃើញនិស្សិតដែលមានកាត RFID ឬអត្តលេខ “{0}” ទេ។");
+            // A card scanned with the phone app (Scan tab → Find on PC)
+            A("Scanned on the phone {0}", "បានស្កេនលើទូរស័ព្ទ {0}");
+            A("the phone", "ទូរស័ព្ទ");
+            A("Scan a card or type a StudentId.", "សូមស្កេនកាត ឬវាយអត្តលេខនិស្សិត។");
             A("{0} — no tag.", "{0} — គ្មានស្លាកទេ។");
             A("{0} — {1} tag(s), marked in the list: {2}", "{0} — ស្លាក {1}, បានសម្គាល់ក្នុងបញ្ជី៖ {2}");
 

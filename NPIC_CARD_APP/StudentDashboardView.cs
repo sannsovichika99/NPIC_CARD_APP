@@ -84,6 +84,7 @@ namespace NPIC_CARD_APP
         private bool _laying;
         private string _findQuery;                // the card number / NPIC-ID searched; null = no search
         private string _tagNote;                  // what the last scan did with the tag ("Tag “X” added"…); null = nothing
+        private string _phoneNote;                // "Scanned on the phone X" when the last search came from the phone app
         private bool _clearingFind;               // the box is being emptied after a scan: the student found stays shown
 
         /// <summary>The auto-tag choice (<see cref="AppSettings.DashboardAutoTag"/> / <see cref="AppSettings.DashboardScanTag"/>) changed: save the settings.</summary>
@@ -954,14 +955,68 @@ namespace NPIC_CARD_APP
 
         // ===================== Find by RFID card =====================
         /// <summary>
+        /// A card scanned with the Card Studio phone app (Scan tab → Find on PC), searched as if it was tapped on the USB
+        /// reader. <paramref name="nfc"/>: <paramref name="code"/> is the chip UID the phone read over NFC, as hex bytes, which
+        /// is matched with the card numbers of the RFID file in the forms a USB reader types (<see cref="RfidSearch.PhoneUidKeys"/>).
+        /// Otherwise it is the text of the card QR code (a link or text that holds the NPIC-ID), an NPIC-ID or a card number.
+        /// </summary>
+        public PcFindResult FindFromPhone(string code, bool nfc, string phone)
+        {
+            string q = (code ?? "").Trim();
+            if (q.Length == 0) return new PcFindResult { Message = Lang.T("Scan a card or type a StudentId.") };
+
+            List<string> keys = nfc ? RfidSearch.PhoneUidKeys(q) : new List<string> { CardKey(q) };
+            keys.RemoveAll(k => k.Length == 0);
+            RfidRecord rfid = null;
+            if (keys.Count > 0)
+            {
+                try
+                {
+                    rfid = RfidCardWriter.Load(RfidCardWriter.FilePath(_settings))
+                                         .FirstOrDefault(r => !string.IsNullOrWhiteSpace(r.StudentId) && keys.Contains(CardKey(r.RfidUid)));
+                }
+                catch (Exception ex) when (IsReadError(ex)) { /* FindStudent says so on the dashboard */ }
+            }
+
+            string query = q;
+            if (rfid != null) query = rfid.RfidUid.Trim();   // FindStudent finds the saved card again from its number
+            else if (!nfc && !_rows.Any(r => SameId(r.Student.StudentId, q)))
+            {
+                // The card QR holds the NPIC-ID inside a link or text: the longest NPIC-ID of the list found in it.
+                Row hit = _rows.Where(r => (r.Student.StudentId ?? "").Trim().Length >= 4 &&
+                                           MobileLinkServer.ContainsToken(q, r.Student.StudentId.Trim()))
+                               .OrderByDescending(r => r.Student.StudentId.Trim().Length)
+                               .FirstOrDefault();
+                if (hit != null) query = hit.Student.StudentId.Trim();
+            }
+
+            // Whatever was half typed in Find goes, as after a card tapped on the reader.
+            _clearingFind = true;
+            try { _txtFind.Clear(); }
+            finally { _clearingFind = false; }
+            return FindStudent(query, false, string.IsNullOrWhiteSpace(phone) ? Lang.T("the phone") : phone.Trim());
+        }
+
+        private static bool SameId(string a, string b)
+        {
+            return string.Equals((a ?? "").Trim(), (b ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// The student whose saved RFID card number (the RFID file) is <paramref name="q"/> or, when no card is, whose NPIC-ID
         /// it is: shown under the heading with the checks the dashboard counts. <paramref name="quiet"/> = no beep (a refresh).
+        /// <paramref name="phone"/>: the phone the card was scanned on (Find on PC in the phone app), else null.
         /// </summary>
-        private void FindStudent(string q, bool quiet)
+        private PcFindResult FindStudent(string q, bool quiet, string phone = null)
         {
-            if (string.IsNullOrEmpty(q)) { ClearFind(); return; }
+            var result = new PcFindResult();
+            if (string.IsNullOrEmpty(q)) { ClearFind(); return result; }
             _findQuery = q;
-            if (!quiet) _tagNote = null;   // a new scan: the last one's tag line goes
+            if (!quiet)
+            {
+                _tagNote = null;   // a new scan: the last one's tag line goes
+                _phoneNote = phone == null ? null : "▸ " + Lang.F("Scanned on the phone {0}", phone);
+            }
 
             string card = CardKey(q), error = null;
             RfidRecord rfid = null;
@@ -978,9 +1033,14 @@ namespace NPIC_CARD_APP
             Row row = _rows.FirstOrDefault(r => string.Equals((r.Student.StudentId ?? "").Trim(), id, StringComparison.OrdinalIgnoreCase));
 
             string text;
+            if (rfid != null) result.RfidUid = rfid.RfidUid.Trim();
             if (row != null)
             {
                 Student s = row.Student;
+                result.Found = result.InList = true;
+                result.StudentId = id;
+                result.NameKh = s.NameKh;
+                result.NameEn = s.NameEn;
                 string who = JoinParts("  ", id, s.NameKh, s.NameEn);
                 string gen = row.Generation == Lang.T(NoGeneration) ? row.Generation : Lang.F("Generation {0}", row.Generation);
                 string where = JoinParts("  ·  ", row.Faculty, row.Degree, gen, row.File);
@@ -999,6 +1059,10 @@ namespace NPIC_CARD_APP
                 if (!quiet) System.Media.SystemSounds.Beep.Play();
                 if (rfid != null)
                 {
+                    result.Found = true;
+                    result.StudentId = id;
+                    result.NameKh = rfid.NameKh;
+                    result.NameEn = rfid.NameEn;
                     // The card is saved for a real student: tag them even though this list does not show them.
                     if (!quiet) AutoTag(id, rfid.NameKh, rfid.NameEn);
                     text = Lang.F("RFID card {0} belongs to {1}, who is not in this list.", q, JoinParts("  ", id, rfid.NameKh, rfid.NameEn)) +
@@ -1007,16 +1071,21 @@ namespace NPIC_CARD_APP
                 else
                     text = Lang.F("No student found with RFID card or NPIC-ID “{0}”.", q) + (error == null ? "" : "\n" + error);
             }
+            result.Message = text;
             if (_tagNote != null) text += "\n" + _tagNote;
-            _lblFound.Height = _tagNote != null ? 68 : 50;   // a third line for the tag
+            if (_phoneNote != null) text += "\n" + _phoneNote;
+            int extra = (_tagNote != null ? 1 : 0) + (_phoneNote != null ? 1 : 0);
+            _lblFound.Height = 50 + 18 * extra;   // a line more for the tag, and for the phone
             _lblFound.Text = text;
             _lblFound.Visible = true;
+            return result;
         }
 
         private void ClearFind()
         {
             _findQuery = null;
             _tagNote = null;
+            _phoneNote = null;
             _lblFound.Visible = false;
             _lblFound.Text = "";
         }

@@ -1,28 +1,43 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
+import { BarcodeType } from 'expo-camera';
 import { router, useIsFocused } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { QrScanner } from '@/components/QrScanner';
 import { Badge, Button, StudentPhoto } from '@/components/ui';
-import { api, ApiError, LookupResult } from '@/lib/api';
+import { api, ApiError, LookupResult, PcFindResult } from '@/lib/api';
 import { usePairing } from '@/lib/connection';
 import { useT } from '@/lib/i18n';
+import { useNfcCardReader } from '@/lib/nfc';
 import { formatDateTime, khmerText, parseCardDate, useTheme } from '@/lib/theme';
 
+type Mode = 'check' | 'find';
+
+/** Find on PC also reads an NPIC-ID printed as a barcode on the card. */
+const FIND_CODES: BarcodeType[] = ['qr', 'code128', 'code39'];
+
 /**
- * Check a printed card: scan the QR code on the card (or type the ID) and see whose card it is, whether it
- * was printed, its RFID number and whether it is still valid.
+ * Check card: scan the QR code on the card (or type the ID) and see whose card it is, whether it was printed, its RFID
+ * number and whether it is still valid.
+ * Find on PC: scan the card QR code, hold the RFID card to the phone (NFC) or type an NPIC-ID, and Card Studio shows
+ * the Student Dashboard on the PC with that student found, as if the card was tapped on the PC's USB reader.
  */
 export default function CheckCardScreen() {
   const t = useTheme();
   const tr = useT();
   const pairing = usePairing();
   const focused = useIsFocused(); // the camera only runs while this tab is shown
+  const [mode, setMode] = useState<Mode>('check');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<LookupResult | null>(null);
+  const [found, setFound] = useState<PcFindResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
+
+  const showing = busy || !!result || !!found || !!error;
+
+  const nfc = useNfcCardReader(focused && mode === 'find' && !showing, tr.scan.nfcAlert, (uid) => findOnPc(uid, 'nfc'));
 
   async function lookup(code: string) {
     if (!code.trim()) return;
@@ -40,31 +55,123 @@ export default function CheckCardScreen() {
     }
   }
 
-  const showing = busy || !!result || !!error;
+  async function findOnPc(code: string, kind: 'qr' | 'nfc' | 'typed') {
+    if (!code.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.findOnPc(pairing, code.trim(), kind);
+      setFound(r);
+      void Haptics.notificationAsync(r.found ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning);
+    } catch (e) {
+      const err = e as ApiError;
+      setFound(null);
+      setError(err.status === 404 ? tr.scan.updatePc : err.message);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function scanNext() {
+    setResult(null);
+    setFound(null);
+    setError(null);
+    setTyped('');
+  }
+
+  function submit(code: string, scanned: boolean) {
+    if (mode === 'find') void findOnPc(code, scanned ? 'qr' : 'typed');
+    else void lookup(code);
+  }
+
+  function openNfcSettings() {
+    if (Platform.OS === 'android') Linking.sendIntent('android.settings.NFC_SETTINGS').catch(() => Linking.openSettings());
+    else void Linking.openSettings();
+    setTimeout(nfc.refresh, 1500);
+  }
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ flex: 1 }}>
         {focused ? (
-          <QrScanner onScan={lookup} paused={showing} hint={tr.scan.hint} />
+          <QrScanner
+            key={mode}
+            onScan={(code) => submit(code, true)}
+            paused={showing}
+            hint={mode === 'find' ? tr.scan.findHint : tr.scan.hint}
+            barcodeTypes={mode === 'find' ? FIND_CODES : undefined}
+          />
         ) : (
           <View style={{ flex: 1, backgroundColor: '#000' }} />
         )}
 
         {!showing && (
-          <View style={[styles.typeBar, { backgroundColor: t.surface, borderColor: t.border }]}>
-            <TextInput
-              value={typed}
-              onChangeText={setTyped}
-              placeholder={tr.scan.typeId}
-              placeholderTextColor={t.textMuted}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              returnKeyType="search"
-              onSubmitEditing={() => lookup(typed)}
-              style={[styles.typeInput, { color: t.text }]}
-            />
-            <Button title={tr.scan.check} onPress={() => lookup(typed)} style={{ minHeight: 40 }} />
+          <View style={[styles.modes, { backgroundColor: t.surface, borderColor: t.border }]}>
+            {(['check', 'find'] as const).map((m) => {
+              const on = m === mode;
+              return (
+                <Pressable
+                  key={m}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => {
+                    if (on) return;
+                    void Haptics.selectionAsync();
+                    setMode(m);
+                  }}
+                  style={[styles.mode, on && { backgroundColor: t.accent }]}>
+                  <Ionicons
+                    name={m === 'find' ? 'desktop-outline' : 'shield-checkmark-outline'}
+                    size={16}
+                    color={on ? t.onAccent : t.textSoft}
+                  />
+                  <Text style={{ color: on ? t.onAccent : t.textSoft, fontWeight: '600', fontSize: 14 }}>
+                    {m === 'find' ? tr.scan.modeFind : tr.scan.modeCheck}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+
+        {!showing && (
+          <View style={styles.bottom}>
+            {mode === 'find' && nfc.state === 'ready' && (
+              <View style={[styles.nfcBar, { backgroundColor: t.surface, borderColor: t.border }]}>
+                <Ionicons name="radio-outline" size={20} color={t.accent} />
+                {Platform.OS === 'ios' ? (
+                  <Button title={tr.scan.nfcRead} kind="ghost" onPress={nfc.readOnce} style={{ minHeight: 36, flex: 1 }} />
+                ) : (
+                  <Text style={{ color: t.text, flex: 1, fontSize: 14 }}>{tr.scan.nfcListening}</Text>
+                )}
+              </View>
+            )}
+            {mode === 'find' && nfc.state === 'off' && (
+              <View style={[styles.nfcBar, { backgroundColor: t.surface, borderColor: t.border }]}>
+                <Ionicons name="radio-outline" size={20} color={t.warning} />
+                <Text style={{ color: t.text, flex: 1, fontSize: 14 }}>{tr.scan.nfcOff}</Text>
+                <Button title={tr.scan.nfcSettings} kind="secondary" onPress={openNfcSettings} style={{ minHeight: 36 }} />
+              </View>
+            )}
+            <View style={[styles.typeBar, { backgroundColor: t.surface, borderColor: t.border }]}>
+              <TextInput
+                value={typed}
+                onChangeText={setTyped}
+                placeholder={mode === 'find' ? tr.scan.findTypeId : tr.scan.typeId}
+                placeholderTextColor={t.textMuted}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                returnKeyType="search"
+                onSubmitEditing={() => submit(typed, false)}
+                style={[styles.typeInput, { color: t.text }]}
+              />
+              <Button
+                title={mode === 'find' ? tr.scan.find : tr.scan.check}
+                onPress={() => submit(typed, false)}
+                style={{ minHeight: 40 }}
+              />
+            </View>
           </View>
         )}
 
@@ -73,25 +180,16 @@ export default function CheckCardScreen() {
             {busy ? (
               <View style={styles.inline}>
                 <ActivityIndicator color={t.accent} />
-                <Text style={{ color: t.text, fontSize: 16 }}>{tr.scan.checking}</Text>
+                <Text style={{ color: t.text, fontSize: 16 }}>{mode === 'find' ? tr.scan.finding : tr.scan.checking}</Text>
               </View>
             ) : error ? (
               <Text style={{ color: t.danger, fontSize: 15, lineHeight: 21 }}>{error}</Text>
+            ) : found ? (
+              <FoundView result={found} />
             ) : result ? (
               <ResultView result={result} />
             ) : null}
-            {!busy && (
-              <Button
-                title={tr.scan.scanNext}
-                icon="scan-outline"
-                kind="secondary"
-                onPress={() => {
-                  setResult(null);
-                  setError(null);
-                  setTyped('');
-                }}
-              />
-            )}
+            {!busy && <Button title={tr.scan.scanNext} icon="scan-outline" kind="secondary" onPress={scanNext} />}
           </View>
         )}
       </View>
@@ -165,12 +263,72 @@ function ResultView({ result }: { result: LookupResult }) {
   );
 }
 
+/** What the PC's Student Dashboard found for the card scanned in Find on PC. */
+function FoundView({ result }: { result: PcFindResult }) {
+  const t = useTheme();
+  const tr = useT();
+  const title = !result.found ? tr.scan.notFoundOnPc : result.inList ? tr.scan.shownOnPc : tr.scan.notInPcList;
+  const tone = !result.found ? t.danger : result.inList ? t.success : t.warning;
+  const icon = !result.found ? 'close-circle-outline' : result.inList ? 'desktop-outline' : 'information-circle-outline';
+  const s = result.student;
+
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={styles.inline}>
+        <Ionicons name={icon} size={26} color={tone} />
+        <Text style={{ color: t.text, fontSize: 17, fontWeight: '700', flex: 1 }}>{title}</Text>
+      </View>
+      {result.found ? (
+        <View style={styles.inline}>
+          {s && <StudentPhoto student={s} width={64} />}
+          <View style={{ flex: 1, gap: 2 }}>
+            {!!result.nameKh && <Text style={[styles.name, khmerText, { color: t.text }]}>{result.nameKh}</Text>}
+            {!!result.nameEn && <Text style={{ color: t.textSoft }}>{result.nameEn}</Text>}
+            <Text style={{ color: t.accent, fontWeight: '700' }}>{result.studentId}</Text>
+            {s && (
+              <Text style={{ color: t.textSoft }} numberOfLines={1}>
+                {[s.faculty, s.level].filter(Boolean).join(' · ')}
+              </Text>
+            )}
+          </View>
+        </View>
+      ) : (
+        <Text style={{ color: t.textSoft, fontSize: 15, lineHeight: 22 }} numberOfLines={4}>
+          {result.message}
+        </Text>
+      )}
+      <View style={styles.badges}>
+        {result.kind === 'nfc' && <Badge label={tr.scan.rfidChip(result.code)} tone="accent" icon="radio-outline" />}
+        {result.rfidUid ? <Badge label={tr.common.rfidCard(result.rfidUid)} tone="success" icon="card-outline" /> : null}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  typeBar: {
+  modes: {
     position: 'absolute',
-    left: 12,
-    right: 12,
-    bottom: 16,
+    top: 12,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 3,
+    gap: 2,
+  },
+  mode: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 19, paddingHorizontal: 14, paddingVertical: 8 },
+  bottom: { position: 'absolute', left: 12, right: 12, bottom: 16, gap: 8 },
+  nfcBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    minHeight: 44,
+  },
+  typeBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

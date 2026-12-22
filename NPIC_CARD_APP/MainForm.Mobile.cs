@@ -239,6 +239,27 @@ namespace NPIC_CARD_APP
             });
         }
 
+        PcFindResult IMobileLinkHost.FindOnDashboard(string code, bool nfc, string device)
+        {
+            return OnUi(() =>
+            {
+                if (!Session.Can(Permission.StudentDashboard))
+                    return new PcFindResult { Problem = "The user signed in to Card Studio on the PC may not open the Student Dashboard." };
+                // Switching the view under an open window (a print question, settings…) would go unseen: as for prints.
+                bool busy = Application.OpenForms.Cast<Form>().Any(f => f != this && f.Visible && f.Modal && !(f is MobileLinkForm));
+                if (busy) return new PcFindResult { Problem = "Card Studio is busy: a window is open on the PC. Close it there, then try again." };
+
+                if (!DashboardShown) _viewTabs.SelectedIndex = (int)MainView.Dashboard;   // through the tabs, like every way to a view
+                if (!DashboardShown) return new PcFindResult { Problem = "The Student Dashboard could not be opened on the PC." };
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+
+                PcFindResult result = _dashView.FindFromPhone(code, nfc, device);
+                SetStatus("Card scanned on " + (string.IsNullOrEmpty(device) ? "the phone" : device) + ": " +
+                          (result.Found ? (result.StudentId + " " + (result.NameEn ?? "")).Trim() : "no student found for " + code));
+                return result;
+            });
+        }
+
         /// <summary>
         /// <paramref name="copies"/> copies of the card back (the same for every student), in one tray load when the slots
         /// allow it, else fewer per tray load; each tray load confirmed at the PC. The copies belong to no student, so they

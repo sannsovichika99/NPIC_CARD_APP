@@ -67,6 +67,25 @@ export type PcSelection = {
 
 export type StudentFilter = '' | 'nophoto' | 'notprinted' | 'nocard';
 
+/** What the Student Dashboard on the PC found for a card scanned on the phone (Scan tab → Find on PC). */
+export type PcFindResult = {
+  code: string;
+  kind: 'qr' | 'nfc';
+  /** A student was found: in the dashboard's list, or by a saved RFID card for a student not in it. */
+  found: boolean;
+  /** The student is in the list the dashboard shows. */
+  inList: boolean;
+  studentId: string;
+  nameKh: string;
+  nameEn: string;
+  /** The RFID card number as saved on the PC, when the card was found by it. */
+  rfidUid: string | null;
+  /** The line the dashboard shows on the PC (in the PC's language). */
+  message: string;
+  /** Set when the student is in the list loaded in Card Studio (for the photo). */
+  student: StudentSummary | null;
+};
+
 export type LookupResult = {
   code: string;
   found: boolean;
@@ -219,6 +238,14 @@ export const api = {
   student: (p: Pairing, id: string) => request<StudentDetail>(p, `/api/students/${encodeURIComponent(id)}`),
 
   lookup: (p: Pairing, code: string) => request<LookupResult>(p, `/api/lookup?code=${encodeURIComponent(code)}`),
+
+  /**
+   * Find on PC: shows the Student Dashboard in Card Studio and finds the card there, as if it was tapped on the PC's
+   * USB reader. `kind` = 'nfc' when `code` is the chip UID read over NFC (hex), else the card QR text / an NPIC-ID.
+   * A PC with an older Card Studio answers 404.
+   */
+  findOnPc: (p: Pairing, code: string, kind: 'qr' | 'nfc' | 'typed') =>
+    request<PcFindResult>(p, `/api/dashboard/find?code=${encodeURIComponent(code)}&kind=${kind}`, { method: 'POST' }),
 
   /**
    * Starts Print Selected on the PC for one side of the student's card. Only says the print started: the tray load is

@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
+import { BarcodeScanningResult, BarcodeType, CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { useRef } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
@@ -7,11 +7,23 @@ import { Button, EmptyState } from './ui';
 import { useT } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 
+const QR_ONLY: BarcodeType[] = ['qr'];
+
 /**
- * Camera that reads QR codes. `onScan` gets each code once; while `paused` (e.g. a result is shown)
- * nothing new is reported, so one card is not looked up ten times.
+ * Camera that reads QR codes (or the `barcodeTypes` given, e.g. an NPIC-ID printed as a Code 128 barcode). `onScan` gets
+ * each code once; while `paused` (e.g. a result is shown) nothing new is reported, so one card is not looked up ten times.
  */
-export function QrScanner({ onScan, paused, hint }: { onScan: (data: string) => void; paused?: boolean; hint: string }) {
+export function QrScanner({
+  onScan,
+  paused,
+  hint,
+  barcodeTypes = QR_ONLY,
+}: {
+  onScan: (data: string) => void;
+  paused?: boolean;
+  hint: string;
+  barcodeTypes?: BarcodeType[];
+}) {
   const t = useTheme();
   const tr = useT();
   const [permission, requestPermission] = useCameraPermissions();
@@ -51,7 +63,7 @@ export function QrScanner({ onScan, paused, hint }: { onScan: (data: string) => 
       <CameraView
         style={StyleSheet.absoluteFill}
         facing="back"
-        barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+        barcodeScannerSettings={{ barcodeTypes }}
         onBarcodeScanned={paused ? undefined : handle}
       />
       <View pointerEvents="none" style={styles.overlay}>

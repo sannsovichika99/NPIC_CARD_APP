@@ -73,7 +73,14 @@
         }
       ],
       "expo-font",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "react-native-nfc-manager",
+        {
+          "nfcPermission": "Card Studio reads the chip number of student RFID cards to find the student on the PC.",
+          "includeNdefEntitlement": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

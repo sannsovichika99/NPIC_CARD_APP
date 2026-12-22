@@ -55,6 +55,30 @@ namespace NPIC_CARD_APP.Services
         /// Returns null when the print was started, or why it cannot start now.
         /// </summary>
         string RequestPrintBackCopies(int copies, string device);
+        /// <summary>
+        /// The phone scanned a student card for the PC: Card Studio shows the Student Dashboard and finds the card there, as
+        /// if it was tapped on the USB reader. <paramref name="code"/> is the card QR text / NPIC-ID, or, when
+        /// <paramref name="nfc"/>, the chip UID the phone read over NFC (hex).
+        /// </summary>
+        PcFindResult FindOnDashboard(string code, bool nfc, string device);
+    }
+
+    /// <summary>What the Student Dashboard on the PC found for a card scanned on the phone.</summary>
+    public class PcFindResult
+    {
+        /// <summary>Why the dashboard cannot search now (no permission, a window open on the PC…), or null.</summary>
+        public string Problem { get; set; }
+        /// <summary>A student was found (in the dashboard's list, or by a saved RFID card for a student not in it).</summary>
+        public bool Found { get; set; }
+        /// <summary>The student is in the list the dashboard shows.</summary>
+        public bool InList { get; set; }
+        public string StudentId { get; set; }
+        public string NameKh { get; set; }
+        public string NameEn { get; set; }
+        /// <summary>The RFID card number as saved on the PC, when the card was found by it.</summary>
+        public string RfidUid { get; set; }
+        /// <summary>The line the dashboard shows (in the PC's language).</summary>
+        public string Message { get; set; }
     }
 
     /// <summary>What is selected in Card Studio, for the phone's Print tab.</summary>
@@ -97,6 +121,8 @@ namespace NPIC_CARD_APP.Services
     /// <item><term>POST /api/backs/print?copies=N</term><description>Prints N copies of the card back (1 … 4), one tray load when the slots allow</description></item>
     /// <item><term>GET /api/lookup?code=</term><description>Student from a scanned card QR / ID</description></item>
     /// <item><term>GET /api/history?limit=</term><description>Latest printed card sides</description></item>
+    /// <item><term>POST /api/dashboard/find?code=&amp;kind=qr|nfc|typed</term><description>Shows the Student Dashboard on the PC
+    /// and finds the card there (NPIC-ID / card QR, or the chip UID read by NFC)</description></item>
     /// </list>
     /// </summary>
     public sealed class MobileLinkServer : IDisposable
@@ -543,6 +569,9 @@ namespace NPIC_CARD_APP.Services
                 case "history":
                     if (get && parts.Length == 1) return Json(History(req));
                     break;
+                case "dashboard":
+                    if (parts.Length == 2 && parts[1] == "find" && req.Method == "POST") return Json(FindOnDashboard(req));
+                    break;
             }
             throw new HttpError(get ? 404 : 405, get ? "Not found." : "Method not allowed.");
         }
@@ -937,8 +966,48 @@ namespace NPIC_CARD_APP.Services
             return result;
         }
 
+        /// <summary>
+        /// Find on PC (phone Scan tab): the card scanned on the phone is searched on the Student Dashboard of the PC, which
+        /// opens if needed, so the person at the PC sees that student. kind=nfc: code is the chip UID read by NFC (hex);
+        /// kind=qr / typed: the card QR text or an NPIC-ID.
+        /// </summary>
+        private Dictionary<string, object> FindOnDashboard(Request req)
+        {
+            string code = req.Q("code").Trim();
+            if (code.Length == 0) throw new HttpError(400, "Scan a card or type a StudentId.");
+            if (code.Length > 512) throw new HttpError(400, "The scanned code is too long.");
+            bool nfc = string.Equals(req.Q("kind"), "nfc", StringComparison.OrdinalIgnoreCase);
+            string what = (nfc ? "RFID " : "") + Clip(code, 60);
+
+            PcFindResult r = _host.FindOnDashboard(code, nfc, req.Name);
+            if (r.Problem != null)
+            {
+                Log(req.Device, "Find on the dashboard refused for " + what + ": " + r.Problem, true);
+                throw new HttpError(409, r.Problem);
+            }
+            Log(req.Device, "Find on the dashboard: " + what + " → " +
+                (r.Found ? (r.StudentId + " " + (r.NameEn ?? "")).Trim() + (r.InList ? "" : " (not in the list shown)") : "no student found"),
+                !r.Found);
+
+            Student s = r.Found ? _host.Students().FirstOrDefault(x => string.Equals((x.StudentId ?? "").Trim(), r.StudentId,
+                                                                                    StringComparison.OrdinalIgnoreCase)) : null;
+            return new Dictionary<string, object>
+            {
+                { "code", code },
+                { "kind", nfc ? "nfc" : "qr" },
+                { "found", r.Found },
+                { "inList", r.InList },
+                { "studentId", r.StudentId ?? "" },
+                { "nameKh", r.NameKh ?? "" },
+                { "nameEn", r.NameEn ?? "" },
+                { "rfidUid", r.RfidUid },
+                { "message", r.Message ?? "" },
+                { "student", s == null ? null : Summary(s, Status()) }
+            };
+        }
+
         /// <summary>True when <paramref name="id"/> appears in <paramref name="text"/> not glued to other letters or digits.</summary>
-        private static bool ContainsToken(string text, string id)
+        internal static bool ContainsToken(string text, string id)
         {
             for (int at = text.IndexOf(id, StringComparison.OrdinalIgnoreCase); at >= 0;
                  at = text.IndexOf(id, at + 1, StringComparison.OrdinalIgnoreCase))
