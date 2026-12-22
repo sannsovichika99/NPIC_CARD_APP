@@ -181,6 +181,18 @@ namespace NPIC_CARD_APP
             A("Show every message, or only those whose information was confirmed already (☑), or not confirmed yet",
                 "បង្ហាញសារទាំងអស់ ឬតែសារដែលព័ត៌មានត្រូវបានបញ្ជាក់រួច (☑) ឬមិនទាន់បញ្ជាក់");
 
+            // ---- Success: the student's card was ready and the student took it ----
+            A("Success", "ជោគជ័យ");
+            A("Not taken yet", "មិនទាន់យកកាត");
+            A("Mark as Success (Card Taken)", "សម្គាល់ថាជោគជ័យ (បានយកកាតរួច)");
+            A("Mark as Card Not Taken Yet", "សម្គាល់ថាមិនទាន់យកកាត");
+            A("☑ Success: the student took the card.", "☑ ជោគជ័យ៖ និស្សិតបានយកកាតរួចហើយ។");
+            A("☑ Success: the student took the card on {0}.", "☑ ជោគជ័យ៖ និស្សិតបានយកកាតនៅ {0}។");
+            A("{0} marked as card taken (success).", "បានសម្គាល់ {0} ថាបានយកកាតរួច (ជោគជ័យ)។");
+            A("{0} marked as card not taken yet.", "បានសម្គាល់ {0} ថាមិនទាន់យកកាត។");
+            A("Show every message, or only those whose student took the card already (Success ☑), or not taken yet",
+                "បង្ហាញសារទាំងអស់ ឬតែសារដែលនិស្សិតបានយកកាតរួច (ជោគជ័យ ☑) ឬមិនទាន់យកកាត");
+
             // ---- Edit Message… ----
             A("Edit Message…", "កែសារ…");
             A("Edit Message", "កែសារ");

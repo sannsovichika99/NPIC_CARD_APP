@@ -10,7 +10,8 @@ namespace NPIC_CARD_APP.Services
     /// <summary>
     /// contacted.tsv, next to messages.json: the group messages whose student was already contacted, ticked in the Group
     /// Message Reader. One line per message: "group id TAB message id TAB contacted at (ISO local)".
-    /// The same kind of file, confirmed.tsv (<see cref="ConfirmedFile"/>), keeps the messages whose information was confirmed.
+    /// The same kind of file, confirmed.tsv (<see cref="ConfirmedFile"/>), keeps the messages whose information was confirmed,
+    /// and success.tsv (<see cref="SuccessFile"/>) the messages whose student took the card.
     /// </summary>
     public sealed class TelegramContactLog
     {
@@ -21,6 +22,8 @@ namespace NPIC_CARD_APP.Services
         public const string ContactedFile = "contacted.tsv";
         /// <summary>The file of the Confirmed boxes: the information in the message was checked.</summary>
         public const string ConfirmedFile = "confirmed.tsv";
+        /// <summary>The file of the Success boxes: the student's card was ready and the student took it.</summary>
+        public const string SuccessFile = "success.tsv";
 
         private TelegramContactLog(string path)
         {
