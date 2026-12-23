@@ -155,6 +155,12 @@ namespace NPIC_CARD_APP
             A("Copied: {0}", "បានចម្លង៖ {0}");
             A("Copy Name: {0}", "ចម្លងឈ្មោះ៖ {0}");
             A("Copy Name (none found)", "ចម្លងឈ្មោះ (រកមិនឃើញ)");
+            A("Copy Telegram User", "ចម្លងអ្នកប្រើ Telegram");
+            A("Copy Telegram User: {0}", "ចម្លងអ្នកប្រើ Telegram៖ {0}");
+            A("Copy Telegram User (none)", "ចម្លងអ្នកប្រើ Telegram (គ្មាន)");
+            A("Copy the Telegram @username of the senders of the selected messages, or their Telegram name when they have no username",
+                "ចម្លង @username Telegram របស់អ្នកផ្ញើសារដែលបានជ្រើស ឬឈ្មោះ Telegram របស់គេ ពេលគេគ្មាន username");
+            A("The sender of the selected message has no Telegram username or name.", "អ្នកផ្ញើសារដែលបានជ្រើសមិនមាន username ឬឈ្មោះ Telegram ទេ។");
             A("{0} saved", "បានរក្សាទុក {0}");
             A("{0} of {1} match", "ត្រូវគ្នា {0} ក្នុងចំណោម {1}");
             A("Printed or not", "បោះពុម្ព ឬមិនទាន់");

@@ -328,6 +328,9 @@ namespace NPIC_CARD_APP
             PillButton btnCopyName = ModalUi.ToolButton("Copy Name", (s, e) => CopyName());
             btnCopyName.Glyph = Theme.IcoPeople;
             _tip.SetTip(btnCopyName, "Copy the student name of the selected messages, found after the Name after phrases (Ctrl+Shift+C)");
+            PillButton btnCopyUser = ModalUi.ToolButton("Copy Telegram User", (s, e) => CopyUsername());
+            btnCopyUser.Glyph = IcoContact;
+            _tip.SetTip(btnCopyUser, "Copy the Telegram @username of the senders of the selected messages, or their Telegram name when they have no username");
             PillButton btnCopyMessage = ModalUi.ToolButton("Copy Message", (s, e) => CopySelected());
             btnCopyMessage.Glyph = Theme.IcoCopy;
             _tip.SetTip(btnCopyMessage, "Copy the text of the selected messages (Ctrl+C)");
@@ -352,6 +355,7 @@ namespace NPIC_CARD_APP
             };
             tools.Controls.Add(btnFind);
             tools.Controls.Add(btnCopyName);
+            tools.Controls.Add(btnCopyUser);
             tools.Controls.Add(btnCopyMessage);
             tools.Controls.Add(btnEdit);
             _lblCount = new Label
@@ -1160,6 +1164,38 @@ namespace NPIC_CARD_APP
             CopyToClipboard(string.Join("\r\n", names));
         }
 
+        private const string IcoContact = "\uE77B";   // Contact (Segoe Fluent Icons / MDL2 Assets): Copy Username
+
+        /// <summary>The sender's Telegram "@username", or their Telegram name ("First Last") when they have none; null when neither is known.</summary>
+        private static string SenderHandle(TelegramMessage m)
+        {
+            if (!string.IsNullOrWhiteSpace(m.SenderUsername)) return "@" + m.SenderUsername.Trim().TrimStart('@');
+            string name = ((m.SenderFirstName ?? "") + " " + (m.SenderLastName ?? "")).Trim();
+            return name.Length > 0 ? name : null;
+        }
+
+        /// <summary>
+        /// Copies the sender of each selected message (one per line, each once): the Telegram @username, or the Telegram
+        /// name when the sender has no username.
+        /// </summary>
+        private void CopyUsername()
+        {
+            List<TelegramMessage> picked = SelectedMessages();
+            if (picked.Count == 0)
+            {
+                Flash(Lang.T("Select a message first."), Theme.Warning);
+                return;
+            }
+            List<string> users = picked.Select(SenderHandle).Where(u => u != null)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (users.Count == 0)
+            {
+                Flash(Lang.T("The sender of the selected message has no Telegram username or name."), Theme.Warning);
+                return;
+            }
+            CopyToClipboard(string.Join("\r\n", users));
+        }
+
         /// <summary>Find Student (button, Enter): the student named in the first selected message.</summary>
         private void FindStudent()
         {
@@ -1950,6 +1986,9 @@ namespace NPIC_CARD_APP
                 () => FindStudent(m), name != null));
             menu.Items.Add(ThemedMenu.Item(name != null ? Lang.F("Copy Name: {0}", name) : Lang.T("Copy Name (none found)"),
                 CopyName, name != null));
+            string sender = SenderHandle(m);
+            menu.Items.Add(ThemedMenu.Item(sender != null ? Lang.F("Copy Telegram User: {0}", sender)
+                : Lang.T("Copy Telegram User (none)"), CopyUsername, sender != null));
             menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Message"), CopySelected));
             menu.Items.Add(new ToolStripSeparator());
             List<ListViewItem> rows = _list.SelectedItems.Cast<ListViewItem>().ToList();
