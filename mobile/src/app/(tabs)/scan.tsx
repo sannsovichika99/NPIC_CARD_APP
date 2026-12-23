@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { QrScanner } from '@/components/QrScanner';
 import { Badge, Button, StudentPhoto } from '@/components/ui';
-import { api, ApiError, LookupResult, PcFindResult } from '@/lib/api';
+import { api, ApiError, CardStatus, LookupResult, PcFindResult } from '@/lib/api';
 import { usePairing } from '@/lib/connection';
 import { useT } from '@/lib/i18n';
 import { useNfcCardReader } from '@/lib/nfc';
@@ -14,12 +14,12 @@ import { formatDateTime, khmerText, parseCardDate, useTheme } from '@/lib/theme'
 
 type Mode = 'check' | 'find';
 
-/** Find on PC also reads an NPIC-ID printed as a barcode on the card. */
-const FIND_CODES: BarcodeType[] = ['qr', 'code128', 'code39'];
+/** The card QR code, or an NPIC-ID printed as a barcode on the card. */
+const CARD_CODES: BarcodeType[] = ['qr', 'code128', 'code39'];
 
 /**
- * Check card: scan the QR code on the card (or type the ID) and see whose card it is, whether it was printed, its RFID
- * number and whether it is still valid.
+ * Check card: scan the QR code on the card, hold the RFID card to the phone (NFC) or type the ID, and see whose card it is
+ * and whether it is valid, expired, reported lost… The PC shows every check on its Card Check view.
  * Find on PC: scan the card QR code, hold the RFID card to the phone (NFC) or type an NPIC-ID, and Card Studio shows
  * the Student Dashboard on the PC with that student found, as if the card was tapped on the PC's USB reader.
  */
@@ -37,16 +37,20 @@ export default function CheckCardScreen() {
 
   const showing = busy || !!result || !!found || !!error;
 
-  const nfc = useNfcCardReader(focused && mode === 'find' && !showing, tr.scan.nfcAlert, (uid) => findOnPc(uid, 'nfc'));
+  const nfc = useNfcCardReader(focused && !showing, tr.scan.nfcAlert, (uid) =>
+    mode === 'find' ? findOnPc(uid, 'nfc') : lookup(uid, 'nfc'),
+  );
 
-  async function lookup(code: string) {
+  async function lookup(code: string, kind: 'qr' | 'nfc' | 'typed') {
     if (!code.trim()) return;
     setBusy(true);
     setError(null);
     try {
-      const r = await api.lookup(pairing, code.trim());
+      const r = await api.lookup(pairing, code.trim(), kind);
+      if (kind === 'nfc' && !r.status) throw new ApiError(tr.scan.updatePcCheck, 0); // an older PC takes the chip number for an ID
       setResult(r);
-      void Haptics.notificationAsync(r.found ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning);
+      const ok = r.status ? r.status === 'valid' : r.found;
+      void Haptics.notificationAsync(ok ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning);
     } catch (e) {
       setResult(null);
       setError((e as ApiError).message);
@@ -82,7 +86,7 @@ export default function CheckCardScreen() {
 
   function submit(code: string, scanned: boolean) {
     if (mode === 'find') void findOnPc(code, scanned ? 'qr' : 'typed');
-    else void lookup(code);
+    else void lookup(code, scanned ? 'qr' : 'typed');
   }
 
   function openNfcSettings() {
@@ -100,7 +104,7 @@ export default function CheckCardScreen() {
             onScan={(code) => submit(code, true)}
             paused={showing}
             hint={mode === 'find' ? tr.scan.findHint : tr.scan.hint}
-            barcodeTypes={mode === 'find' ? FIND_CODES : undefined}
+            barcodeTypes={CARD_CODES}
           />
         ) : (
           <View style={{ flex: 1, backgroundColor: '#000' }} />
@@ -137,7 +141,7 @@ export default function CheckCardScreen() {
 
         {!showing && (
           <View style={styles.bottom}>
-            {mode === 'find' && nfc.state === 'ready' && (
+            {nfc.state === 'ready' && (
               <View style={[styles.nfcBar, { backgroundColor: t.surface, borderColor: t.border }]}>
                 <Ionicons name="radio-outline" size={20} color={t.accent} />
                 {Platform.OS === 'ios' ? (
@@ -147,7 +151,7 @@ export default function CheckCardScreen() {
                 )}
               </View>
             )}
-            {mode === 'find' && nfc.state === 'off' && (
+            {nfc.state === 'off' && (
               <View style={[styles.nfcBar, { backgroundColor: t.surface, borderColor: t.border }]}>
                 <Ionicons name="radio-outline" size={20} color={t.warning} />
                 <Text style={{ color: t.text, flex: 1, fontSize: 14 }}>{tr.scan.nfcOff}</Text>
@@ -197,6 +201,30 @@ export default function CheckCardScreen() {
   );
 }
 
+const VERDICTS: Record<CardStatus, { tone: 'success' | 'warning' | 'danger'; icon: keyof typeof Ionicons.glyphMap }> = {
+  valid: { tone: 'success', icon: 'checkmark-circle' },
+  checkRfid: { tone: 'warning', icon: 'alert-circle' },
+  notInList: { tone: 'warning', icon: 'alert-circle' },
+  expired: { tone: 'danger', icon: 'close-circle' },
+  blocked: { tone: 'danger', icon: 'close-circle' },
+  replaced: { tone: 'danger', icon: 'close-circle' },
+  unknown: { tone: 'danger', icon: 'help-circle' },
+};
+
+/** The verdict in one line, big enough to read at a glance. */
+function Verdict({ status }: { status: CardStatus }) {
+  const t = useTheme();
+  const tr = useT();
+  const { tone, icon } = VERDICTS[status];
+  const [bg, fg] = { success: [t.successSoft, t.success], warning: [t.warningSoft, t.warning], danger: [t.dangerSoft, t.danger] }[tone];
+  return (
+    <View style={[styles.verdict, { backgroundColor: bg }]}>
+      <Ionicons name={icon} size={28} color={fg} />
+      <Text style={{ color: fg, fontSize: 19, fontWeight: '700', flex: 1 }}>{tr.scan.verdict[status]}</Text>
+    </View>
+  );
+}
+
 function ResultView({ result }: { result: LookupResult }) {
   const t = useTheme();
   const tr = useT();
@@ -207,6 +235,10 @@ function ResultView({ result }: { result: LookupResult }) {
     const expired = valid ? valid.getTime() < Date.now() : false;
     return (
       <View style={{ gap: 12 }}>
+        {result.status && <Verdict status={result.status} />}
+        {result.status === 'checkRfid' && (
+          <Text style={{ color: t.text, fontSize: 15, lineHeight: 21 }}>{tr.scan.checkRfidText}</Text>
+        )}
         <View style={styles.inline}>
           <StudentPhoto student={s} width={72} />
           <View style={{ flex: 1, gap: 2 }}>
@@ -240,6 +272,23 @@ function ResultView({ result }: { result: LookupResult }) {
     );
   }
 
+  const old = result.oldCard;
+  if (old && (result.status === 'blocked' || result.status === 'replaced')) {
+    return (
+      <View style={{ gap: 12 }}>
+        <Verdict status={result.status} />
+        <View style={{ gap: 2 }}>
+          <Text style={[styles.name, khmerText, { color: t.text }]}>{old.nameKh}</Text>
+          <Text style={{ color: t.textSoft }}>{old.nameEn}</Text>
+          <Text style={{ color: t.accent, fontWeight: '700' }}>{old.studentId}</Text>
+        </View>
+        <Text style={{ color: t.text, fontSize: 15, lineHeight: 22 }}>
+          {(result.status === 'blocked' ? tr.scan.lostText : tr.scan.replacedText)(old.rfidUid ?? result.code, old.since ?? '')}
+        </Text>
+      </View>
+    );
+  }
+
   const h = result.history;
   return (
     <View style={{ gap: 8 }}>
@@ -252,7 +301,9 @@ function ResultView({ result }: { result: LookupResult }) {
       {h ? (
         <Text style={{ color: t.textSoft, fontSize: 15, lineHeight: 22 }}>
           <Text style={[khmerText, { color: t.text }]}>{h.nameKh}</Text>
-          {tr.scan.historyText(h.nameEn, h.studentId, formatDateTime(h.printedAt, tr.months), h.rfidUid)}
+          {h.printedAt
+            ? tr.scan.historyText(h.nameEn, h.studentId, formatDateTime(h.printedAt, tr.months), h.rfidUid)
+            : tr.scan.savedCardText(h.nameEn, h.studentId, h.rfidUid)}
         </Text>
       ) : (
         <Text style={{ color: t.textSoft, fontSize: 15, lineHeight: 22 }}>
@@ -340,6 +391,7 @@ const styles = StyleSheet.create({
   typeInput: { flex: 1, fontSize: 16, paddingVertical: 10 },
   sheet: { position: 'absolute', left: 12, right: 12, bottom: 16, borderRadius: 20, padding: 16, gap: 14 },
   inline: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  verdict: { flexDirection: 'row', gap: 10, alignItems: 'center', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 },
   name: { fontSize: 19, fontWeight: '700' },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
 });

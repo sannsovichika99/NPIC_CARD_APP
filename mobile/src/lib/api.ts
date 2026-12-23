@@ -86,10 +86,17 @@ export type PcFindResult = {
   student: StudentSummary | null;
 };
 
+/** What the PC decided about a checked card (NPIC_CARD_APP/Services/CardCheck.cs). */
+export type CardStatus = 'valid' | 'checkRfid' | 'expired' | 'blocked' | 'replaced' | 'notInList' | 'unknown';
+
 export type LookupResult = {
   code: string;
   found: boolean;
+  /** Missing when the PC has an older Card Studio, which also cannot look up RFID cards read over NFC. */
+  status?: CardStatus;
   student?: StudentDetail;
+  /** blocked / replaced: whose RFID card it was, and when it was reported lost or replaced (as the PC shows dates). */
+  oldCard?: { studentId: string; nameKh: string; nameEn: string; rfidUid: string | null; since: string | null };
   /** Set when the student is not in the loaded list but was printed before. */
   history?: {
     studentId: string;
@@ -237,7 +244,12 @@ export const api = {
 
   student: (p: Pairing, id: string) => request<StudentDetail>(p, `/api/students/${encodeURIComponent(id)}`),
 
-  lookup: (p: Pairing, code: string) => request<LookupResult>(p, `/api/lookup?code=${encodeURIComponent(code)}`),
+  /**
+   * Check card: whose card it is and whether it may be used. `kind` = 'nfc' when `code` is the chip UID read over NFC (hex),
+   * else the card QR text / an NPIC-ID / a card number. The PC keeps every check and shows it on its Card Check view.
+   */
+  lookup: (p: Pairing, code: string, kind: 'qr' | 'nfc' | 'typed') =>
+    request<LookupResult>(p, `/api/lookup?code=${encodeURIComponent(code)}&kind=${kind}`),
 
   /**
    * Find on PC: shows the Student Dashboard in Card Studio and finds the card there, as if it was tapped on the PC's

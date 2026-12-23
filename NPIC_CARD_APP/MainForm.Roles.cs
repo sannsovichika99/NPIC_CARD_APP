@@ -48,6 +48,7 @@ namespace NPIC_CARD_APP
             { "Full Screen", Permission.CardPreview },
             // Report
             { "Student Dashboard", Permission.StudentDashboard },
+            { "Card Check", Permission.StudentDashboard },
             { "Photo Report — All Files…", Permission.ViewReports },
             { "Photo Report — By File…", Permission.ViewReports },
             { "Photo Report — By Faculty…", Permission.ViewReports },
@@ -300,6 +301,7 @@ namespace NPIC_CARD_APP
                 if (ListShown) return MainView.Students;
                 if (DashboardShown) return MainView.Dashboard;
                 if (TelegramShown) return MainView.Telegram;
+                if (CheckShown) return MainView.CardCheck;
                 return MainView.Cards;
             }
         }
@@ -310,14 +312,15 @@ namespace NPIC_CARD_APP
             switch (view)
             {
                 case MainView.Students: return Permission.StudentList;
-                case MainView.Dashboard: return Permission.StudentDashboard;
+                case MainView.Dashboard:
+                case MainView.CardCheck: return Permission.StudentDashboard;
                 case MainView.Telegram: return Permission.TelegramReader;
                 default: return null;
             }
         }
 
         /// <summary>
-        /// The Students, Dashboard and Telegram tabs need a permission; false (after telling the user) when it is missing.
+        /// The Students, Dashboard, Telegram and Card Check tabs need a permission; false (after telling the user) when it is missing.
         /// Every way to a view (tab, All Students, menu, shortcut) goes through the tabs, so this check covers them all.
         /// </summary>
         private bool AllowView(MainView view)

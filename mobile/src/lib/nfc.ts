@@ -1,5 +1,5 @@
 /**
- * Reads the chip number (UID) of a student's RFID card with the phone's NFC, for Scan → Find on PC.
+ * Reads the chip number (UID) of a student's RFID card with the phone's NFC, for the Scan tab (Check card and Find on PC).
  *
  * Phones only read 13.56 MHz cards (MIFARE, NTAG, DESFire…); 125 kHz cards (EM4100) are not seen at all, and iPhones do
  * not see MIFARE Classic. The UID comes back as hex bytes ("C03CBCA5"); Card Studio on the PC turns it into the number

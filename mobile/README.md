@@ -9,7 +9,7 @@ The phone connects to Card Studio on the PC over the local Wi-Fi. Nothing goes t
 | **Students** | The student list loaded in Card Studio: search (ID, Khmer or Latin name, faculty), filter *No photo / Not printed / No RFID card*. |
 | **Student** | Photo, details, the card front/back drawn by Card Studio with the design in use, print and RFID status. **Take photo** crops to the card's photo shape and saves it on the PC as `{StudentId}.jpg`. The card on the PC updates straight away. |
 | **Print** | The student(s) selected in Card Studio on the PC right now (it follows the PC while open), their card front/back, and **Print card**, which starts Print Selected on the PC for that side. Two selected students print in one tray load. |
-| **Check Card** | Scan the QR code on a printed card (or type an ID) to see whose card it is, whether it was printed, its RFID number and whether it is still valid. |
+| **Check Card** | Scan the QR code on a printed card, hold the RFID card to the phone (NFC), or type an NPIC-ID or card number, to see whose card it is and whether it is valid, expired, reported lost or unknown. Every check shows up live on the PC, on the **Card Check** tab (Ctrl+Shift+7), and is kept there in `card-checks.csv`. Phones read 13.56 MHz cards only (not 125 kHz), and NFC needs an installed build, not Expo Go. |
 | **Printed** | The latest printed card sides from Card Studio's print history. |
 | **PC** | The connected PC, list source and counts. **Forget this PC**. |
 
@@ -85,7 +85,7 @@ The pairing QR code contains `npiccard://pair?h=<ip1,ip2>&p=<port>&t=<code>&n=<p
 | POST | `/api/students/{id}/print?side=front\|back` | Selects the student and side in Card Studio and starts **Print Selected** (the tray load is confirmed on the PC). `409` when a print is already running or another window is open on the PC |
 | GET | `/api/selected` | The students selected in Card Studio (slot order), the side shown there, and `busy` when the PC cannot print now |
 | POST | `/api/selected/print?side=front\|back&ids=A,B` | Starts **Print Selected** for the PC's selection. `409` when the selection is no longer `ids` (what the phone showed), a print is running or another window is open |
-| GET | `/api/lookup?code=` | Student for a scanned card QR / ID (also searches the print history) |
+| GET | `/api/lookup?code=&kind=qr\|nfc\|typed` | Checks a card: `status` = `valid`, `checkRfid`, `expired`, `blocked`, `replaced`, `notInList` or `unknown`, and whose card it is. Saved and shown on the PC's Card Check tab |
 | GET | `/api/history?limit=` | Latest printed card sides |
 
 Send the code as `Authorization: Bearer <code>`. Image URLs may use `?token=<code>` instead.

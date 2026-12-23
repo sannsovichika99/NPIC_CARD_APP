@@ -48,6 +48,60 @@ namespace NPIC_CARD_APP
             A("The pairing link is copied. Paste it in the phone app (Connect → Paste link) if the camera cannot scan the QR code.",
                 "បានចម្លងតំណភ្ជាប់។ បិទភ្ជាប់វាក្នុងកម្មវិធីទូរស័ព្ទ (Connect → Paste link) ប្រសិនបើកាមេរ៉ាមិនអាចស្កេនកូដ QR បាន។");
 
+            // ---- Card Check: the cards checked with the phone app (CardCheckView.cs, Services\CardCheck.cs) ----
+            A("Card Check", "ពិនិត្យកាត");
+            A("Show the cards checked with the phone app (QR code, RFID or NPIC-ID) as they are scanned: valid, expired, lost or unknown (Ctrl+Shift+7)",
+                "បង្ហាញកាតដែលបានពិនិត្យដោយកម្មវិធីទូរស័ព្ទ (កូដ QR, RFID ឬអត្តលេខ) ភ្លាមៗពេលស្កេន៖ នៅមានសុពលភាព ផុតកំណត់ បាត់ ឬមិនស្គាល់ (Ctrl+Shift+7)");
+            A("Cards: the card preview, the student and the print setup  ·  Students: every loaded student as a list  ·  " +
+              "Dashboard: charts of the students (Ctrl+Shift+6)  ·  Telegram: the group messages read by your bot (Ctrl+Shift+Y)  ·  " +
+              "Card Check: the cards checked with the phone app (Ctrl+Shift+7)",
+                "កាត៖ មើលកាតជាមុន និស្សិត និងការកំណត់បោះពុម្ព  ·  និស្សិត៖ បញ្ជីនិស្សិតដែលបានផ្ទុកទាំងអស់  ·  " +
+                "ផ្ទាំងវិភាគ៖ ក្រាហ្វិកនិស្សិត (Ctrl+Shift+6)  ·  Telegram៖ សារក្រុមដែល bot របស់អ្នកបានអាន (Ctrl+Shift+Y)  ·  " +
+                "ពិនិត្យកាត៖ កាតដែលបានពិនិត្យដោយកម្មវិធីទូរស័ព្ទ (Ctrl+Shift+7)");
+            A("Cards checked", "កាតបានពិនិត្យ");
+            A("Need attention", "ត្រូវពិនិត្យមើល");
+            A("Expired, reported lost, replaced by another card, to check by RFID, or not in the loaded student list",
+                "ផុតកំណត់ បានរាយការណ៍ថាបាត់ ត្រូវបានជំនួសដោយកាតផ្សេង ត្រូវពិនិត្យតាម RFID ឬមិនមានក្នុងបញ្ជីនិស្សិតដែលបានផ្ទុក");
+            A("Unknown card", "កាតមិនស្គាល់");
+            A("Valid card", "កាតមានសុពលភាព");
+            A("Check the RFID card", "ត្រូវពិនិត្យកាត RFID");
+            A("Card expired", "កាតផុតកំណត់");
+            A("Lost card, blocked", "កាតបាត់ បានបិទ");
+            A("Old card, replaced", "កាតចាស់ បានជំនួស");
+            A("Not in the student list", "មិនមានក្នុងបញ្ជីនិស្សិត");
+            A("Read by", "អានដោយ");
+            A("Typed", "វាយបញ្ចូល");
+            A("QR code", "កូដ QR");
+            A("Open Student", "បើកនិស្សិត");
+            A("ID, name, card number, phone…", "អត្តលេខ ឈ្មោះ លេខកាត ទូរស័ព្ទ…");
+            A("Waiting for a card", "កំពុងរង់ចាំកាត");
+            A("On the phone: Scan → Check card. Scan the QR code, hold the RFID card to the phone, or type the NPIC-ID.",
+                "នៅលើទូរស័ព្ទ៖ ស្កេន → ពិនិត្យកាត។ ស្កេនកូដ QR ដាក់កាត RFID ជាប់ទូរស័ព្ទ ឬវាយអត្តលេខ។");
+            A("○ The phone link is off. Open Mobile App… and press Start.", "○ ការភ្ជាប់ទូរស័ព្ទបានបិទ។ បើក កម្មវិធីទូរស័ព្ទ… ហើយចុច ចាប់ផ្ដើម។");
+            A("○ No phone connected. Open Card Studio on the phone.", "○ គ្មានទូរស័ព្ទភ្ជាប់ទេ។ សូមបើក Card Studio លើទូរស័ព្ទ។");
+            A("Connected: {0}", "បានភ្ជាប់៖ {0}");
+            A("Could not read the card checks: {0}", "មិនអាចអានប្រវត្តិពិនិត្យកាតបានទេ៖ {0}");
+            A("No check matches the filter.", "គ្មានការពិនិត្យណាត្រូវនឹងតម្រងទេ។");
+            A("No card checked today.", "ថ្ងៃនេះមិនទាន់មានកាតពិនិត្យទេ។");
+            A("No card checked in this period.", "គ្មានកាតពិនិត្យក្នុងរយៈពេលនេះទេ។");
+            A("No student, RFID card or printed card matches.", "គ្មាននិស្សិត កាត RFID ឬកាតដែលបានបោះពុម្ពណាត្រូវគ្នាទេ។");
+            A("Read: {0}", "បានអាន៖ {0}");
+            A("RFID card {0} was reported lost on {1}. Do not accept it.", "កាត RFID {0} ត្រូវបានរាយការណ៍ថាបាត់នៅ {1}។ កុំទទួលយកកាតនេះ។");
+            A("RFID card {0} was taken out of use on {1}.", "កាត RFID {0} ឈប់ប្រើតាំងពី {1}។");
+            A("The student is not in the list loaded in Card Studio.", "និស្សិតនេះមិនមានក្នុងបញ្ជីដែលបានផ្ទុកក្នុង Card Studio ទេ។");
+            A("Card expired on {0}", "កាតផុតកំណត់នៅ {0}");
+            A("Valid until {0}", "មានសុពលភាពដល់ {0}");
+            A("No end date in the student list", "គ្មានថ្ងៃផុតកំណត់ក្នុងបញ្ជីនិស្សិត");
+            A("The end date in the student list cannot be read: {0}", "មិនអាចអានថ្ងៃផុតកំណត់ក្នុងបញ្ជីនិស្សិតបានទេ៖ {0}");
+            A("This student has a card reported lost, with the same QR code. Hold the RFID card to the phone to see which one this is.",
+                "និស្សិតនេះមានកាតមួយដែលបានរាយការណ៍ថាបាត់ ហើយមានកូដ QR ដូចគ្នា។ ដាក់កាត RFID ជាប់ទូរស័ព្ទ ដើម្បីដឹងថាជាកាតមួយណា។");
+            A("Printed on {0}", "បានបោះពុម្ពនៅ {0}");
+            A("No print in the history", "មិនមានក្នុងប្រវត្តិបោះពុម្ព");
+            A("Card number {0}", "លេខកាត RFID {0}");
+            A("No RFID card saved", "មិនទាន់រក្សាទុកកាត RFID");
+            A("Card checked on {0}: {1}", "កាតបានពិនិត្យលើ {0}៖ {1}");
+            A("Card check: {0} → {1}", "ពិនិត្យកាត៖ {0} → {1}");
+
             // ---- Activity lines ----
             A("Connected", "បានភ្ជាប់");
             A("Stopped", "បានបញ្ឈប់");

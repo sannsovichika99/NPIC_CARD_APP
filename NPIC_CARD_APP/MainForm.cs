@@ -111,19 +111,21 @@ namespace NPIC_CARD_APP
         private Label _sumStudents, _sumSelected, _sumPrinted;   // summary line under the greeting
         private TableLayoutPanel _dashboard;
 
-        // Cards | Students | Dashboard | Telegram in the greeting row: the card preview with the student and print setup, the
-        // student list, the Student Dashboard or the Telegram Group Message Reader in the same place (the list, the dashboard
-        // and the reader are made the first time they are shown).
-        private enum MainView { Cards = 0, Students = 1, Dashboard = 2, Telegram = 3 }
+        // Cards | Students | Dashboard | Telegram | Card Check in the greeting row: the card preview with the student and print
+        // setup, the student list, the Student Dashboard, the Telegram Group Message Reader or the cards checked on the phone
+        // in the same place (all but the cards are made the first time they are shown).
+        private enum MainView { Cards = 0, Students = 1, Dashboard = 2, Telegram = 3, CardCheck = 4 }
         private PillTabs _viewTabs;
         private Panel _bodyHost;
         private Control _cardsBody;
         private StudentListView _listView;
         private StudentDashboardView _dashView;
         private TelegramReaderView _telegramView;
+        private CardCheckView _checkView;
         private bool ListShown { get { return _listView != null && _listView.Visible; } }
         private bool DashboardShown { get { return _dashView != null && _dashView.Visible; } }
         private bool TelegramShown { get { return _telegramView != null && _telegramView.Visible; } }
+        private bool CheckShown { get { return _checkView != null && _checkView.Visible; } }
         private bool _refreshOnActivate;   // photo folder opened in Explorer: re-read photos when the user comes back
 
         /// <summary>
@@ -391,6 +393,8 @@ namespace NPIC_CARD_APP
             ToolStripMenuItem report = TopMenu("Report");
             AddCommand(report, "Student Dashboard", Theme.IcoChart, ShowStudentDashboard, "Ctrl+Shift+6",
                 "Show charts of the students in the main window instead of the cards: by faculty, gender, degree, generation and age, fee status, photos, printed cards and card validity (Ctrl+Shift+6)");
+            AddCommand(report, "Card Check", Theme.IcoPhone, ShowCardCheck, "Ctrl+Shift+7",
+                "Show the cards checked with the phone app (QR code, RFID or NPIC-ID) as they are scanned: valid, expired, lost or unknown (Ctrl+Shift+7)");
             report.DropDownItems.Add(new ToolStripSeparator());
             AddCommand(report, "Photo Report — All Files…", Theme.IcoReport, () => ShowStudentReport(StudentReportMode.AllFiles),
                 "Ctrl+Shift+1", "Fully paid students with and without a photo, over every Excel file together (Ctrl+Shift+1)");
@@ -558,12 +562,13 @@ namespace NPIC_CARD_APP
 
             header.Controls.Add(titles, 0, 0);
 
-            // Cards | Students | Dashboard | Telegram: what the space under the header shows.
+            // Cards | Students | Dashboard | Telegram | Card Check: what the space under the header shows.
             header.ColumnCount = 2;
             header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            _viewTabs = new PillTabs("Cards", "Students", "Dashboard", "Telegram") { Margin = new Padding(0) };
+            _viewTabs = new PillTabs("Cards", "Students", "Dashboard", "Telegram", "Card Check") { Margin = new Padding(0) };
             _tip.SetTip(_viewTabs, "Cards: the card preview, the student and the print setup  ·  Students: every loaded student as a list  ·  " +
-                                   "Dashboard: charts of the students (Ctrl+Shift+6)  ·  Telegram: the group messages read by your bot (Ctrl+Shift+Y)");
+                                   "Dashboard: charts of the students (Ctrl+Shift+6)  ·  Telegram: the group messages read by your bot (Ctrl+Shift+Y)  ·  " +
+                                   "Card Check: the cards checked with the phone app (Ctrl+Shift+7)");
             _viewTabs.SelectedIndexChanged += (s, e) =>
             {
                 var view = (MainView)Math.Max(0, _viewTabs.SelectedIndex);
@@ -3580,6 +3585,11 @@ namespace NPIC_CARD_APP
                 if (_telegramView.HandleKey(keyData)) return true;
                 if (keyData == Keys.Escape) { _viewTabs.SelectedIndex = (int)MainView.Cards; return true; }
             }
+            if (CheckShown)
+            {
+                if (_checkView.HandleKey(keyData)) return true;
+                if (keyData == Keys.Escape) { _viewTabs.SelectedIndex = (int)MainView.Cards; return true; }
+            }
             switch (keyData)
             {
                 case Keys.F1: ShowHelp(_students.Count == 0 ? HelpForm.Page.QuickStart : HelpForm.Page.Overview); return true;
@@ -3630,6 +3640,7 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Shift | Keys.D4: ShowStudentGroups(); return true;
                 case Keys.Control | Keys.Shift | Keys.D5: ShowCardStock(); return true;
                 case Keys.Control | Keys.Shift | Keys.D6: ShowStudentDashboard(); return true;
+                case Keys.Control | Keys.Shift | Keys.D7: ShowCardCheck(); return true;
                 case Keys.Control | Keys.Shift | Keys.M: ShowMobileLink(); return true;
                 case Keys.Control | Keys.Shift | Keys.Y: ShowTelegramReader(); return true;
                 case Keys.Control | Keys.Shift | Keys.I: ShowHelp(HelpForm.Page.SystemInfo); return true;
@@ -4587,6 +4598,12 @@ namespace NPIC_CARD_APP
             _viewTabs.SelectedIndex = (int)(DashboardShown ? MainView.Cards : MainView.Dashboard);
         }
 
+        /// <summary>Report → Card Check: the cards checked with the phone app, live; again = back to the cards.</summary>
+        private void ShowCardCheck()
+        {
+            _viewTabs.SelectedIndex = (int)(CheckShown ? MainView.Cards : MainView.CardCheck);
+        }
+
         /// <summary>
         /// Top bar → All Students: every loaded student as a table in the main window (search, sort, export); clicking it
         /// again goes back to the cards.
@@ -4626,18 +4643,28 @@ namespace NPIC_CARD_APP
                 };
                 _bodyHost.Controls.Add(_telegramView);
             }
+            if (view == MainView.CardCheck && _checkView == null)
+            {
+                _checkView = new CardCheckView(_settings) { Dock = DockStyle.Fill, Visible = false };
+                _checkView.StudentOpened += OpenFromCheck;
+                _checkView.MobileAppClicked += (s, e) => ShowMobileLink();
+                _bodyHost.Controls.Add(_checkView);
+            }
             _bodyHost.SuspendLayout();
             // The new view first, then the others hidden, so the space under the greeting never flashes empty.
             if (view == MainView.Cards) _cardsBody.Visible = true;
             if (view == MainView.Students) _listView.Visible = true;
             if (view == MainView.Dashboard) _dashView.Visible = true;
             if (view == MainView.Telegram) _telegramView.Visible = true;
+            if (view == MainView.CardCheck) _checkView.Visible = true;
             if (view != MainView.Cards) _cardsBody.Visible = false;
             if (view != MainView.Students && _listView != null) _listView.Visible = false;
             if (view != MainView.Dashboard && _dashView != null) _dashView.Visible = false;
             if (view != MainView.Telegram && _telegramView != null) _telegramView.Visible = false;
+            if (view != MainView.CardCheck && _checkView != null) _checkView.Visible = false;
             if (view == MainView.Students) _listView.ShowStudents(_students);
             if (view == MainView.Dashboard) _dashView.ShowStudents(_students);
+            if (view == MainView.CardCheck) { _checkView.Reload(); UpdatePhoneLabel(); }
             _bodyHost.ResumeLayout(true);
             if (_viewTabs.SelectedIndex != (int)view) _viewTabs.SelectedIndex = (int)view;
         }
@@ -4647,6 +4674,16 @@ namespace NPIC_CARD_APP
         {
             ShowView(MainView.Cards);
             if (!SelectStudentById(student.StudentId)) SetStatus("This student is no longer in the loaded list.");
+        }
+
+        /// <summary>
+        /// Open Student on the Card Check view: their card in the preview. A student who is not in the list keeps the view open.
+        /// </summary>
+        private void OpenFromCheck(string studentId)
+        {
+            Student student = _students.FirstOrDefault(s => string.Equals((s.StudentId ?? "").Trim(), studentId, StringComparison.OrdinalIgnoreCase));
+            if (student == null) SetStatus("This student is no longer in the loaded list.");
+            else OpenFromList(student);
         }
 
         /// <summary>The list the app works with changed (loaded, or the SQL data filter): an open list or dashboard follows it.</summary>

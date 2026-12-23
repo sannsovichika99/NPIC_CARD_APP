@@ -75,7 +75,7 @@ const en = {
     findStudent: 'Find a student',
     findStudentText: 'Search, take a photo, print',
     checkCard: 'Check a card',
-    checkCardText: 'Scan the QR code on a card',
+    checkCardText: 'Scan the QR code or the RFID card',
     history: 'Print history',
     historyText: 'Every card side printed',
     pc: 'This PC',
@@ -94,7 +94,7 @@ const en = {
   },
   scan: {
     hint: 'Point at the QR code on the student card',
-    typeId: '…or type a StudentId',
+    typeId: '…or type an NPIC-ID or card number',
     check: 'Check',
     checking: 'Checking…',
     scanNext: 'Scan next card',
@@ -107,6 +107,23 @@ const en = {
       ` (${nameEn}, ${id}) was printed ${date}${rfid ? ` and has RFID card ${rfid}` : ''}. ` +
       'The student is no longer in the loaded list (for example after the RFID card was saved).',
     noMatch: (code: string) => `“${code}” does not match any student loaded in Card Studio or in its print history.`,
+    /** What the PC decided about the card: the same words as its Card Check view. */
+    verdict: {
+      valid: 'Valid card',
+      checkRfid: 'Check the RFID card',
+      expired: 'Card expired',
+      blocked: 'Lost card, blocked',
+      replaced: 'Old card, replaced',
+      notInList: 'Not in the student list',
+      unknown: 'Unknown card',
+    },
+    checkRfidText: 'This student has a card reported lost, with the same QR code. Hold the RFID card to the phone to see which one this is.',
+    lostText: (uid: string, since: string) => `RFID card ${uid} was reported lost on ${since}. Do not accept it.`,
+    replacedText: (uid: string, since: string) => `RFID card ${uid} was taken out of use on ${since}.`,
+    /** Follows the student's Khmer name. */
+    savedCardText: (nameEn: string, id: string, rfid?: string | null) =>
+      ` (${nameEn}, ${id})${rfid ? ` has RFID card ${rfid}` : ' has a saved card'}, but is not in the list loaded on the PC.`,
+    updatePcCheck: 'Update Card Studio on the PC to check RFID cards.',
     // ---- Find on PC: the card scanned here is searched on the Student Dashboard of the PC ----
     modeCheck: 'Check card',
     modeFind: 'Find on PC',
@@ -334,7 +351,7 @@ const km: Strings = {
     findStudent: 'ស្វែងរកនិស្សិត',
     findStudentText: 'ស្វែងរក ថតរូប បោះពុម្ព',
     checkCard: 'ពិនិត្យកាត',
-    checkCardText: 'ស្កេនកូដ QR លើកាត',
+    checkCardText: 'ស្កេនកូដ QR ឬកាត RFID',
     history: 'ប្រវត្តិបោះពុម្ព',
     historyText: 'ផ្ទៃកាតទាំងអស់ដែលបានបោះពុម្ព',
     pc: 'កុំព្យូទ័រនេះ',
@@ -353,7 +370,7 @@ const km: Strings = {
   },
   scan: {
     hint: 'តម្រង់ទៅកូដ QR លើកាតនិស្សិត',
-    typeId: '…ឬវាយអត្តលេខនិស្សិត',
+    typeId: '…ឬវាយអត្តលេខ ឬលេខកាត',
     check: 'ពិនិត្យ',
     checking: 'កំពុងពិនិត្យ…',
     scanNext: 'ស្កេនកាតបន្ទាប់',
@@ -365,6 +382,21 @@ const km: Strings = {
       ` (${nameEn}, ${id}) ត្រូវបានបោះពុម្ពនៅ ${date}${rfid ? ` និងមានកាត RFID ${rfid}` : ''}។ ` +
       'និស្សិតនេះលែងមាននៅក្នុងបញ្ជីដែលបានផ្ទុកហើយ (ឧទាហរណ៍ បន្ទាប់ពីរក្សាទុកកាត RFID)។',
     noMatch: (code) => `“${code}” មិនត្រូវនឹងនិស្សិតណាមួយក្នុង Card Studio ឬក្នុងប្រវត្តិបោះពុម្ពទេ។`,
+    verdict: {
+      valid: 'កាតមានសុពលភាព',
+      checkRfid: 'ត្រូវពិនិត្យកាត RFID',
+      expired: 'កាតផុតកំណត់',
+      blocked: 'កាតបាត់ បានបិទ',
+      replaced: 'កាតចាស់ បានជំនួស',
+      notInList: 'មិនមានក្នុងបញ្ជីនិស្សិត',
+      unknown: 'កាតមិនស្គាល់',
+    },
+    checkRfidText: 'និស្សិតនេះមានកាតមួយដែលបានរាយការណ៍ថាបាត់ ហើយមានកូដ QR ដូចគ្នា។ ដាក់កាត RFID ជាប់ទូរស័ព្ទ ដើម្បីដឹងថាជាកាតមួយណា។',
+    lostText: (uid, since) => `កាត RFID ${uid} ត្រូវបានរាយការណ៍ថាបាត់នៅ ${since}។ កុំទទួលយកកាតនេះ។`,
+    replacedText: (uid, since) => `កាត RFID ${uid} ឈប់ប្រើតាំងពី ${since}។`,
+    savedCardText: (nameEn, id, rfid) =>
+      ` (${nameEn}, ${id})${rfid ? ` មានកាត RFID ${rfid}` : ' មានកាតដែលបានរក្សាទុក'} ប៉ុន្តែមិនមានក្នុងបញ្ជីដែលបានផ្ទុកលើកុំព្យូទ័រទេ។`,
+    updatePcCheck: 'សូមធ្វើបច្ចុប្បន្នភាព Card Studio លើកុំព្យូទ័រ ដើម្បីពិនិត្យកាត RFID។',
     modeCheck: 'ពិនិត្យកាត',
     modeFind: 'ស្វែងរកលើកុំព្យូទ័រ',
     findHint: 'ស្កេនកូដ QR លើកាត ដើម្បីបង្ហាញនិស្សិតលើកុំព្យូទ័រ',

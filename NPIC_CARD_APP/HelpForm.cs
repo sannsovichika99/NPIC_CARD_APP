@@ -1014,6 +1014,8 @@ namespace NPIC_CARD_APP
             w.Key("settings.xml", T("Printer, tray, folders, card text, API / SQL / Google / OneDrive connections.",
                                     "ម៉ាស៊ីនបោះពុម្ព ថាស ថតឯកសារ អត្ថបទកាត ការភ្ជាប់ API / SQL / Google / OneDrive។"));
             w.Key("print-history.csv", T("Every card side printed.", "ផ្នែកកាតនីមួយៗដែលបានបោះពុម្ព។"));
+            w.Key("card-checks.csv", T("Every card checked with the phone app (Card Check).",
+                                       "កាតនីមួយៗដែលបានពិនិត្យដោយកម្មវិធីទូរស័ព្ទ (ពិនិត្យកាត)។"));
             w.Key("rfid-cards.csv", T("Saved RFID numbers (unless you moved the file with **Change…**).",
                                       "លេខកាត RFID ដែលបានរក្សាទុក (លើកលែងតែអ្នកបានផ្លាស់ទីវាដោយ **Change…**)។"));
 
@@ -1091,6 +1093,7 @@ namespace NPIC_CARD_APP
             w.Key("Ctrl+G", T("Gallery", "វិចិត្រសាល (Gallery)"));
             w.Key("Ctrl+H", T("Print History", "ប្រវត្តិបោះពុម្ព"));
             w.Key("Ctrl+Shift+R", T("RFID Cards", "កាត RFID"));
+            w.Key("Ctrl+Shift+7", T("Card Check: the cards checked with the phone app", "ពិនិត្យកាត៖ កាតដែលបានពិនិត្យដោយកម្មវិធីទូរស័ព្ទ"));
             w.Key("Ctrl+Shift+E", "Epson Driver Setup");
             w.Key("Ctrl+Shift+F", T("Folders", "ថតឯកសារ (Folders)"));
             w.Key("Ctrl+,", T("All Settings", "ការកំណត់ទាំងអស់"));

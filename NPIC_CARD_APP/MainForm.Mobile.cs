@@ -42,6 +42,7 @@ namespace NPIC_CARD_APP
             if (!Allow(Permission.MobileApp)) return;   // MainForm.Roles.cs
             using (var form = new MobileLinkForm(Mobile, _settings, () => SaveSettings(false)))
                 form.ShowDialog(this);
+            UpdatePhoneLabel();   // the link may have been started or stopped
         }
 
         /// <summary>Starts the link at start-up when it was left on; a problem only shows in the status line and the bell.</summary>
@@ -80,7 +81,9 @@ namespace NPIC_CARD_APP
         private void UpdatePhoneLabel()
         {
             if (IsDisposed || _lblPhone == null) return;
-            List<string> phones = _mobile != null && _mobile.Running ? _mobile.ConnectedPhones() : new List<string>();
+            bool running = _mobile != null && _mobile.Running;
+            List<string> phones = running ? _mobile.ConnectedPhones() : new List<string>();
+            if (_checkView != null) _checkView.ShowPhones(running, phones);
             if (phones.Count == 0)
             {
                 _lblPhone.Visible = false;
@@ -258,6 +261,18 @@ namespace NPIC_CARD_APP
                           (result.Found ? (result.StudentId + " " + (result.NameEn ?? "")).Trim() : "no student found for " + code));
                 return result;
             });
+        }
+
+        void IMobileLinkHost.CardChecked(CardCheck check)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            BeginInvoke((Action)(() =>
+            {
+                if (IsDisposed) return;
+                if (CheckShown) _checkView.Add(check);   // else it is read from the file when the view opens
+                SetStatus(Lang.F("Card checked on {0}: {1}", check.Phone, Lang.T(CardCheck.Title(check.Result))) +
+                          (string.IsNullOrEmpty(check.StudentId) ? "" : "  ·  " + (check.StudentId + " " + check.NameEn).Trim()));
+            }));
         }
 
         /// <summary>

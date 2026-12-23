@@ -61,6 +61,8 @@ namespace NPIC_CARD_APP.Services
         /// <paramref name="nfc"/>, the chip UID the phone read over NFC (hex).
         /// </summary>
         PcFindResult FindOnDashboard(string code, bool nfc, string device);
+        /// <summary>A card was checked on the phone (Scan → Check card): the Card Check view shows it. Does not wait for the UI.</summary>
+        void CardChecked(CardCheck check);
     }
 
     /// <summary>What the Student Dashboard on the PC found for a card scanned on the phone.</summary>
@@ -119,7 +121,8 @@ namespace NPIC_CARD_APP.Services
     /// <item><term>GET /api/selected</term><description>The students selected on the PC and the side shown there</description></item>
     /// <item><term>POST /api/selected/print?side=front|back&amp;ids=A,B</term><description>Prints the PC's selection, if it is still A,B</description></item>
     /// <item><term>POST /api/backs/print?copies=N</term><description>Prints N copies of the card back (1 … 4), one tray load when the slots allow</description></item>
-    /// <item><term>GET /api/lookup?code=</term><description>Student from a scanned card QR / ID</description></item>
+    /// <item><term>GET /api/lookup?code=&amp;kind=qr|nfc|typed</term><description>Checks a card: whose it is and whether it is
+    /// valid, expired, lost… (NPIC-ID / card QR, or the chip UID read by NFC). Saved and shown on the Card Check view</description></item>
     /// <item><term>GET /api/history?limit=</term><description>Latest printed card sides</description></item>
     /// <item><term>POST /api/dashboard/find?code=&amp;kind=qr|nfc|typed</term><description>Shows the Student Dashboard on the PC
     /// and finds the card there (NPIC-ID / card QR, or the chip UID read by NFC)</description></item>
@@ -926,41 +929,60 @@ namespace NPIC_CARD_APP.Services
         }
 
         /// <summary>
-        /// The student behind a scanned code. The card QR holds the StudentId inside a URL or text (Card Text… → QR template),
-        /// so the code may be the ID itself or a link that contains it.
+        /// Check card (phone Scan tab): whose card it is and whether it may be used (<see cref="CardVerifier"/>). kind=nfc: code is
+        /// the chip UID read by NFC (hex); kind=qr / typed: the card QR text, an NPIC-ID or a card number. Every check is
+        /// saved (<see cref="CardCheckLog"/>) and shown on the Card Check view of the PC.
+        /// "found", "student" and "history" are what the first versions of the phone app read.
         /// </summary>
         private Dictionary<string, object> Lookup(Request req)
         {
             string code = req.Q("code").Trim();
             if (code.Length == 0) throw new HttpError(400, "Scan a card or type a StudentId.");
-            List<Student> students = _host.Students();
+            if (code.Length > 512) throw new HttpError(400, "The scanned code is too long.");
+            string kindText = req.Q("kind").ToLowerInvariant();
+            CardCheckKind kind = kindText == "nfc" ? CardCheckKind.Nfc : kindText == "typed" ? CardCheckKind.Typed : CardCheckKind.Qr;
+            string what = (kind == CardCheckKind.Nfc ? "RFID " : "") + Clip(code, 60);
+
             StatusSnapshot st = Status();
-
-            Student hit = students.FirstOrDefault(s => string.Equals((s.StudentId ?? "").Trim(), code, StringComparison.OrdinalIgnoreCase))
-                       ?? students.Where(s => !string.IsNullOrWhiteSpace(s.StudentId) && s.StudentId.Trim().Length >= 4 &&
-                                              ContainsToken(code, s.StudentId.Trim()))
-                                  .OrderByDescending(s => s.StudentId.Trim().Length)
-                                  .FirstOrDefault();
-
-            var result = new Dictionary<string, object> { { "code", code }, { "found", hit != null } };
-            if (hit != null)
+            CardCheck check;
+            try
             {
-                result["student"] = Detail(hit, st);
-                return result;
+                check = CardVerifier.Check(code, kind, _host.Students(), RfidCardWriter.FilePath(_host.Settings()), st.Printed, SafeHistory, DateTime.Now);
             }
-
-            // Not in the loaded list (e.g. removed after its RFID card was saved): say what the PC still knows about it.
-            PrintRecord printed = SafeHistory().Where(r => !string.IsNullOrEmpty(r.StudentId) && (
-                                                         string.Equals(r.StudentId.Trim(), code, StringComparison.OrdinalIgnoreCase) ||
-                                                         (r.StudentId.Trim().Length >= 4 && ContainsToken(code, r.StudentId.Trim()))))
-                                               .OrderByDescending(r => r.PrintedAt).FirstOrDefault();
-            if (printed != null)
+            catch (Exception ex) when (CardVerifier.IsReadError(ex))
             {
-                result["history"] = new Dictionary<string, object>
+                Log(req.Device, "Card check failed for " + what + ": " + ex.Message.Split('\n')[0], true);
+                throw new HttpError(503, "The PC cannot read its RFID card files, so this card could not be checked. Try again.");
+            }
+            check.Phone = req.Name;
+            try { CardCheckLog.Add(check); }
+            catch (Exception ex) when (CardVerifier.IsReadError(ex))
+            {
+                Log(req.Device, "The card check could not be saved yet: " + ex.Message.Split('\n')[0], true);
+            }
+            Log(req.Device, "Card check: " + what + " → " + CardCheck.Title(check.Result) +
+                (string.IsNullOrEmpty(check.StudentId) ? "" : " (" + (check.StudentId + " " + check.NameEn).Trim() + ")"),
+                check.Result != CardCheckResult.Valid);
+            try { _host.CardChecked(check); } catch { /* the phone gets its answer either way */ }
+
+            bool inList = check.Result == CardCheckResult.Valid || check.Result == CardCheckResult.CheckRfid || check.Result == CardCheckResult.Expired;
+            string status = check.Result.ToString();
+            var result = new Dictionary<string, object>
+            {
+                { "code", code },
+                { "kind", kind.ToString().ToLowerInvariant() },
+                { "status", char.ToLowerInvariant(status[0]) + status.Substring(1) },   // valid, checkRfid, expired, blocked, replaced, notInList, unknown
+                { "found", inList }
+            };
+            if (inList) result["student"] = Detail(check.Student, st);
+            else if (check.Result != CardCheckResult.Unknown)
+            {
+                bool old = check.Result != CardCheckResult.NotInList;
+                result[old ? "oldCard" : "history"] = new Dictionary<string, object>
                 {
-                    { "studentId", printed.StudentId }, { "nameKh", printed.NameKh }, { "nameEn", printed.NameEn },
-                    { "faculty", printed.Faculty }, { "printedAt", Iso(printed.PrintedAt) },
-                    { "rfidUid", st.Uid(printed.StudentId) }
+                    { "studentId", check.StudentId }, { "nameKh", check.NameKh ?? "" }, { "nameEn", check.NameEn ?? "" },
+                    { "faculty", check.Faculty ?? "" }, { "printedAt", Iso(check.PrintedAt) }, { "rfidUid", check.RfidUid },
+                    { "since", old ? AppDate.Reformat(check.OldCardAt) : null }
                 };
             }
             return result;

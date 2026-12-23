@@ -347,6 +347,9 @@
     <Compile Include="FilterDropDown.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Include="CardCheckView.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="StudentListView.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -386,6 +389,7 @@
     <Compile Include="Services\StudentExportHistory.cs" />
     <Compile Include="Services\RfidCardWriter.cs" />
     <Compile Include="Services\RfidSearch.cs" />
+    <Compile Include="Services\CardCheck.cs" />
     <Compile Include="Services\StudentTags.cs" />
     <Compile Include="Services\MobileLinkServer.cs" />
     <Compile Include="Services\TelegramChatExportReader.cs" />
