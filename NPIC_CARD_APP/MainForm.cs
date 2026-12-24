@@ -4662,7 +4662,7 @@ namespace NPIC_CARD_APP
             }
             if (view == MainView.Telegram && _telegramView == null)
             {
-                _telegramView = new TelegramReaderView(Telegram, _settings, () => SaveSettings(false), FindStudentByName)
+                _telegramView = new TelegramReaderView(Telegram, _settings, () => SaveSettings(false), FindStudentByName, StudentsNamed)
                 {
                     Dock = DockStyle.Fill, Visible = false,
                     CanManage = Session.Can(Permission.Telegram)   // Connect, Bot Settings, Create Topic, Clear: bot managers only

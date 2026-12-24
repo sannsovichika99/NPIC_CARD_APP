@@ -63,6 +63,29 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>
+        /// Group Message Reader → Copy SQL Script: for each name, the students with it, of every loaded record (the script
+        /// replaces the SQL filter in use). Those whose whole name it is come alone; else those whose name holds it.
+        /// </summary>
+        private List<List<Student>> StudentsNamed(IList<string> names)
+        {
+            // The keys of the student list once, not once for every name: the message list holds many.
+            var keys = _loaded.Select(s => new
+            {
+                Student = s, Kh = TelegramNameFinder.NameKey(s.NameKh), En = TelegramNameFinder.NameKey(s.NameEn)
+            }).ToList();
+            return names.Select(name =>
+            {
+                string q = TelegramNameFinder.NameKey(name);
+                if (q.Length == 0) return new List<Student>();
+                var found = keys.Where(k => k.Kh == q || k.En == q).ToList();
+                if (found.Count == 0)
+                    found = keys.Where(k => k.Kh.IndexOf(q, StringComparison.Ordinal) >= 0
+                                         || k.En.IndexOf(q, StringComparison.Ordinal) >= 0).ToList();
+                return found.Select(k => k.Student).ToList();
+            }).ToList();
+        }
+
+        /// <summary>
         /// The Khmer or English name holds <paramref name="name"/>, spaces and zero-width spaces left out (a name typed in
         /// Telegram rarely has the same spacing as the student list), case ignored.
         /// </summary>

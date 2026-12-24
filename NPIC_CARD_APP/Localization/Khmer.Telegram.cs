@@ -156,6 +156,20 @@ namespace NPIC_CARD_APP
             A("Copy Name: {0}", "ចម្លងឈ្មោះ៖ {0}");
             A("Copy Name (none found)", "ចម្លងឈ្មោះ (រកមិនឃើញ)");
             A("Copy Telegram User", "ចម្លងអ្នកប្រើ Telegram");
+            A("Copy SQL Script", "ចម្លងស្គ្រីប SQL");
+            A("Copy an SQL script that chooses the students named in the messages of the list, to run in Data › SQL Scripts",
+                "ចម្លងស្គ្រីប SQL ដែលជ្រើសនិស្សិតមានឈ្មោះក្នុងសារនៃបញ្ជី ដើម្បីប្រើក្នុង Data › SQL Scripts");
+            A("Copy SQL Script (Selected)", "ចម្លងស្គ្រីប SQL (សារដែលបានជ្រើស)");
+            A("No messages in the list.", "គ្មានសារក្នុងបញ្ជីទេ។");
+            A("No name found in these messages. Add the words that come before the name under Name after in Bot Settings.",
+                "រកមិនឃើញឈ្មោះក្នុងសារទាំងនេះទេ។ សូមបន្ថែមពាក្យដែលនៅមុខឈ្មោះ នៅត្រង់ ឈ្មោះនៅក្រោយ ក្នុង ការកំណត់ Bot។");
+            A("Not found: {0}", "រកមិនឃើញ៖ {0}");
+            A("Several students named {0}: {1}", "និស្សិតច្រើននាក់ឈ្មោះ {0}៖ {1}");
+            A("No script copied: no name matches exactly one student.", "មិនបានចម្លងស្គ្រីបទេ៖ គ្មានឈ្មោះណាត្រូវនឹងនិស្សិតតែម្នាក់។");
+            A("Students from Telegram messages: {0}", "និស្សិតពីសារ Telegram៖ {0}");
+            A("SQL script copied, students: {0}", "បានចម្លងស្គ្រីប SQL និស្សិត៖ {0}");
+            A("SQL script copied, students: {0}; names left out: {1} (see the script's comments)",
+                "បានចម្លងស្គ្រីប SQL និស្សិត៖ {0}; ឈ្មោះមិនបានដាក់បញ្ចូល៖ {1} (មើលកំណត់ចំណាំក្នុងស្គ្រីប)");
             A("Copy Telegram User: {0}", "ចម្លងអ្នកប្រើ Telegram៖ {0}");
             A("Copy Telegram User (none)", "ចម្លងអ្នកប្រើ Telegram (គ្មាន)");
             A("Copy the Telegram @username of the senders of the selected messages, or their Telegram name when they have no username",

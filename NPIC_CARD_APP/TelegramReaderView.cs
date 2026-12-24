@@ -8,6 +8,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using NPIC_CARD_APP.Models;
 using NPIC_CARD_APP.Services;
 
 namespace NPIC_CARD_APP
@@ -95,6 +96,7 @@ namespace NPIC_CARD_APP
         /// <summary>"Find Student ›" on each message with a name: a click shows that student's card.</summary>
         private const int FindColumn = 7;
         private readonly Action<string> _findStudent;
+        private readonly Func<IList<string>, List<List<Student>>> _studentsNamed;
 
         // ---- Printed: names whose card is already in print-history.csv, shown as a note in the Student column ----
         private sealed class PrintedInfo
@@ -179,9 +181,12 @@ namespace NPIC_CARD_APP
 
         /// <param name="saveSettings">Saves <paramref name="settings"/> to disk (the main window's settings object).</param>
         /// <param name="findStudent">Shows the student with this name on the card page (the main window's Find Student).</param>
-        public TelegramReaderView(TelegramReaderService reader, AppSettings settings, Action saveSettings, Action<string> findStudent)
+        /// <param name="studentsNamed">For each name, the loaded students with it (Copy SQL Script).</param>
+        public TelegramReaderView(TelegramReaderService reader, AppSettings settings, Action saveSettings, Action<string> findStudent,
+            Func<IList<string>, List<List<Student>>> studentsNamed)
         {
             _findStudent = findStudent;
+            _studentsNamed = studentsNamed;
             _reader = reader;
             _settings = settings;
             _saveSettings = saveSettings;
@@ -334,6 +339,10 @@ namespace NPIC_CARD_APP
             PillButton btnCopyMessage = ModalUi.ToolButton("Copy Message", (s, e) => CopySelected());
             btnCopyMessage.Glyph = Theme.IcoCopy;
             _tip.SetTip(btnCopyMessage, "Copy the text of the selected messages (Ctrl+C)");
+            PillButton btnCopySql = ModalUi.ToolButton("Copy SQL Script", (s, e) =>
+                CopySqlScript(_list.Items.Cast<ListViewItem>().Select(i => (TelegramMessage)i.Tag).ToList()));
+            btnCopySql.Glyph = IcoScript;
+            _tip.SetTip(btnCopySql, "Copy an SQL script that chooses the students named in the messages of the list, to run in Data › SQL Scripts");
             PillButton btnEdit = ModalUi.ToolButton("Edit Message…", (s, e) => EditMessage());
             btnEdit.Glyph = Theme.IcoEdit;
             _tip.SetTip(btnEdit, "Change the text of the selected message as saved in messages.json, e.g. to fix a misspelt name (F2). The message in Telegram stays as it is.");
@@ -357,6 +366,7 @@ namespace NPIC_CARD_APP
             tools.Controls.Add(btnCopyName);
             tools.Controls.Add(btnCopyUser);
             tools.Controls.Add(btnCopyMessage);
+            tools.Controls.Add(btnCopySql);
             tools.Controls.Add(btnEdit);
             _lblCount = new Label
             {
@@ -1164,6 +1174,64 @@ namespace NPIC_CARD_APP
             CopyToClipboard(string.Join("\r\n", names));
         }
 
+        private const string IcoScript = "\uE943";   // Code (Segoe Fluent Icons / MDL2 Assets): Copy SQL Script
+
+        /// <summary>
+        /// Copies an SQL filter that chooses the students named in <paramref name="messages"/> (the button: every message the
+        /// list shows; right-click: the selected ones), in their order:
+        /// <c>[NPIC-ID] IN (…) ORDER BY FIELD([NPIC-ID])</c>. A name no student has, or several students have, is left out of
+        /// the IN list and written in a comment, so a wrong card is never chosen unseen.
+        /// </summary>
+        private void CopySqlScript(List<TelegramMessage> messages)
+        {
+            if (messages.Count == 0)
+            {
+                Flash(Lang.T("No messages in the list."), Theme.Warning);
+                return;
+            }
+            List<string> names = messages.Select(m => TelegramNameFinder.Find(m.Text, _markers)).Where(n => n != null)
+                .GroupBy(TelegramNameFinder.NameKey).Select(g => g.First()).ToList();
+            if (names.Count == 0)
+            {
+                Flash(Lang.T("No name found in these messages. Add the words that come before the name under Name after in Bot Settings."), Theme.Warning);
+                return;
+            }
+
+            var ids = new List<string>();
+            var notes = new List<string>();
+            List<List<Student>> matches = _studentsNamed(names);
+            for (int n = 0; n < names.Count; n++)
+            {
+                string name = names[n];
+                List<Student> found = matches[n].Where(s => !string.IsNullOrWhiteSpace(s.StudentId)).ToList();
+                if (found.Count == 0)
+                    notes.Add(Lang.F("Not found: {0}", name));
+                else if (found.Count > 1)
+                    notes.Add(Lang.F("Several students named {0}: {1}", name,
+                        string.Join(", ", found.Take(10).Select(s => s.StudentId.Trim())) + (found.Count > 10 ? ", …" : "")));
+                else if (!ids.Contains(found[0].StudentId.Trim(), StringComparer.OrdinalIgnoreCase))
+                    ids.Add(found[0].StudentId.Trim());
+            }
+            if (ids.Count == 0)
+            {
+                // A script of comments only would choose every student.
+                Flash(Lang.T("No script copied: no name matches exactly one student.") + "  " + string.Join(" · ", notes.Take(3)), Theme.Warning);
+                return;
+            }
+
+            string column = StudentSqlFilter.QuoteIfNeeded(StudentColumns.StudentId);
+            var lines = new List<string> { "-- " + Lang.F("Students from Telegram messages: {0}", ids.Count.ToString("N0")) };
+            lines.AddRange(notes.Select(n => "-- " + n));
+            lines.Add(column + " IN (" + string.Join(", ", ids.Select(StudentSqlFilter.Literal)) + ")");
+            lines.Add("ORDER BY FIELD(" + column + ")");
+            if (!CopyToClipboard(string.Join("\r\n", lines))) return;
+            if (notes.Count == 0)
+                Flash(Lang.F("SQL script copied, students: {0}", ids.Count.ToString("N0")), Theme.Success);
+            else
+                Flash(Lang.F("SQL script copied, students: {0}; names left out: {1} (see the script's comments)",
+                    ids.Count.ToString("N0"), notes.Count.ToString("N0")), Theme.Warning);
+        }
+
         private const string IcoContact = "\uE77B";   // Contact (Segoe Fluent Icons / MDL2 Assets): Copy Username
 
         /// <summary>The sender's Telegram "@username", or their Telegram name ("First Last") when they have none; null when neither is known.</summary>
@@ -1948,17 +2016,19 @@ namespace NPIC_CARD_APP
             return hit.SubItem.Text.Length > 0 ? hit.Item : null;
         }
 
-        private void CopyToClipboard(string text)
+        private bool CopyToClipboard(string text)
         {
-            if (string.IsNullOrEmpty(text)) return;
+            if (string.IsNullOrEmpty(text)) return false;
             try
             {
                 Clipboard.SetText(text);
                 Flash(Lang.F("Copied: {0}", OneLine(text.Length > 80 ? text.Substring(0, 80) + "…" : text)), Theme.Success);
+                return true;
             }
             catch (ExternalException)
             {
                 AppDialog.Show(this, "The clipboard is busy. Try again.", Lang.T(Caption), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
             }
         }
 
@@ -1990,6 +2060,8 @@ namespace NPIC_CARD_APP
             menu.Items.Add(ThemedMenu.Item(sender != null ? Lang.F("Copy Telegram User: {0}", sender)
                 : Lang.T("Copy Telegram User (none)"), CopyUsername, sender != null));
             menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Message"), CopySelected));
+            menu.Items.Add(ThemedMenu.Item(Lang.T("Copy SQL Script (Selected)"), () => CopySqlScript(SelectedMessages()),
+                name != null || _list.SelectedItems.Count > 1));
             menu.Items.Add(new ToolStripSeparator());
             List<ListViewItem> rows = _list.SelectedItems.Cast<ListViewItem>().ToList();
             bool allContacted = rows.All(r => r.Checked);
