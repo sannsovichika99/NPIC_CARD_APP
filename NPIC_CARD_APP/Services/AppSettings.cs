@@ -112,6 +112,12 @@ namespace NPIC_CARD_APP.Services
         public bool DataFilterOn { get; set; }
 
         /// <summary>
+        /// "Filter by phone scan" of the SQL Data Filter: a card scanned in the phone app (Scan › Find on PC) narrows the whole
+        /// app to that student. Off = the scan opens the Student Dashboard and changes no list.
+        /// </summary>
+        public bool DataFilterByScan { get; set; }
+
+        /// <summary>
         /// The <see cref="SqlScriptSamples.Version"/> whose sample scripts were put in the scripts folder (0 = none yet), so
         /// they are installed once and a sample the user deleted does not come back by itself.
         /// </summary>
@@ -548,6 +554,7 @@ namespace NPIC_CARD_APP.Services
             LastFilePaths = new System.Collections.Generic.List<string>();
             DataFilterSql = "";
             DataFilterOn = false;
+            DataFilterByScan = false;
             CsvFolder = DefaultCsvFolder;
             ExcelFolder = DefaultExcelFolder;
             ApiUrl = "";

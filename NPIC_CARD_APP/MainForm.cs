@@ -58,8 +58,10 @@ namespace NPIC_CARD_APP
 
         /// <summary>Data › SQL Data Filter…: one SQL condition over the loaded list for every page of the app (saved in the settings).</summary>
         private readonly GlobalDataFilter _dataFilter;
-        private Control _dataBar;                              // strip under the search while the SQL data filter is on
+        private Control _dataBar;                              // strip under the search while the SQL data filter (or by phone scan) is on
         private Label _lblDataFilter;
+        private Button _btnFilterScripts, _btnFilterEdit, _btnFilterRefresh, _btnFilterOff, _btnScanAll;
+        private CheckBox _chkByScan;                           // "Filter by phone scan" on that strip (MainForm.PhoneScan.cs)
         private string _filterNameSql, _filterName;            // saved script whose SQL is the filter (looked up once per SQL)
         private ToolStripMenuItem _miDataFilter;
 
@@ -904,17 +906,34 @@ namespace NPIC_CARD_APP
                 "Run the filter again: photos added and cards printed since then count for HasPhoto and Printed");
             Button off = MakeButton("Turn off", PillKind.Ghost, (s, e) => TurnOffDataFilter(),
                 "Use every loaded student again (the SQL is kept for next time)");
-            foreach (Button b in new[] { scripts, edit, refresh, off })
+            Button all = MakeButton("Show all", PillKind.Ghost, (s, e) => ClearPhoneScan(),
+                "Show every student again, until the next card is scanned on the phone");
+            foreach (Button b in new[] { scripts, edit, refresh, off, all })
             {
                 b.Dock = DockStyle.Right;
                 b.Margin = new Padding(0);
             }
+            _btnFilterScripts = scripts;
+            _btnFilterEdit = edit;
+            _btnFilterRefresh = refresh;
+            _btnFilterOff = off;
+            _btnScanAll = all;
+            _chkByScan = new CheckBox
+            {
+                Text = "Filter by phone scan", AutoSize = true, Dock = DockStyle.Right, ForeColor = Theme.TextSoft, BackColor = AccentSoft,
+                Margin = new Padding(0), Padding = new Padding(6, 0, 6, 0)
+            };
+            _tip.SetTip(_chkByScan, "Ticked: a card scanned in the phone app (Scan › Find on PC) shows only that student in the whole app. " +
+                                    "Not ticked: the scan opens the Student Dashboard and changes no list.");
+            _chkByScan.Click += (s, e) => SetFilterByScan(_chkByScan.Checked);   // Click: not when UpdateDataFilterBar sets it
 
             inner.Controls.Add(_lblDataFilter);   // fill first, docked edges last (docking runs in reverse add order)
             inner.Controls.Add(scripts);
             inner.Controls.Add(edit);
             inner.Controls.Add(refresh);
             inner.Controls.Add(off);
+            inner.Controls.Add(all);
+            inner.Controls.Add(_chkByScan);
             bar.Controls.Add(inner);
             _dataBar = bar;
             return bar;
@@ -2169,7 +2188,7 @@ namespace NPIC_CARD_APP
             // Short, so the Student card title keeps its room (matches and the selection show elsewhere)
             _lblCount.Text = string.Format("{0} students", _students.Count);
 
-            bool narrowed = _dataFilter.On && _loaded.Count > 0;
+            bool narrowed = _dataFilter.Narrows && _loaded.Count > 0;
             _sumStudents.Text = _loaded.Count == 0 ? "No list loaded"
                 : narrowed ? string.Format("{0} of {1} students", _students.Count.ToString("N0"), _loaded.Count.ToString("N0"))
                 : string.Format("{0} students", _students.Count.ToString("N0"));
@@ -2177,7 +2196,8 @@ namespace NPIC_CARD_APP
                 : _picked != null ? _view.Count.ToString("N0") + " chosen in the Gallery"
                 : _view.Count != _students.Count ? _view.Count.ToString("N0") + " match the search"
                 : _source.Length > 0 ? "from " + _source : "";
-            if (narrowed) detail = string.Format("SQL data filter: {0}", _dataFilter.Short()) + (detail.Length > 0 ? "\n" + detail : "");
+            if (narrowed && _dataFilter.On) detail = string.Format("SQL data filter: {0}", _dataFilter.Short()) + (detail.Length > 0 ? "\n" + detail : "");
+            if (_dataFilter.ScanId != null) detail = Lang.F("Phone scan: {0}", _dataFilter.ScanId) + (detail.Length > 0 ? "\n" + detail : "");
             _tip.SetTip(_sumStudents, (detail.Length > 0 ? detail + "\n" : "") + "Open the student gallery (Ctrl+G)");
             SetMenuBadge(_miGallery, _students.Count > 0 ? _students.Count.ToString("N0") : null);
             UpdateDataFilterBar();
@@ -2216,11 +2236,15 @@ namespace NPIC_CARD_APP
                 return;
             }
             _dataFilter.Refresh();   // HasPhoto / Printed as they are now, also in the editor's count
-            string sql = PdfSqlFilterForm.AskGlobal(this, initial ?? _dataFilter.Sql, _loaded, _dataFilter.Columns(_loaded));
+            bool byScan = _dataFilter.ByScan;
+            string sql = PdfSqlFilterForm.AskGlobal(this, initial ?? _dataFilter.Sql, _loaded, _dataFilter.Columns(_loaded), ref byScan);
             if (sql == null) return;   // cancelled
+            bool scanChanged = byScan != _dataFilter.ByScan;
             _dataFilter.Set(sql);      // "" (Clear filter) turns it off
+            _dataFilter.ByScan = byScan;
             SaveSettings(false);
             ReapplyDataFilter(false);
+            if (scanChanged && _dataFilter.Error == null) ShowFilterByScanStatus();
         }
 
         /// <summary>
@@ -2396,27 +2420,38 @@ namespace NPIC_CARD_APP
             return _filterName;
         }
 
-        /// <summary>Shows / hides the bar under the search and ticks the Data menu command.</summary>
+        /// <summary>
+        /// Shows / hides the bar under the search and ticks the Data menu command. While a phone scan narrows the list, the bar
+        /// names the student and offers Show all in place of the SQL buttons.
+        /// </summary>
         private void UpdateDataFilterBar()
         {
             if (_dataBar == null) return;
-            bool show = _dataFilter.On && _loaded.Count > 0;
+            bool sqlOn = _dataFilter.On, scanned = _dataFilter.ScanId != null;
+            bool show = (sqlOn || _dataFilter.ByScan) && _loaded.Count > 0;
             if (show)
             {
                 bool error = _dataFilter.Error != null;
+                string sqlText = sqlOn ? DataFilterName() ?? _dataFilter.Short() : null;
                 _lblDataFilter.Text = error
                     ? Lang.F("SQL data filter error: {0}", _dataFilter.Error.Replace("\n", "  "))
-                    : DataFilterName() ?? _dataFilter.Short();
+                    : scanned ? Lang.F("Phone scan: {0}", _dataFilter.ScanId) + (sqlOn ? "  ·  " + sqlText : "")
+                    : sqlText ?? ScanWaitingText();
                 _lblDataFilter.ForeColor = error ? Danger : Accent;
                 _tip.SetTip(_lblDataFilter, Lang.F("{0} of {1} students", _students.Count.ToString("N0"), _loaded.Count.ToString("N0"))
-                    + "\n\n" + _dataFilter.Sql + "\n\n" + "Click to change the SQL data filter (Ctrl+Shift+Q)");
+                    + (sqlOn ? "\n\n" + _dataFilter.Sql : "") + (_dataFilter.ByScan && !scanned ? "\n\n" + ScanWaitingText() : "")
+                    + "\n\n" + Lang.T("Click to change the SQL data filter (Ctrl+Shift+Q)"));
+                _btnFilterScripts.Visible = _btnFilterEdit.Visible = !scanned;
+                _btnFilterRefresh.Visible = _btnFilterOff.Visible = sqlOn && !scanned;
+                _btnScanAll.Visible = scanned;
+                _chkByScan.Checked = _dataFilter.ByScan;
                 _dataBar.Invalidate();
             }
             if (_dataBar.Visible != show) _dataBar.Visible = show;
             if (_miDataFilter != null)
             {
-                _miDataFilter.Checked = _dataFilter.On;
-                SetMenuBadge(_miDataFilter, _dataFilter.On && _loaded.Count > 0 ? _students.Count.ToString("N0") : null);
+                _miDataFilter.Checked = _dataFilter.On || _dataFilter.ByScan;
+                SetMenuBadge(_miDataFilter, _dataFilter.Narrows && _loaded.Count > 0 ? _students.Count.ToString("N0") : null);
             }
         }
 
@@ -4707,6 +4742,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void OpenFromCheck(string studentId)
         {
+            LeavePhoneScanFor(studentId);
             Student student = _students.FirstOrDefault(s => string.Equals((s.StudentId ?? "").Trim(), studentId, StringComparison.OrdinalIgnoreCase));
             if (student == null) SetStatus("This student is no longer in the loaded list.");
             else OpenFromList(student);
@@ -5153,6 +5189,12 @@ namespace NPIC_CARD_APP
 
             _students.RemoveAt(at);
             if (!ReferenceEquals(_loaded, _students)) _loaded.Remove(s);   // SQL data filter on: two lists
+            if (_dataFilter.ScanId != null)   // the card scanned on the phone is done: every other student again
+            {
+                _dataFilter.BeforeScan.Remove(s);   // a third list when the SQL is on too
+                _students = _dataFilter.Scan(null);
+                RefreshDashboard();
+            }
             ApplyFilter();   // drops it from the selection and updates the counts
             if (next != null) MoveTo(next);
 

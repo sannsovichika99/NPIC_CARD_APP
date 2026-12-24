@@ -15,6 +15,8 @@ namespace NPIC_CARD_APP.Services
     /// (<see cref="StudentSqlFilter"/>: <c>faculty = 'IT' AND HasPhoto = true ORDER BY name_en</c>); it runs in memory,
     /// nothing is sent to a database. It is saved in the settings (<see cref="AppSettings.DataFilterSql"/>,
     /// <see cref="AppSettings.DataFilterOn"/>), so it stays on for the next list loaded and after a restart.
+    /// With <see cref="ByScan"/> ticked, a card scanned on the phone then narrows those students to one
+    /// (<see cref="ScanId"/>, MainForm.PhoneScan.cs); only the tick is saved, not the student.
     /// </summary>
     public sealed class GlobalDataFilter
     {
@@ -26,6 +28,7 @@ namespace NPIC_CARD_APP.Services
         {
             if (settings == null) throw new ArgumentNullException("settings");
             _settings = settings;
+            BeforeScan = new List<Student>();
         }
 
         /// <summary>The saved SQL text ("" = none written yet); kept while the filter is off.</summary>
@@ -40,6 +43,29 @@ namespace NPIC_CARD_APP.Services
             get { return _settings.DataFilterOn && Sql.Length > 0; }
         }
 
+        /// <summary>"Filter by phone scan" is ticked: a card scanned on the phone sets <see cref="ScanId"/>. Unticking shows everyone again.</summary>
+        public bool ByScan
+        {
+            get { return _settings.DataFilterByScan; }
+            set
+            {
+                _settings.DataFilterByScan = value;
+                if (!value) ScanId = null;
+            }
+        }
+
+        /// <summary>NPIC-ID of the student scanned on the phone, the only one the app shows; null = no scan narrows the list.</summary>
+        public string ScanId { get; private set; }
+
+        /// <summary>The students the SQL keeps (all of them while it is off), before the phone scan narrows them.</summary>
+        public List<Student> BeforeScan { get; private set; }
+
+        /// <summary>The app works with fewer students than were loaded: by the SQL, a phone scan or both.</summary>
+        public bool Narrows
+        {
+            get { return On || ScanId != null; }
+        }
+
         /// <summary>Why the last <see cref="Apply"/> failed (an unknown column…), null when it worked or the filter is off.</summary>
         public string Error { get; private set; }
 
@@ -47,6 +73,7 @@ namespace NPIC_CARD_APP.Services
         public void Set(string sql)
         {
             string text = (sql ?? "").Trim();
+            ScanId = null;   // another condition starts from all of its students
             if (text.Length == 0)
             {
                 _settings.DataFilterOn = false;
@@ -60,6 +87,7 @@ namespace NPIC_CARD_APP.Services
         public void TurnOff()
         {
             _settings.DataFilterOn = false;
+            ScanId = null;
             Error = null;
         }
 
@@ -67,9 +95,28 @@ namespace NPIC_CARD_APP.Services
         /// The students of <paramref name="loaded"/> the filter keeps, in its ORDER BY order; <paramref name="loaded"/> itself
         /// when the filter is off. The photo folder and the print history are read again first, so HasPhoto and Printed are
         /// up to date. When the SQL does not fit this list nobody is kept and <see cref="Error"/> says why (rather than
-        /// quietly showing every student while the user believes only some are in use).
+        /// quietly showing every student while the user believes only some are in use). A phone scan narrows them further.
         /// </summary>
         public List<Student> Apply(List<Student> loaded)
+        {
+            BeforeScan = ApplySql(loaded);
+            return Scan(ScanId);
+        }
+
+        /// <summary>
+        /// Narrows <see cref="BeforeScan"/> to the student with this NPIC-ID (null = all of them again), without running the
+        /// SQL again. A student who is not among them narrows nothing: <see cref="ScanId"/> is then null.
+        /// </summary>
+        public List<Student> Scan(string studentId)
+        {
+            string id = (studentId ?? "").Trim();
+            List<Student> found = id.Length == 0 ? new List<Student>()
+                : BeforeScan.Where(s => string.Equals((s.StudentId ?? "").Trim(), id, StringComparison.OrdinalIgnoreCase)).ToList();
+            ScanId = found.Count > 0 ? id : null;
+            return found.Count > 0 ? found : BeforeScan;
+        }
+
+        private List<Student> ApplySql(List<Student> loaded)
         {
             Error = null;
             if (loaded == null) return new List<Student>();

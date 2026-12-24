@@ -21,7 +21,8 @@ const CARD_CODES: BarcodeType[] = ['qr', 'code128', 'code39'];
  * Check card: scan the QR code on the card, hold the RFID card to the phone (NFC) or type the ID, and see whose card it is
  * and whether it is valid, expired, reported lost… The PC shows every check on its Card Check view.
  * Find on PC: scan the card QR code, hold the RFID card to the phone (NFC) or type an NPIC-ID, and Card Studio shows
- * the Student Dashboard on the PC with that student found, as if the card was tapped on the PC's USB reader.
+ * the Student Dashboard on the PC with that student found, as if the card was tapped on the PC's USB reader. With "Filter by
+ * phone scan" ticked in the PC's SQL Data Filter, the whole of Card Studio shows only that student instead.
  */
 export default function CheckCardScreen() {
   const t = useTheme();
@@ -318,7 +319,13 @@ function ResultView({ result }: { result: LookupResult }) {
 function FoundView({ result }: { result: PcFindResult }) {
   const t = useTheme();
   const tr = useT();
-  const title = !result.found ? tr.scan.notFoundOnPc : result.inList ? tr.scan.shownOnPc : tr.scan.notInPcList;
+  const title = !result.found
+    ? tr.scan.notFoundOnPc
+    : result.filtered
+      ? tr.scan.filteredOnPc
+      : result.inList
+        ? tr.scan.shownOnPc
+        : tr.scan.notInPcList;
   const tone = !result.found ? t.danger : result.inList ? t.success : t.warning;
   const icon = !result.found ? 'close-circle-outline' : result.inList ? 'desktop-outline' : 'information-circle-outline';
   const s = result.student;

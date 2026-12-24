@@ -133,6 +133,23 @@ namespace NPIC_CARD_APP
                 "ប្ដូរ ឬបិទវា ដោយរបារខាងលើការមើលកាតជាមុន ឬ ទិន្នន័យ › តម្រងទិន្នន័យ SQL… (Ctrl+Shift+Q)។");
             A("No student matches the SQL data filter", "គ្មាននិស្សិតត្រូវនឹងតម្រងទិន្នន័យ SQL");
 
+            // ---- "Filter by phone scan": a card scanned on the phone narrows the whole app to that student ----
+            A("Filter by phone scan", "ត្រងដោយស្កេនទូរស័ព្ទ");
+            A("Filter by phone scan (NPIC-ID)", "ត្រងដោយស្កេនទូរស័ព្ទ (អត្តលេខ)");
+            A("Ticked: a card scanned in the phone app (Scan › Find on PC) shows only that student in the whole app. Not ticked: the scan opens the Student Dashboard and changes no list.",
+                "បើធីក៖ កាតដែលស្កេនក្នុងកម្មវិធីទូរស័ព្ទ (ស្កេន › ស្វែងរកលើកុំព្យូទ័រ) បង្ហាញតែនិស្សិតនោះក្នុងកម្មវិធីទាំងមូល។ បើមិនធីក៖ ការស្កេនបើកផ្ទាំងគ្រប់គ្រងនិស្សិត ហើយមិនប្ដូរបញ្ជីទេ។");
+            A("Show every student again, until the next card is scanned on the phone",
+                "បង្ហាញនិស្សិតទាំងអស់ម្ដងទៀត រហូតដល់ស្កេនកាតបន្ទាប់លើទូរស័ព្ទ");
+            A("Phone scan: {0}", "ស្កេនទូរស័ព្ទ៖ {0}");
+            A("Scan a card on the phone (Scan › Find on PC) to show only that student",
+                "ស្កេនកាតលើទូរស័ព្ទ (ស្កេន › ស្វែងរកលើកុំព្យូទ័រ) ដើម្បីបង្ហាញតែនិស្សិតនោះ");
+            A("Filter by phone scan is off: scanned cards open the Student Dashboard.",
+                "ការត្រងដោយស្កេនទូរស័ព្ទបានបិទ៖ កាតដែលស្កេនបើកផ្ទាំងគ្រប់គ្រងនិស្សិត។");
+            A("Card scanned on {0}: only {1} is shown", "កាតបានស្កេនលើ {0}៖ បង្ហាញតែ {1}");
+            A("Card scanned on {0}: {1}", "កាតបានស្កេនលើ {0}៖ {1}");
+            A("The SQL data filter leaves out {0}.", "តម្រងទិន្នន័យ SQL មិនរាប់បញ្ចូល {0} ទេ។");
+            A("All {0} students are shown again.", "បង្ហាញនិស្សិតទាំង {0} នាក់ម្ដងទៀត។");
+
             // ---- Data › SQL Scripts ▸ (SqlScriptStore): the user's saved scripts ----
             A("SQL Scripts", "ស្គ្រីប SQL");
             A("Your saved SQL scripts: click one to use it as the SQL data filter",

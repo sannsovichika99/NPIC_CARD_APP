@@ -29,6 +29,7 @@ namespace NPIC_CARD_APP
         private readonly Label _lblEditing;                          // "Editing: <script>" above the SQL
         private readonly ToolTip _tip = new ToolTip();
         private readonly Label _lblResult;
+        private readonly CheckBox _chkByScan;                        // "Filter by phone scan" (main window's filter only, else null)
         private readonly List<SqlFilterColumnInfo> _columns;
         private readonly List<string> _examples;
         private readonly Timer _checkTimer = new Timer { Interval = 350 };
@@ -125,6 +126,18 @@ namespace NPIC_CARD_APP
             left.Controls.Add(_txtSql, 0, 2);
             left.Controls.Add(hint, 0, 3);
             left.Controls.Add(_lblResult, 0, 4);
+            if (global)
+            {
+                _chkByScan = new CheckBox
+                {
+                    Text = "Filter by phone scan (NPIC-ID)", AutoSize = true, ForeColor = Theme.TextMain, Margin = new Padding(0, 8, 0, 0)
+                };
+                _tip.SetTip(_chkByScan, "Ticked: a card scanned in the phone app (Scan › Find on PC) shows only that student in the whole app. " +
+                                        "Not ticked: the scan opens the Student Dashboard and changes no list.");
+                left.RowCount = 6;
+                left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                left.Controls.Add(_chkByScan, 0, 5);
+            }
 
             // ---- Right: columns and examples ----
             _lstColumns = MakeList();
@@ -238,11 +251,18 @@ namespace NPIC_CARD_APP
         /// <summary>
         /// The same editor for the main window's SQL Data Filter (<see cref="GlobalDataFilter"/>), run on every loaded
         /// student. Returns the SQL to use, "" to turn the filter off, or null when cancelled.
+        /// <paramref name="byScan"/>: the "Filter by phone scan" tick, unchanged when cancelled.
         /// </summary>
-        public static string AskGlobal(IWin32Window owner, string initial, IList<Student> loaded, IList<SqlFilterColumn> computed)
+        public static string AskGlobal(IWin32Window owner, string initial, IList<Student> loaded, IList<SqlFilterColumn> computed,
+            ref bool byScan)
         {
             using (var form = new PdfSqlFilterForm(initial, loaded, computed, Mode.Global))
-                return form.ShowDialog(owner) == DialogResult.OK ? form.Result : null;
+            {
+                form._chkByScan.Checked = byScan;
+                if (form.ShowDialog(owner) != DialogResult.OK) return null;
+                byScan = form._chkByScan.Checked;
+                return form.Result;
+            }
         }
 
         protected override void OnShown(EventArgs e)

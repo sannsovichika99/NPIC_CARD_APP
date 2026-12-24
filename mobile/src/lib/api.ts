@@ -75,6 +75,8 @@ export type PcFindResult = {
   found: boolean;
   /** The student is in the list the dashboard shows. */
   inList: boolean;
+  /** "Filter by phone scan" is ticked on the PC: Card Studio now shows only this student. Missing on an older PC. */
+  filtered?: boolean;
   studentId: string;
   nameKh: string;
   nameEn: string;

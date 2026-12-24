@@ -84,6 +84,7 @@ namespace NPIC_CARD_APP
             bool running = _mobile != null && _mobile.Running;
             List<string> phones = running ? _mobile.ConnectedPhones() : new List<string>();
             if (_checkView != null) _checkView.ShowPhones(running, phones);
+            if (_dataFilter.ByScan) UpdateDataFilterBar();   // it says so while the link is off
             if (phones.Count == 0)
             {
                 _lblPhone.Visible = false;
@@ -97,7 +98,8 @@ namespace NPIC_CARD_APP
         // ===================== IMobileLinkHost (server threads) =====================
         List<Student> IMobileLinkHost.Students()
         {
-            return OnUi(() => _students.ToList());
+            // Not narrowed by a card scanned for the PC's filter: the phone still checks, opens and prints the other students.
+            return OnUi(() => (_dataFilter.ScanId != null ? _dataFilter.BeforeScan : _students).ToList());
         }
 
         string IMobileLinkHost.Source()
@@ -191,6 +193,7 @@ namespace NPIC_CARD_APP
             {
                 string problem = MobilePrintProblem();
                 if (problem != null) return problem;
+                LeavePhoneScanFor(s.StudentId);
                 Student found = _students.FirstOrDefault(x => string.Equals((x.StudentId ?? "").Trim(), (s.StudentId ?? "").Trim(),
                                                                              StringComparison.OrdinalIgnoreCase));
                 if (found == null) return "Student " + s.StudentId + " is no longer in the list loaded in Card Studio.";
@@ -246,6 +249,7 @@ namespace NPIC_CARD_APP
         {
             return OnUi(() =>
             {
+                if (_dataFilter.ByScan && _loaded.Count > 0) return FilterByPhoneScan(code, nfc, device);   // MainForm.PhoneScan.cs
                 if (!Session.Can(Permission.StudentDashboard))
                     return new PcFindResult { Problem = "The user signed in to Card Studio on the PC may not open the Student Dashboard." };
                 // Switching the view under an open window (a print question, settings…) would go unseen: as for prints.
