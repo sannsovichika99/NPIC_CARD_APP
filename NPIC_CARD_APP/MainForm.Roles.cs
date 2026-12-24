@@ -45,6 +45,7 @@ namespace NPIC_CARD_APP
             { "PDF Designer…", Permission.DesignCards },
             { "Preview & PDF…", Permission.CardPreview },
             { "Copy Card Image", Permission.CardPreview },
+            { "Copy Card with Message…", Permission.CardPreview },
             { "Full Screen", Permission.CardPreview },
             // Report
             { "Student Dashboard", Permission.StudentDashboard },

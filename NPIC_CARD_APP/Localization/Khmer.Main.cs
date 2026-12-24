@@ -291,6 +291,21 @@ namespace NPIC_CARD_APP
             A("Copied to the clipboard. Paste it in the sheet (Ctrl+V).", "បានចម្លងទៅក្ដារតម្បៀតខ្ទាស់។ បិទភ្ជាប់វាក្នុងសន្លឹក (Ctrl+V)។");
             A("Copy the row and paste it in the sheet.", "ចម្លងជួរនេះ ហើយបិទភ្ជាប់វាក្នុងសន្លឹក។");
             A("Could not copy: the clipboard is in use. Try again.", "មិនអាចចម្លងបានទេ៖ ក្ដារតម្បៀតខ្ទាស់កំពុងប្រើ។ សូមព្យាយាមម្ដងទៀត។");
+            A("Copy Card with Message…", "ចម្លងកាតជាមួយសារ…");
+            A("Copy Card with Message", "ចម្លងកាតជាមួយសារ");
+            A("Copy Card + Message", "ចម្លងកាត + សារ");
+            A("Copy the selected student's card as a picture together with a message (name, NPIC-ID…) that you write once (Ctrl+Alt+M)",
+                "ចម្លងកាតរបស់និស្សិតដែលបានជ្រើសជារូបភាព រួមជាមួយសារ (ឈ្មោះ អត្តលេខ…) ដែលអ្នកសរសេរតែម្ដង (Ctrl+Alt+M)");
+            A("Copy Image with Text makes one picture with the message under the card: it pastes in any app. Copy Card + Message keeps the message as text, for Word and Outlook.",
+                "ចម្លងរូបភាពមានអក្សរ បង្កើតរូបភាពតែមួយដែលមានសារនៅក្រោមកាត៖ បិទភ្ជាប់បានក្នុងគ្រប់កម្មវិធី។ ចម្លងកាត + សារ រក្សាសារជាអក្សរ សម្រាប់ Word និង Outlook។");
+            A("Copy Image with Text", "ចម្លងរូបភាពមានអក្សរ");
+            A("Image with text copied: paste it with Ctrl+V.", "បានចម្លងរូបភាពមានអក្សរ៖ បិទភ្ជាប់ដោយ Ctrl+V។");
+            A("Card and message copied: paste them with Ctrl+V.", "បានចម្លងកាត និងសារ៖ បិទភ្ជាប់ដោយ Ctrl+V។");
+            A("Message copied: paste it with Ctrl+V.", "បានចម្លងសារ៖ បិទភ្ជាប់ដោយ Ctrl+V។");
+            A("Your choices could not be saved for next time.", "មិនអាចរក្សាទុកជម្រើសរបស់អ្នកសម្រាប់លើកក្រោយបានទេ។");
+            A("Select the side automatically", "ជ្រើសផ្នែកដោយស្វ័យប្រវត្តិ");
+            A("The side of the card you right-clicked; from the menu or Ctrl+Alt+M, the side that prints (violet outline)",
+                "ផ្នែកនៃកាតដែលអ្នកបានចុចស្ដាំ; ពីម៉ឺនុយ ឬ Ctrl+Alt+M គឺផ្នែកដែលនឹងបោះពុម្ព (ស៊ុមពណ៌ស្វាយ)");
             A("Settings imported", "បាននាំចូលការកំណត់");
             A("Card design saved", "បានរក្សាទុកការរចនាកាត");
 

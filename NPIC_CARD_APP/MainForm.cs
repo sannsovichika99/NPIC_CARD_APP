@@ -89,6 +89,7 @@ namespace NPIC_CARD_APP
         private readonly PillButton[] _capRfid = new PillButton[MaxSelected];   // "Copy RFID": only when the tile's student has a card
         private readonly Label[] _capNoRfid = new Label[MaxSelected];           // red "No RFID card": the tile's student has none
         private readonly PillButton[] _capRemoveBg = new PillButton[MaxSelected];   // "Remove BG": the tile's student's photo
+        private readonly PillButton[] _capPaste = new PillButton[MaxSelected];      // "Paste Photo": the copied picture as that photo
         private TableLayoutPanel _studentFacts;
         private readonly Dictionary<string, Label> _factValues = new Dictionary<string, Label>();
         // One student: tile 0 | 1 = front | back. Two or more: one tile per slot (slots 3 | 4 in a second row).
@@ -386,6 +387,8 @@ namespace NPIC_CARD_APP
             AddCommand(card, "Copy Card Image", Theme.IcoCopy, () => CopyCardImage(PreviewSide.Both), "Ctrl+Alt+C",
                 "Copy the selected student's card, front and back side by side, as a picture to paste into Telegram, Word… " +
                 "(Ctrl+Alt+C). Right-click a preview to copy one side.");
+            AddCommand(card, "Copy Card with Message…", Theme.IcoCopy, () => ShowCardMessage(), "Ctrl+Alt+M",
+                "Copy the selected student's card as a picture together with a message (name, NPIC-ID…) that you write once (Ctrl+Alt+M)");
             AddCommand(card, "PDF Designer…", Theme.IcoEdit, ShowPdfDesigner, "Ctrl+Shift+T",
                 "Design your own PDF page: write text anywhere, add tables and pictures, move and clone them (Ctrl+Shift+T)");
 
@@ -983,12 +986,13 @@ namespace NPIC_CARD_APP
                     Student s = TileStudent(tile);
                     if (s != null) RemovePhotoBackground(s);
                 });
+                _capPaste[i] = MakeCaptionButton("Paste Photo", IcoPaste, () => PastePhotoForStudent(TileStudent(tile)));   // MainForm.PhotoPaste.cs
                 _capNoRfid[i] = Lang.Keep(new Label
                 {
                     AutoSize = true, Visible = false, Font = Theme.Small, ForeColor = Danger, Anchor = AnchorStyles.Right,
                     Margin = new Padding(4, 0, 4, 0)
                 });
-                tiles.Controls.Add(_capRows[i] = TileCaption(out _capTitles[i], out _capSubs[i], _capRemoveBg[i], _capRfid[i], _capNoRfid[i]),
+                tiles.Controls.Add(_capRows[i] = TileCaption(out _capTitles[i], out _capSubs[i], _capPaste[i], _capRemoveBg[i], _capRfid[i], _capNoRfid[i]),
                     i % 2, i / 2 * 2 + 1);
             }
             ShowSlotRow2(false);
@@ -3338,6 +3342,14 @@ namespace NPIC_CARD_APP
                     bg.Visible = s != null;
                     _tip.SetTip(bg, s == null ? "" : string.Format("Remove the background of {0}'s photo… (Ctrl+B)", s.StudentId));
                 }
+                PillButton paste = _capPaste[i];
+                if (paste != null)
+                {
+                    paste.Visible = s != null && Session.Can(Permission.EditPhotos);
+                    _tip.SetTip(paste, s == null ? "" : string.Format(
+                        "Use the copied picture (a screenshot, Copy image in a browser) or a copied photo file as {0}'s photo. " +
+                        "A photo it replaces is kept in _replaced", s.StudentId));
+                }
                 none.Text = Lang.T("No RFID card");
                 none.Visible = s != null && uid == null;
                 _tip.SetTip(none, none.Visible
@@ -3462,13 +3474,20 @@ namespace NPIC_CARD_APP
                     () => CopyCardImage(shown, s)));
                 if (s != null)
                     menu.Items.Add(ThemedMenu.Item(Lang.T("Copy front + back image") + "\tCtrl+Alt+C", () => CopyCardImage(PreviewSide.Both, s)));
+                if (s != null)
+                    menu.Items.Add(ThemedMenu.Item(Lang.T("Copy Card with Message…") + "\tCtrl+Alt+M", () => ShowCardMessage(s, shown)));   // MainForm.CardMessage.cs
+            }
+            if (s != null && Session.Can(Permission.EditPhotos))
+            {
+                if (menu.Items.Count > 0) menu.Items.Add(new ToolStripSeparator());
+                menu.Items.Add(ThemedMenu.Item(Lang.T("Paste Photo"), () => PastePhotoForStudent(s)));   // MainForm.PhotoPaste.cs
             }
             if (s != null)
             {
                 string id = (s.StudentId ?? "").Trim();
                 string name = (s.NameEn ?? "").Trim();
                 string phone = StudentGroupsForm.PhoneOf(s);
-                if (images) menu.Items.Add(new ToolStripSeparator());
+                if (menu.Items.Count > 0) menu.Items.Add(new ToolStripSeparator());
                 if (Session.Can(Permission.CopyNpicId))   // Copy NPIC-ID permission (MainForm.Roles.cs)
                     menu.Items.Add(id.Length > 0
                         ? ThemedMenu.Item(Lang.T("Copy NPIC-ID") + "\t" + id, () => CopyStudentText(s, "NPIC-ID", id))
@@ -3536,9 +3555,10 @@ namespace NPIC_CARD_APP
         /// <summary>
         /// Puts an image on the clipboard twice: as PNG (keeps transparent corners; Word, Telegram, browsers read it) and as a
         /// plain bitmap flattened on white (Paint and older apps, which would show transparency as black).
+        /// With a <paramref name="message"/>, also as text, and as RTF with the picture and the message (MainForm.CardMessage.cs).
         /// Retries a few times while another app holds the clipboard; throws <see cref="ExternalException"/> if it stays busy.
         /// </summary>
-        private static void CopyImageToClipboard(Image image)
+        private static void CopyImageToClipboard(Image image, string message = null)
         {
             var data = new DataObject();
 
@@ -3546,6 +3566,11 @@ namespace NPIC_CARD_APP
             image.Save(png, System.Drawing.Imaging.ImageFormat.Png);
             png.Position = 0;
             data.SetData("PNG", false, png);
+            if (!string.IsNullOrEmpty(message))
+            {
+                data.SetData(DataFormats.Rtf, false, CardMessageRtf(png.ToArray(), image.Size, image.HorizontalResolution, message));
+                data.SetData(DataFormats.UnicodeText, true, message);
+            }
 
             var flat = new Bitmap(image.Width, image.Height);
             flat.SetResolution(image.HorizontalResolution, image.VerticalResolution);
@@ -3598,6 +3623,7 @@ namespace NPIC_CARD_APP
                 case Keys.Shift | Keys.F11: Show3DPreview(); return true;
                 case Keys.Control | Keys.Shift | Keys.V: ShowDesignPreview(); return true;
                 case Keys.Control | Keys.Alt | Keys.C: CopyCardImage(PreviewSide.Both); return true;
+                case Keys.Control | Keys.Alt | Keys.M: ShowCardMessage(); return true;   // MainForm.CardMessage.cs
                 case Keys.Control | Keys.Shift | Keys.T: ShowPdfDesigner(); return true;
                 case Keys.Control | Keys.F: _txtSearch.Focus(); _txtSearch.SelectAll(); return true;
                 case Keys.OemQuestion:   // "/" (MainForm.QuickSearch.cs); typed as usual in a text box

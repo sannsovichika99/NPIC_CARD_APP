@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
+using NPIC_CARD_APP.Models;
 using NPIC_CARD_APP.Services;
 using ComTypes = System.Runtime.InteropServices.ComTypes;
 
@@ -87,6 +88,51 @@ namespace NPIC_CARD_APP
             }
             RunPhotoPlan(plan);
             return true;
+        }
+
+        /// <summary>
+        /// "Paste Photo" under a card tile (and in its right-click menu): the copied picture, or the first copied photo file,
+        /// becomes the photo of <paramref name="s"/>, the student on that card, whatever the file is named. Saved as it is;
+        /// asks before replacing a photo (the old one is kept in _replaced). The selection is left as it is.
+        /// </summary>
+        private void PastePhotoForStudent(Student s)
+        {
+            if (s == null || !Allow(Permission.EditPhotos)) return;   // MainForm.Roles.cs
+            if (_photoUploadBusy)
+            {
+                SetStatus(Lang.T("Photos are still being uploaded"));
+                return;
+            }
+
+            IDataObject data;
+            try { data = Clipboard.GetDataObject(); }
+            catch (ExternalException)
+            {
+                SetStatus(Lang.T("The clipboard is in use by another app; try again"));
+                return;
+            }
+
+            string file = null, name;
+            string[] files = ReadFileDrop(data);
+            if (files != null && files.Length > 0)
+                file = files.FirstOrDefault(f => UploadExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()) && File.Exists(f));
+            else if (HasPictureData(data, out name))
+            {
+                file = SavePictureData(data, name);
+                if (file == null)
+                {
+                    AppDialog.Show(this, Lang.T("The picture on the clipboard could not be read."), Text,
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+            }
+            if (file == null)
+            {
+                AppDialog.Show(this, Lang.T("There is no photo on the clipboard.\n\nCopy a picture (or .jpg, .png, .bmp files) first."),
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            UploadPhotoFile(s, file, true);   // MainForm.PhotoUpload.cs
         }
 
         [DllImport("user32.dll")]

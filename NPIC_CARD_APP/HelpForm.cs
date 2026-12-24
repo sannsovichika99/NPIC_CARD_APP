@@ -1078,6 +1078,8 @@ namespace NPIC_CARD_APP
             w.Key("Ctrl+Shift+P", T("Print card backs (no student needed)", "បោះពុម្ពខាងក្រោយកាត (មិនចាំបាច់ជ្រើសនិស្សិត)"));
             w.Key("F11", T("Full-screen card preview", "មើលកាតជាមុនពេញអេក្រង់"));
             w.Key("Shift+F11", T("3D card preview", "មើលកាតជាមុន 3D"));
+            w.Key("Ctrl+Alt+C", T("Copy the card, front and back, as a picture", "ចម្លងកាត ខាងមុខ និងខាងក្រោយ ជារូបភាព"));
+            w.Key("Ctrl+Alt+M", T("Copy the card with a message", "ចម្លងកាតជាមួយសារ"));
             w.Key("Ctrl+Shift+N", T("Notifications", "ការជូនដំណឹង"));
             w.Key("Ctrl+L", T("Import Students page", "ទំព័រ Import Students"));
             w.Key("Ctrl+E / Ctrl+O", T("Import from Excel / CSV", "នាំចូលពី Excel / CSV"));

@@ -152,6 +152,10 @@
             A("No RFID card", "គ្មានកាត RFID");
             A("Remove BG", "លុបផ្ទៃក្រោយ");
             A("Remove the background of {0}'s photo… (Ctrl+B)", "លុបផ្ទៃខាងក្រោយរូបថតរបស់ {0}… (Ctrl+B)");
+            A("Use the copied picture (a screenshot, Copy image in a browser) or a copied photo file as {0}'s photo. " +
+              "A photo it replaces is kept in _replaced",
+                "ប្រើរូបភាពដែលបានចម្លង (រូបថតអេក្រង់ ឬ Copy image ក្នុងកម្មវិធីរុករក) ឬឯកសាររូបថតដែលបានចម្លង ជារូបថតរបស់ {0}។ " +
+                "រូបថតដែលត្រូវបានជំនួសត្រូវរក្សាទុកក្នុង _replaced");
             A("No RFID card is saved for {0}. Save one on Print setup → RFID.",
                 "មិនទាន់មានកាត RFID រក្សាទុកសម្រាប់ {0} ទេ។ រក្សាទុកនៅ Print setup → RFID។");
             A("Copy Phone · Name · ID", "ចម្លង ទូរស័ព្ទ · ឈ្មោះ · អត្តលេខ");

@@ -496,6 +496,14 @@ namespace NPIC_CARD_APP.Services
         /// </summary>
         public string CustomDesignId { get; set; }
 
+        /// <summary>
+        /// Message of Copy Card with Message…, with placeholders ([name kh], [name en], [id], [phone]…) filled for each student.
+        /// </summary>
+        public string CardMessage { get; set; }
+
+        /// <summary>Copy Card with Message…: take the side right-clicked, or the print side, instead of one chosen by hand.</summary>
+        public bool CardMessageAutoSide { get; set; }
+
         /// <summary>Name after "រៀបចំដោយលោក" on the Student list report (Preview &amp; PDF).</summary>
         public string ListPreparedBy { get; set; }
 
@@ -587,6 +595,7 @@ namespace NPIC_CARD_APP.Services
             CardText = new CardText();
             CardTemplateText = "";
             CustomDesignId = "";
+            CardMessage = "[name kh]\n[name en]\n[id]";
             ListPreparedBy = "";
             ListDesigns = new System.Collections.Generic.List<ListPageDesign>();
             ListDesignId = NPIC_CARD_APP.Services.ListDesigns.DefaultId;
