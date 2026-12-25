@@ -3,8 +3,10 @@ import * as Haptics from 'expo-haptics';
 import { BarcodeType } from 'expo-camera';
 import { router, useIsFocused } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { BrandBar, LightStatusBar, Segmented, SettingsButton, useBottomSpace } from '@/components/layout';
 import { QrScanner } from '@/components/QrScanner';
+import { Text, TextInput } from '@/components/Text';
 import { Badge, Button, StudentPhoto } from '@/components/ui';
 import { api, ApiError, CardStatus, LookupResult, PcFindResult } from '@/lib/api';
 import { usePairing } from '@/lib/connection';
@@ -29,6 +31,8 @@ export default function CheckCardScreen() {
   const tr = useT();
   const pairing = usePairing();
   const focused = useIsFocused(); // the camera only runs while this tab is shown
+  const bottom = useBottomSpace();
+  const [panelHeight, setPanelHeight] = useState(0); // the scan frame is centered above the panel
   const [mode, setMode] = useState<Mode>('check');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<LookupResult | null>(null);
@@ -97,8 +101,26 @@ export default function CheckCardScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ flex: 1 }}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.brand }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <LightStatusBar />
+      <BrandBar title={tr.nav.checkCard} right={<SettingsButton onBrand />} />
+      <Segmented
+        onBrand
+        items={[
+          { key: 'check', label: tr.scan.modeCheck, icon: 'shield-checkmark-outline' },
+          { key: 'find', label: tr.scan.modeFind, icon: 'desktop-outline' },
+        ]}
+        value={mode}
+        onChange={(m) => {
+          if (busy) return;
+          void Haptics.selectionAsync();
+          scanNext(); // a result belongs to the mode it was scanned in
+          setMode(m);
+        }}
+        style={styles.modes}
+      />
+
+      <View style={styles.stage}>
         {focused ? (
           <QrScanner
             key={mode}
@@ -106,97 +128,80 @@ export default function CheckCardScreen() {
             paused={showing}
             hint={mode === 'find' ? tr.scan.findHint : tr.scan.hint}
             barcodeTypes={CARD_CODES}
+            bottomInset={panelHeight}
           />
         ) : (
           <View style={{ flex: 1, backgroundColor: '#000' }} />
         )}
 
-        {!showing && (
-          <View style={[styles.modes, { backgroundColor: t.surface, borderColor: t.border }]}>
-            {(['check', 'find'] as const).map((m) => {
-              const on = m === mode;
-              return (
-                <Pressable
-                  key={m}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: on }}
-                  onPress={() => {
-                    if (on) return;
-                    void Haptics.selectionAsync();
-                    setMode(m);
-                  }}
-                  style={[styles.mode, on && { backgroundColor: t.accent }]}>
-                  <Ionicons
-                    name={m === 'find' ? 'desktop-outline' : 'shield-checkmark-outline'}
-                    size={16}
-                    color={on ? t.onAccent : t.textSoft}
-                  />
-                  <Text style={{ color: on ? t.onAccent : t.textSoft, fontWeight: '600', fontSize: 14 }}>
-                    {m === 'find' ? tr.scan.modeFind : tr.scan.modeCheck}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
-
-        {!showing && (
-          <View style={styles.bottom}>
-            {nfc.state === 'ready' && (
-              <View style={[styles.nfcBar, { backgroundColor: t.surface, borderColor: t.border }]}>
-                <Ionicons name="radio-outline" size={20} color={t.accent} />
-                {Platform.OS === 'ios' ? (
-                  <Button title={tr.scan.nfcRead} kind="ghost" onPress={nfc.readOnce} style={{ minHeight: 36, flex: 1 }} />
-                ) : (
-                  <Text style={{ color: t.text, flex: 1, fontSize: 14 }}>{tr.scan.nfcListening}</Text>
+        <View
+          onLayout={(e) => !showing && setPanelHeight(e.nativeEvent.layout.height)}
+          style={[styles.panel, { backgroundColor: t.surface }]}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            alwaysBounceVertical={false}
+            contentContainerStyle={[styles.panelContent, { paddingBottom: bottom + 18 }]}>
+            {showing ? (
+              <>
+                {busy ? (
+                  <View style={styles.inline}>
+                    <ActivityIndicator color={t.accent} />
+                    <Text style={{ color: t.text, fontSize: 16, lineHeight: 26 }}>{mode === 'find' ? tr.scan.finding : tr.scan.checking}</Text>
+                  </View>
+                ) : error ? (
+                  <Text style={{ color: t.danger, fontSize: 15, lineHeight: 23 }}>{error}</Text>
+                ) : found ? (
+                  <FoundView result={found} />
+                ) : result ? (
+                  <ResultView result={result} />
+                ) : null}
+                {!busy && <Button title={tr.scan.scanNext} icon="scan-outline" kind="secondary" onPress={scanNext} />}
+              </>
+            ) : (
+              <>
+                {nfc.state === 'ready' && (
+                  <View style={styles.inline}>
+                    <View style={[styles.nfcIcon, { backgroundColor: t.accentSoft }]}>
+                      <Ionicons name="radio-outline" size={20} color={t.accent} />
+                    </View>
+                    {Platform.OS === 'ios' ? (
+                      <Button title={tr.scan.nfcRead} kind="secondary" onPress={nfc.readOnce} style={{ minHeight: 44, flex: 1 }} />
+                    ) : (
+                      <Text style={{ color: t.text, flex: 1, lineHeight: 22 }}>{tr.scan.nfcListening}</Text>
+                    )}
+                  </View>
                 )}
-              </View>
+                {nfc.state === 'off' && (
+                  <View style={styles.inline}>
+                    <View style={[styles.nfcIcon, { backgroundColor: t.warningSoft }]}>
+                      <Ionicons name="radio-outline" size={20} color={t.warning} />
+                    </View>
+                    <Text style={{ color: t.text, flex: 1, lineHeight: 22 }}>{tr.scan.nfcOff}</Text>
+                    <Button title={tr.scan.nfcSettings} kind="secondary" onPress={openNfcSettings} style={{ minHeight: 44 }} />
+                  </View>
+                )}
+                <View style={[styles.typeBar, { backgroundColor: t.surfaceAlt }]}>
+                  <TextInput
+                    value={typed}
+                    onChangeText={setTyped}
+                    placeholder={mode === 'find' ? tr.scan.findTypeId : tr.scan.typeId}
+                    placeholderTextColor={t.textMuted}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    returnKeyType="search"
+                    onSubmitEditing={() => submit(typed, false)}
+                    style={[styles.typeInput, { color: t.text }]}
+                  />
+                  <Button
+                    title={mode === 'find' ? tr.scan.find : tr.scan.check}
+                    onPress={() => submit(typed, false)}
+                    style={{ minHeight: 46 }}
+                  />
+                </View>
+              </>
             )}
-            {nfc.state === 'off' && (
-              <View style={[styles.nfcBar, { backgroundColor: t.surface, borderColor: t.border }]}>
-                <Ionicons name="radio-outline" size={20} color={t.warning} />
-                <Text style={{ color: t.text, flex: 1, fontSize: 14 }}>{tr.scan.nfcOff}</Text>
-                <Button title={tr.scan.nfcSettings} kind="secondary" onPress={openNfcSettings} style={{ minHeight: 36 }} />
-              </View>
-            )}
-            <View style={[styles.typeBar, { backgroundColor: t.surface, borderColor: t.border }]}>
-              <TextInput
-                value={typed}
-                onChangeText={setTyped}
-                placeholder={mode === 'find' ? tr.scan.findTypeId : tr.scan.typeId}
-                placeholderTextColor={t.textMuted}
-                autoCapitalize="characters"
-                autoCorrect={false}
-                returnKeyType="search"
-                onSubmitEditing={() => submit(typed, false)}
-                style={[styles.typeInput, { color: t.text }]}
-              />
-              <Button
-                title={mode === 'find' ? tr.scan.find : tr.scan.check}
-                onPress={() => submit(typed, false)}
-                style={{ minHeight: 40 }}
-              />
-            </View>
-          </View>
-        )}
-
-        {showing && (
-          <View style={[styles.sheet, { backgroundColor: t.surface }]}>
-            {busy ? (
-              <View style={styles.inline}>
-                <ActivityIndicator color={t.accent} />
-                <Text style={{ color: t.text, fontSize: 16 }}>{mode === 'find' ? tr.scan.finding : tr.scan.checking}</Text>
-              </View>
-            ) : error ? (
-              <Text style={{ color: t.danger, fontSize: 15, lineHeight: 21 }}>{error}</Text>
-            ) : found ? (
-              <FoundView result={found} />
-            ) : result ? (
-              <ResultView result={result} />
-            ) : null}
-            {!busy && <Button title={tr.scan.scanNext} icon="scan-outline" kind="secondary" onPress={scanNext} />}
-          </View>
-        )}
+          </ScrollView>
+        </View>
       </View>
     </KeyboardAvoidingView>
   );
@@ -364,41 +369,15 @@ function FoundView({ result }: { result: PcFindResult }) {
 }
 
 const styles = StyleSheet.create({
-  modes: {
-    position: 'absolute',
-    top: 12,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 3,
-    gap: 2,
-  },
-  mode: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 19, paddingHorizontal: 14, paddingVertical: 8 },
-  bottom: { position: 'absolute', left: 12, right: 12, bottom: 16, gap: 8 },
-  nfcBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    minHeight: 44,
-  },
-  typeBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderRadius: 26,
-    borderWidth: 1,
-    paddingLeft: 16,
-    padding: 4,
-  },
-  typeInput: { flex: 1, fontSize: 16, paddingVertical: 10 },
-  sheet: { position: 'absolute', left: 12, right: 12, bottom: 16, borderRadius: 20, padding: 16, gap: 14 },
+  modes: { marginHorizontal: 22, marginTop: 2, marginBottom: 16 },
+  stage: { flex: 1, overflow: 'hidden', borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#000' },
+  panel: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '100%', borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  panelContent: { paddingHorizontal: 20, paddingTop: 20, gap: 14 },
+  nfcIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  typeBar: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 28, paddingLeft: 18, padding: 5 },
+  typeInput: { flex: 1, minWidth: 0, fontSize: 15, paddingVertical: 10 },
   inline: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  verdict: { flexDirection: 'row', gap: 10, alignItems: 'center', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 },
+  verdict: { flexDirection: 'row', gap: 10, alignItems: 'center', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 },
   name: { fontSize: 19, fontWeight: '700' },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
 });

@@ -1,24 +1,29 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Href, router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BrandCurves, Chip, SectionTitle, SettingsButton, TileRow, useBottomSpace } from '@/components/layout';
+import { Text } from '@/components/Text';
 import { Badge, Card, ConnectionBanner, EmptyState, IconName } from '@/components/ui';
 import { api, HistoryPage, StudentFilter } from '@/lib/api';
 import { useConnection, usePairing } from '@/lib/connection';
 import { useT } from '@/lib/i18n';
-import { formatDateTime, khmerText, Theme, useTheme } from '@/lib/theme';
+import { formatDateTime, useTheme } from '@/lib/theme';
 
 const RECENT = 4;
 
 /**
- * Home: which PC the phone works with, how far the cards are (photos, printed, RFID), what is left to do
- * (each line opens the student list already filtered), shortcuts to the other tabs and the latest prints.
+ * Home: which PC the phone works with, shortcuts, how far the cards are (photos, printed, RFID), what is left to do
+ * (each card and line opens the student list already filtered) and the latest prints.
  */
 export default function HomeScreen() {
   const t = useTheme();
   const tr = useT();
   const pairing = usePairing();
   const { info, error, refresh } = useConnection();
+  const insets = useSafeAreaInsets();
+  const bottom = useBottomSpace();
   const [history, setHistory] = useState<HistoryPage | null>(null);
   const [hour, setHour] = useState(() => new Date().getHours());
   const [refreshing, setRefreshing] = useState(false);
@@ -50,146 +55,144 @@ export default function HomeScreen() {
     router.navigate({ pathname: '/students', params: { filter, at: stamp() } });
 
   const total = info?.students ?? 0;
-  const todo = info
-    ? ([
-        { filter: 'nophoto', left: total - info.withPhoto, icon: 'camera-outline', text: tr.home.noPhoto(total - info.withPhoto) },
-        { filter: 'notprinted', left: total - info.printed, icon: 'print-outline', text: tr.home.notPrinted(total - info.printed) },
-        { filter: 'nocard', left: total - info.withCard, icon: 'radio-outline', text: tr.home.noCard(total - info.withCard) },
-      ] as { filter: StudentFilter; left: number; icon: IconName; text: string }[]).filter((x) => x.left > 0)
+  const steps: { filter: StudentFilter; done: number; icon: IconName; title: string; todo: (n: number) => string }[] = info
+    ? [
+        { filter: 'nophoto', done: info.withPhoto, icon: 'camera', title: tr.home.photos, todo: tr.home.noPhoto },
+        { filter: 'notprinted', done: info.printed, icon: 'print', title: tr.home.printed, todo: tr.home.notPrinted },
+        { filter: 'nocard', done: info.withCard, icon: 'radio', title: tr.home.rfid, todo: tr.home.noCard },
+      ]
     : [];
+  const todo = steps.filter((s) => total > s.done);
 
   return (
     <ScrollView
-      contentContainerStyle={styles.page}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.accent} />}>
-      <ConnectionBanner />
-
+      contentContainerStyle={{ paddingTop: insets.top + 6, paddingBottom: bottom + 24, gap: 20 }}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.accent} progressViewOffset={insets.top} />
+      }>
       {/* Who and where */}
-      <View style={styles.hero}>
-        <Text style={[styles.greeting, { color: t.textSoft }]}>{tr.home.greeting(hour)}</Text>
-        <Text style={[styles.title, { color: t.text }]} numberOfLines={2}>
+      <View style={styles.side}>
+        <View style={styles.topRow}>
+          <SettingsButton />
+          <Pressable
+            onPress={() => router.push('/pc')}
+            accessibilityRole="button"
+            accessibilityLabel={tr.home.pc}
+            hitSlop={4}
+            style={({ pressed }) => [styles.pc, { backgroundColor: t.brand, opacity: pressed ? 0.75 : 1 }]}>
+            <Ionicons name="desktop-outline" size={20} color={t.onBrand} />
+            <View style={[styles.pcDot, { backgroundColor: error ? t.warning : '#2FBF71', borderColor: t.background }]} />
+          </Pressable>
+        </View>
+        <Text accessibilityRole="header" style={[styles.greeting, { color: t.text }]}>
+          {tr.home.greeting(hour)}
+        </Text>
+        <Text style={{ color: t.textSoft, fontSize: 15, lineHeight: 24 }} numberOfLines={1}>
           {tr.home.onPc(info?.computer || pairing.pcName)}
         </Text>
-        <View style={styles.heroLine}>
-          <View style={[styles.dot, { backgroundColor: error ? t.warning : t.success }]} />
-          <Text style={{ color: t.textSoft, flex: 1 }} numberOfLines={1}>
-            {error ? tr.pc.notAnswering : info?.source ? tr.home.list(info.source) : tr.pc.noList}
-          </Text>
-        </View>
+        <Text style={{ color: error ? t.warning : t.textMuted, fontSize: 13, lineHeight: 22 }} numberOfLines={1}>
+          {error ? tr.pc.notAnswering : info?.source ? tr.home.list(info.source) : tr.pc.noList}
+        </Text>
       </View>
+
+      {/* Shortcuts */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <Chip role="link" selected icon="scan-outline" label={tr.home.checkCard} onPress={() => router.navigate('/scan')} />
+        <Chip role="link" icon="search-outline" label={tr.home.findStudent} onPress={() => router.navigate('/students')} />
+        <Chip role="link" icon="card-outline" label={tr.nav.printBack} onPress={() => router.push('/print-back')} />
+        <Chip role="link" icon="time-outline" label={tr.home.history} onPress={() => router.navigate('/history')} />
+      </ScrollView>
+
+      {error && (
+        <View style={styles.side}>
+          <ConnectionBanner />
+        </View>
+      )}
 
       {info && !info.photoFolderOk && (
         <View style={[styles.notice, { backgroundColor: t.warningSoft }]}>
           <Ionicons name="folder-open-outline" size={18} color={t.warning} />
-          <Text style={{ color: t.warning, flex: 1 }}>{tr.pc.photoFolderMissing}</Text>
+          <Text style={{ color: t.warning, flex: 1, lineHeight: 22 }}>{tr.pc.photoFolderMissing}</Text>
         </View>
       )}
 
       {info && total === 0 && (
-        <Card>
-          <EmptyState icon="document-outline" title={tr.students.noneLoaded} text={tr.students.noneLoadedText} />
-        </Card>
+        <View style={styles.side}>
+          <Card>
+            <EmptyState icon="document-outline" title={tr.students.noneLoaded} text={tr.students.noneLoadedText} />
+          </Card>
+        </View>
       )}
 
-      {/* Progress */}
+      {/* Progress: one card per step */}
       {info && total > 0 && (
-        <Card style={{ gap: 14 }}>
-          <View style={styles.sectionHead}>
-            <Text style={[styles.section, { color: t.text }]}>{tr.home.progress}</Text>
-            <Text style={{ color: t.textSoft }}>{tr.home.ofStudents(total)}</Text>
-          </View>
-          <Progress t={t} label={tr.home.photos} icon="camera-outline" value={info.withPhoto} total={total} />
-          <Progress t={t} label={tr.home.printed} icon="print-outline" value={info.printed} total={total} />
-          <Progress t={t} label={tr.home.rfid} icon="radio-outline" value={info.withCard} total={total} />
-        </Card>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cards}>
+          {steps.map((s) => (
+            <ProgressCard
+              key={s.filter}
+              icon={s.icon}
+              title={s.title}
+              value={s.done}
+              total={total}
+              onPress={s.done < total ? () => openStudents(s.filter) : undefined}
+            />
+          ))}
+        </ScrollView>
       )}
 
       {/* To do: each line opens the filtered list */}
       {info && total > 0 && (
-        <Card style={{ paddingVertical: 6 }}>
-          <Text style={[styles.section, { color: t.text, paddingTop: 10, paddingBottom: 4 }]}>{tr.home.todo}</Text>
+        <View style={[styles.side, styles.list]}>
+          <SectionTitle>{tr.home.todo}</SectionTitle>
           {todo.length === 0 ? (
-            <View style={styles.todoRow}>
-              <View style={[styles.todoIcon, { backgroundColor: t.successSoft }]}>
-                <Ionicons name="checkmark-done" size={18} color={t.success} />
-              </View>
+            <Card style={styles.allDone}>
+              <Ionicons name="checkmark-circle" size={32} color={t.success} />
               <View style={{ flex: 1 }}>
-                <Text style={{ color: t.text, fontWeight: '600' }}>{tr.home.allDone}</Text>
-                <Text style={{ color: t.textSoft }}>{tr.home.allDoneText}</Text>
+                <Text style={{ color: t.text, fontSize: 15, lineHeight: 24, fontWeight: '600' }}>{tr.home.allDone}</Text>
+                <Text style={{ color: t.textSoft, lineHeight: 22 }}>{tr.home.allDoneText}</Text>
               </View>
-            </View>
+            </Card>
           ) : (
-            todo.map((item, i) => (
-              <Pressable
-                key={item.filter}
-                accessibilityRole="button"
-                onPress={() => openStudents(item.filter)}
-                style={({ pressed }) => [
-                  styles.todoRow,
-                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border },
-                  { opacity: pressed ? 0.6 : 1 },
-                ]}>
-                <View style={[styles.todoIcon, { backgroundColor: t.warningSoft }]}>
-                  <Ionicons name={item.icon} size={18} color={t.warning} />
-                </View>
-                <Text style={{ color: t.text, flex: 1, fontSize: 15 }}>{item.text}</Text>
-                <Ionicons name="chevron-forward" size={18} color={t.textMuted} />
-              </Pressable>
+            todo.map((s) => (
+              <TileRow key={s.filter} icon={s.icon} title={s.todo(total - s.done)} onPress={() => openStudents(s.filter)} />
             ))
           )}
-        </Card>
+        </View>
       )}
-
-      {/* Shortcuts */}
-      <Text style={[styles.section, styles.outside, { color: t.text }]}>{tr.home.actions}</Text>
-      <View style={styles.grid}>
-        <Action t={t} icon="search-outline" title={tr.home.findStudent} text={tr.home.findStudentText} href="/students" />
-        <Action t={t} icon="scan-outline" title={tr.home.checkCard} text={tr.home.checkCardText} href="/scan" />
-        <Action t={t} icon="time-outline" title={tr.home.history} text={tr.home.historyText} href="/history" />
-        <Action t={t} icon="desktop-outline" title={tr.home.pc} text={tr.home.pcText} href="/pc" />
-      </View>
 
       {/* Latest prints */}
       {history && (
-        <Card style={{ paddingVertical: 6 }}>
-          <View style={[styles.sectionHead, { paddingTop: 10, paddingBottom: 4 }]}>
-            <Text style={[styles.section, { color: t.text }]}>{tr.home.recent}</Text>
-            {history.printedToday > 0 && <Badge label={tr.home.today(history.printedToday)} tone="success" />}
-            <View style={{ flex: 1 }} />
-            {history.total > 0 && (
-              <Pressable onPress={() => router.navigate('/history')} hitSlop={10} accessibilityRole="link">
-                <Text style={{ color: t.accent, fontWeight: '600' }}>{tr.home.seeAll}</Text>
-              </Pressable>
-            )}
-          </View>
+        <View style={[styles.side, styles.list]}>
+          <SectionTitle
+            right={
+              history.total > 0 && (
+                <Pressable onPress={() => router.navigate('/history')} hitSlop={12} accessibilityRole="link">
+                  <Text style={{ color: t.accent, fontWeight: '600', lineHeight: 24 }}>{tr.home.seeAll}</Text>
+                </Pressable>
+              )
+            }>
+            {tr.home.recent}
+          </SectionTitle>
           {history.items.length === 0 ? (
-            <Text style={{ color: t.textSoft, paddingVertical: 10 }}>{tr.home.nothingPrinted}</Text>
+            <Text style={{ color: t.textSoft, lineHeight: 22 }}>{tr.home.nothingPrinted}</Text>
           ) : (
             history.items.map((item, i) => (
-              <Pressable
+              <TileRow
                 key={`${item.printedAt}-${item.studentId}-${item.side}-${i}`}
+                icon="card"
+                title={item.nameKh || item.nameEn}
+                subtitle={`${item.studentId} · ${formatDateTime(item.printedAt, tr.months)}`}
+                right={
+                  <Badge
+                    label={item.side === 'BACK' ? tr.common.back_side : tr.common.front}
+                    tone={item.side === 'BACK' ? 'neutral' : 'accent'}
+                  />
+                }
                 onPress={() => router.push({ pathname: '/student/[id]', params: { id: item.studentId } })}
-                style={({ pressed }) => [
-                  styles.recentRow,
-                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border },
-                  { opacity: pressed ? 0.6 : 1 },
-                ]}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[{ color: t.text, fontSize: 15, fontWeight: '600' }, khmerText]} numberOfLines={1}>
-                    {item.nameKh || item.nameEn}
-                  </Text>
-                  <Text style={{ color: t.textMuted, fontSize: 13 }} numberOfLines={1}>
-                    {item.studentId} · {formatDateTime(item.printedAt, tr.months)}
-                  </Text>
-                </View>
-                <Badge
-                  label={item.side === 'BACK' ? tr.common.back_side : tr.common.front}
-                  tone={item.side === 'BACK' ? 'neutral' : 'accent'}
-                />
-              </Pressable>
+              />
             ))
           )}
-        </Card>
+        </View>
       )}
     </ScrollView>
   );
@@ -200,73 +203,71 @@ function stamp() {
   return String(Date.now());
 }
 
-function Progress({ t, label, icon, value, total }: { t: Theme; label: string; icon: IconName; value: number; total: number }) {
+function ProgressCard({
+  icon,
+  title,
+  value,
+  total,
+  onPress,
+}: {
+  icon: IconName;
+  title: string;
+  value: number;
+  total: number;
+  onPress?: () => void;
+}) {
+  const t = useTheme();
+  const tr = useT();
   const share = total > 0 ? Math.min(1, value / total) : 0;
   const done = value >= total;
-  return (
-    <View style={{ gap: 6 }} accessible accessibilityLabel={`${label}: ${value} / ${total}`}>
-      <View style={styles.progressHead}>
-        <Ionicons name={done ? 'checkmark-circle' : icon} size={17} color={done ? t.success : t.accent} />
-        <Text style={{ color: t.text, flex: 1, fontSize: 15 }}>{label}</Text>
-        <Text style={{ color: t.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
-          {value.toLocaleString()}
-          <Text style={{ color: t.textMuted, fontWeight: '400' }}> / {total.toLocaleString()}</Text>
-        </Text>
-      </View>
-      <View style={[styles.track, { backgroundColor: t.surfaceAlt, borderColor: t.border }]}>
-        <View style={[styles.fill, { width: `${share * 100}%`, backgroundColor: done ? t.success : t.accent }]} />
-      </View>
-    </View>
-  );
-}
-
-function Action({ t, icon, title, text, href }: { t: Theme; icon: IconName; title: string; text: string; href: Href }) {
+  // Never "100%" while something is left.
+  const percent = done ? 100 : Math.min(99, Math.round(share * 100));
   return (
     <Pressable
-      accessibilityRole="button"
-      onPress={() => router.navigate(href)}
-      style={({ pressed }) => [
-        styles.action,
-        { backgroundColor: pressed ? t.surfaceAlt : t.surface, borderColor: t.border },
-      ]}>
-      <View style={[styles.actionIcon, { backgroundColor: t.accentSoft }]}>
-        <Ionicons name={icon} size={22} color={t.accent} />
+      onPress={onPress}
+      disabled={!onPress}
+      accessible
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={`${title}: ${value} / ${total}`}
+      style={({ pressed }) => [styles.progress, { backgroundColor: t.brand, opacity: pressed ? 0.88 : 1 }]}>
+      <BrandCurves />
+      <View style={styles.progressTop}>
+        <Ionicons name={done ? 'checkmark-circle' : icon} size={22} color={t.onBrand} />
+        <Text style={[styles.tabular, { color: t.onBrandSoft, fontSize: 13, lineHeight: 20 }]}>
+          {value.toLocaleString()} / {total.toLocaleString()}
+        </Text>
       </View>
-      <Text style={{ color: t.text, fontSize: 15, fontWeight: '600' }} numberOfLines={1}>
+      <Text style={[styles.progressTitle, { color: t.onBrand }]} numberOfLines={3}>
         {title}
       </Text>
-      <Text style={{ color: t.textSoft, fontSize: 13 }} numberOfLines={2}>
-        {text}
-      </Text>
+      <View style={{ gap: 6 }}>
+        <View style={styles.progressTop}>
+          <Text style={{ color: t.onBrandSoft, fontSize: 13, lineHeight: 20 }}>{done ? tr.home.done : tr.home.left(total - value)}</Text>
+          <Text style={[styles.tabular, { color: t.onBrand, fontSize: 13, lineHeight: 20, fontWeight: '600' }]}>{percent}%</Text>
+        </View>
+        <View style={styles.track}>
+          <View style={[styles.fill, { width: `${share * 100}%` }]} />
+        </View>
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 16, gap: 12, paddingBottom: 32 },
-  hero: { gap: 4, paddingHorizontal: 4, paddingTop: 4 },
-  greeting: { fontSize: 15 },
-  title: { fontSize: 24, fontWeight: '700' },
-  heroLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  notice: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 12, alignItems: 'center' },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  section: { fontSize: 17, fontWeight: '700' },
-  outside: { marginTop: 4, paddingHorizontal: 4 },
-  progressHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  track: { height: 8, borderRadius: 4, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
-  fill: { height: '100%', borderRadius: 4 },
-  todoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, minHeight: 48 },
-  todoIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  action: {
-    flexGrow: 1,
-    flexBasis: '45%',
-    padding: 14,
-    gap: 6,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  actionIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-  recentRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, minHeight: 48 },
+  side: { paddingHorizontal: 22 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginLeft: -10, marginBottom: 10 },
+  pc: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  pcDot: { position: 'absolute', right: -1, bottom: -1, width: 14, height: 14, borderRadius: 7, borderWidth: 2.5 },
+  greeting: { fontSize: 28, lineHeight: 42, fontWeight: '700' },
+  chips: { gap: 10, paddingHorizontal: 22 },
+  notice: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 16, alignItems: 'center', marginHorizontal: 22 },
+  cards: { gap: 14, paddingHorizontal: 22 },
+  progress: { width: 158, minHeight: 200, borderRadius: 20, padding: 16, justifyContent: 'space-between', gap: 14, overflow: 'hidden' },
+  progressTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  progressTitle: { fontSize: 18, lineHeight: 28, fontWeight: '600' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  track: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 2, backgroundColor: '#FFFFFF' },
+  list: { gap: 12 },
+  allDone: { flexDirection: 'row', alignItems: 'center', gap: 14 },
 });

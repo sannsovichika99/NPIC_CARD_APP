@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { BarcodeScanningResult, BarcodeType, CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { useRef } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { Button, EmptyState } from './ui';
 import { useT } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
@@ -18,11 +19,14 @@ export function QrScanner({
   paused,
   hint,
   barcodeTypes = QR_ONLY,
+  bottomInset = 0,
 }: {
   onScan: (data: string) => void;
   paused?: boolean;
   hint: string;
   barcodeTypes?: BarcodeType[];
+  /** Height covered by a panel over the bottom of the camera: the frame is centered in what is left. */
+  bottomInset?: number;
 }) {
   const t = useTheme();
   const tr = useT();
@@ -33,18 +37,20 @@ export function QrScanner({
 
   if (!permission.granted) {
     return (
-      <EmptyState
-        icon="camera-outline"
-        title={tr.camera.needed}
-        text={tr.camera.neededText}
-        action={
-          permission.canAskAgain ? (
-            <Button title={tr.camera.allow} icon="camera-outline" onPress={requestPermission} />
-          ) : (
-            <Button title={tr.camera.openSettings} icon="settings-outline" onPress={() => Linking.openSettings()} />
-          )
-        }
-      />
+      <View style={{ flex: 1, justifyContent: 'center', paddingBottom: bottomInset, backgroundColor: t.background }}>
+        <EmptyState
+          icon="camera-outline"
+          title={tr.camera.needed}
+          text={tr.camera.neededText}
+          action={
+            permission.canAskAgain ? (
+              <Button title={tr.camera.allow} icon="camera-outline" onPress={requestPermission} />
+            ) : (
+              <Button title={tr.camera.openSettings} icon="settings-outline" onPress={() => Linking.openSettings()} />
+            )
+          }
+        />
+      </View>
     );
   }
 
@@ -66,8 +72,13 @@ export function QrScanner({
         barcodeScannerSettings={{ barcodeTypes }}
         onBarcodeScanned={paused ? undefined : handle}
       />
-      <View pointerEvents="none" style={styles.overlay}>
-        <View style={[styles.frame, { borderColor: paused ? 'rgba(255,255,255,0.35)' : t.onAccent }]} />
+      <View pointerEvents="none" style={[styles.overlay, { paddingBottom: bottomInset }]}>
+        <View style={[styles.frame, { opacity: paused ? 0.35 : 1 }]}>
+          <View style={[styles.corner, { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 26 }]} />
+          <View style={[styles.corner, { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 26 }]} />
+          <View style={[styles.corner, { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 26 }]} />
+          <View style={[styles.corner, { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 26 }]} />
+        </View>
         <View style={styles.hint}>
           <Ionicons name="qr-code-outline" size={16} color="#fff" />
           <Text style={styles.hintText}>{hint}</Text>
@@ -79,7 +90,8 @@ export function QrScanner({
 
 const styles = StyleSheet.create({
   overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 24 },
-  frame: { width: 240, height: 240, borderWidth: 3, borderRadius: 24 },
+  frame: { width: 220, height: 220 },
+  corner: { position: 'absolute', width: 52, height: 52, borderColor: '#fff' },
   hint: {
     flexDirection: 'row',
     gap: 8,
@@ -90,5 +102,5 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     maxWidth: '85%',
   },
-  hintText: { color: '#fff', fontSize: 14 },
+  hintText: { color: '#fff', fontSize: 14, lineHeight: 22, flexShrink: 1 },
 });

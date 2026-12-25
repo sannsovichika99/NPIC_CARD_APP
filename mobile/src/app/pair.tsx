@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/Text';
 import { Button } from '@/components/ui';
 import { ApiError, parsePairingLink } from '@/lib/api';
 import { useConnection } from '@/lib/connection';

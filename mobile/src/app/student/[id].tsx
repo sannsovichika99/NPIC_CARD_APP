@@ -1,16 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { CardPreview } from '@/components/CardPreview';
+import { HeroScreen, SectionTitle, Segmented, SettingsButton } from '@/components/layout';
 import { CardSide, PrintButtons } from '@/components/PrintButtons';
-import { Badge, Button, Card, EmptyState, Row, StudentPhoto } from '@/components/ui';
+import { Text } from '@/components/Text';
+import { Badge, Button, EmptyState, Row, StudentPhoto } from '@/components/ui';
 import { api, ApiError, cardSource, StudentDetail } from '@/lib/api';
 import { useConnection, usePairing } from '@/lib/connection';
 import { useT } from '@/lib/i18n';
 import { CameraDeniedError, PhotoSource, takeStudentPhoto } from '@/lib/photo';
-import { formatDateTime, khmerText, parseCardDate, useTheme } from '@/lib/theme';
+import { formatDateTime, parseCardDate, useTheme } from '@/lib/theme';
 
 /** Columns already shown in the details; any other column of the imported list is listed under them. */
 const KNOWN = new Set(
@@ -115,20 +117,15 @@ export default function StudentScreen() {
     }
   }
 
-  if (error && !student) {
-    return (
-      <>
-        <Stack.Screen options={{ title: id }} />
-        <EmptyState icon="alert-circle-outline" title={tr.student.cannotOpen} text={error} action={<Button title={tr.common.tryAgain} onPress={load} />} />
-      </>
-    );
-  }
   if (!student) {
     return (
-      <>
-        <Stack.Screen options={{ title: id }} />
-        <ActivityIndicator color={t.accent} style={{ marginTop: 40 }} />
-      </>
+      <HeroScreen title={id} back>
+        {error ? (
+          <EmptyState icon="alert-circle-outline" title={tr.student.cannotOpen} text={error} action={<Button title={tr.common.tryAgain} onPress={load} />} />
+        ) : (
+          <ActivityIndicator color={t.accent} style={{ marginTop: 40 }} />
+        )}
+      </HeroScreen>
     );
   }
 
@@ -136,26 +133,24 @@ export default function StudentScreen() {
   const expired = valid ? valid.getTime() < Date.now() : false;
   const extra = Object.entries(student.columns).filter(([k, v]) => v && !KNOWN.has(k.toLowerCase()));
 
+  const sideName = side === 'front' ? tr.common.front : tr.common.back_side;
+
   return (
-    <>
-      <Stack.Screen options={{ title: student.studentId }} />
-      <ScrollView
-        contentContainerStyle={styles.page}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => {
-              setRefreshing(true);
-              setCardStamp(String(Date.now()));
-              void load();
-            }}
-            tintColor={t.accent}
-          />
-        }>
-        {/* ---- Photo and name ---- */}
-        <Card style={styles.head}>
+    <HeroScreen
+      title={student.studentId}
+      back
+      right={<SettingsButton onBrand />}
+      refreshing={refreshing}
+      onRefresh={() => {
+        setRefreshing(true);
+        setCardStamp(String(Date.now()));
+        void load();
+      }}
+      hero={
+        /* ---- Photo and name ---- */
+        <View style={styles.head}>
           <View>
-            <StudentPhoto student={student} width={112} />
+            <StudentPhoto student={student} width={108} radius={18} />
             {upload && (
               <View style={styles.uploading}>
                 <ActivityIndicator color="#fff" />
@@ -163,19 +158,23 @@ export default function StudentScreen() {
               </View>
             )}
           </View>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={[styles.nameKh, khmerText, { color: t.text }]}>{student.nameKh}</Text>
-            <Text style={[styles.nameEn, { color: t.textSoft }]}>{student.nameEn}</Text>
-            <Text style={{ color: t.accent, fontWeight: '700', marginTop: 2 }}>{student.studentId}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.nameKh, { color: t.onBrand }]}>{student.nameKh}</Text>
+            <Text style={[styles.nameEn, { color: t.onBrandSoft }]}>{student.nameEn}</Text>
             <View style={styles.badges}>
               {!student.hasPhoto && <Badge label={tr.common.noPhoto} tone="warning" icon="camera-outline" />}
-              {student.printedAt ? <Badge label={tr.common.printed} tone="success" icon="checkmark" /> : <Badge label={tr.common.notPrinted} />}
-              {student.rfidUid && <Badge label={tr.common.rfid} tone="accent" icon="radio-outline" />}
+              <Badge
+                label={student.printedAt ? tr.common.printed : tr.common.notPrinted}
+                tone="onBrand"
+                icon={student.printedAt ? 'checkmark' : undefined}
+              />
+              {student.rfidUid && <Badge label={tr.common.rfid} tone="onBrand" icon="radio-outline" />}
               {expired && <Badge label={tr.common.expired} tone="danger" icon="time-outline" />}
             </View>
           </View>
-        </Card>
-
+        </View>
+      }>
+      <View style={{ gap: 10 }}>
         <View style={styles.actions}>
           <Button
             title={student.hasPhoto ? tr.student.retake : tr.student.take}
@@ -186,72 +185,60 @@ export default function StudentScreen() {
           />
           <Button title={tr.student.gallery} icon="images-outline" kind="secondary" onPress={() => confirmPhoto('library')} disabled={!!upload} />
         </View>
-        <Text style={[styles.tip, { color: t.textMuted }]}>
-          {tr.student.tip(student.studentId)}
-        </Text>
+        <Text style={[styles.tip, { color: t.textMuted }]}>{tr.student.tip(student.studentId)}</Text>
+      </View>
 
-        {/* ---- Card preview, drawn by Card Studio with the design in use ---- */}
-        <Card style={{ gap: 12 }}>
-          <View style={styles.cardHead}>
-            <Text style={[styles.section, { color: t.text }]}>{tr.student.card}</Text>
-            <View style={[styles.segment, { backgroundColor: t.surfaceAlt, borderColor: t.border }]}>
-              {(['front', 'back'] as const).map((s) => (
-                <Pressable
-                  key={s}
-                  onPress={() => setSide(s)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: side === s }}
-                  style={[styles.segmentItem, side === s && { backgroundColor: t.accent }]}>
-                  <Text style={{ color: side === s ? t.onAccent : t.textSoft, fontWeight: '600' }}>{s === 'front' ? tr.common.front : tr.common.back_side}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-          <Image
-            source={cardSource(pairing, student.studentId, side, cardStamp)}
-            style={[styles.card, { borderColor: t.border, backgroundColor: t.surfaceAlt }]}
-            contentFit="contain"
-            transition={150}
-            accessibilityLabel={tr.student.sideOfCard(side === 'front' ? tr.common.front : tr.common.back_side)}
+      {/* ---- Card preview, drawn by Card Studio with the design in use ---- */}
+      <SectionTitle
+        right={
+          <Segmented
+            items={[
+              { key: 'front', label: tr.common.front },
+              { key: 'back', label: tr.common.back_side },
+            ]}
+            value={side}
+            onChange={setSide}
           />
-          <PrintButtons side={side} printing={printing} disabled={!!upload} onPrint={confirmPrint} />
-        </Card>
+        }>
+        {tr.student.card}
+      </SectionTitle>
+      <CardPreview source={cardSource(pairing, student.studentId, side, cardStamp)} label={tr.student.sideOfCard(sideName)} />
+      <PrintButtons side={side} printing={printing} disabled={!!upload} onPrint={confirmPrint} />
 
-        {/* ---- Status ---- */}
-        <Card>
-          <Text style={[styles.section, { color: t.text, marginBottom: 4 }]}>{tr.student.status}</Text>
-          <StatusLine
-            ok={!!student.printedAt}
-            icon="print-outline"
-            text={student.printedAt ? tr.common.printedOn(formatDateTime(student.printedAt, tr.months)) : tr.student.notPrintedYet}
-          />
-          <StatusLine
-            ok={!!student.rfidUid}
-            icon="radio-outline"
-            text={student.rfidUid ? tr.common.rfidCard(student.rfidUid) : tr.student.noRfidSaved}
-          />
-          {valid && (
-            <StatusLine ok={!expired} icon="calendar-outline" text={expired ? tr.common.expiredOn(student.validUntil) : tr.common.validUntil(student.validUntil)} />
-          )}
-        </Card>
+      {/* ---- Status ---- */}
+      <View style={styles.block}>
+        <SectionTitle>{tr.student.status}</SectionTitle>
+        <StatusLine
+          ok={!!student.printedAt}
+          icon="print-outline"
+          text={student.printedAt ? tr.common.printedOn(formatDateTime(student.printedAt, tr.months)) : tr.student.notPrintedYet}
+        />
+        <StatusLine
+          ok={!!student.rfidUid}
+          icon="radio-outline"
+          text={student.rfidUid ? tr.common.rfidCard(student.rfidUid) : tr.student.noRfidSaved}
+        />
+        {valid && (
+          <StatusLine ok={!expired} icon="calendar-outline" text={expired ? tr.common.expiredOn(student.validUntil) : tr.common.validUntil(student.validUntil)} />
+        )}
+      </View>
 
-        {/* ---- Details ---- */}
-        <Card>
-          <Text style={[styles.section, { color: t.text, marginBottom: 4 }]}>{tr.student.details}</Text>
-          <Row label={tr.student.nameKh} value={student.nameKh} />
-          <Row label={tr.student.nameEn} value={student.nameEn} />
-          <Row label={tr.student.gender} value={student.gender} />
-          <Row label={tr.student.dateOfBirth} value={student.dateOfBirthKh ? `${student.dateOfBirth}  ·  ${student.dateOfBirthKh}` : student.dateOfBirth} />
-          <Row label={tr.student.faculty} value={student.faculty} />
-          <Row label={tr.student.level} value={student.level} />
-          <Row label={tr.student.generation} value={student.generation} />
-          <Row label={tr.student.validUntil} value={student.validUntil} />
-          {extra.map(([k, v]) => (
-            <Row key={k} label={k} value={v} />
-          ))}
-        </Card>
-      </ScrollView>
-    </>
+      {/* ---- Details ---- */}
+      <View>
+        <SectionTitle>{tr.student.details}</SectionTitle>
+        <Row label={tr.student.nameKh} value={student.nameKh} />
+        <Row label={tr.student.nameEn} value={student.nameEn} />
+        <Row label={tr.student.gender} value={student.gender} />
+        <Row label={tr.student.dateOfBirth} value={student.dateOfBirthKh ? `${student.dateOfBirth}  ·  ${student.dateOfBirthKh}` : student.dateOfBirth} />
+        <Row label={tr.student.faculty} value={student.faculty} />
+        <Row label={tr.student.level} value={student.level} />
+        <Row label={tr.student.generation} value={student.generation} />
+        <Row label={tr.student.validUntil} value={student.validUntil} />
+        {extra.map(([k, v]) => (
+          <Row key={k} label={k} value={v} />
+        ))}
+      </View>
+    </HeroScreen>
   );
 }
 
@@ -259,32 +246,30 @@ function StatusLine({ ok, icon, text }: { ok: boolean; icon: React.ComponentProp
   const t = useTheme();
   return (
     <View style={styles.status}>
-      <Ionicons name={icon} size={18} color={ok ? t.success : t.textMuted} />
-      <Text style={{ color: ok ? t.text : t.textSoft, flex: 1, fontSize: 15 }}>{text}</Text>
+      <View style={[styles.statusIcon, { backgroundColor: ok ? t.successSoft : t.surfaceAlt }]}>
+        <Ionicons name={icon} size={18} color={ok ? t.success : t.textMuted} />
+      </View>
+      <Text style={{ color: ok ? t.text : t.textSoft, flex: 1, fontSize: 15, lineHeight: 24 }}>{text}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 16, gap: 12, paddingBottom: 40 },
-  head: { flexDirection: 'row', gap: 16, alignItems: 'center' },
-  nameKh: { fontSize: 21, fontWeight: '700' },
-  nameEn: { fontSize: 15, textTransform: 'uppercase' },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  head: { flexDirection: 'row', gap: 18, alignItems: 'center' },
+  nameKh: { fontSize: 22, lineHeight: 34, fontWeight: '700' },
+  nameEn: { fontSize: 14, lineHeight: 22, textTransform: 'uppercase' },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
   uploading: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     backgroundColor: 'rgba(0,0,0,0.5)',
-    borderRadius: 10,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
   actions: { flexDirection: 'row', gap: 10 },
-  tip: { fontSize: 13, lineHeight: 18, marginHorizontal: 4 },
-  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  section: { fontSize: 17, fontWeight: '700' },
-  segment: { flexDirection: 'row', borderRadius: 18, borderWidth: 1, padding: 3 },
-  segmentItem: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 15 },
-  card: { width: '100%', aspectRatio: 84.6 / 54, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth },
-  status: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 8 },
+  tip: { fontSize: 13, lineHeight: 21, marginHorizontal: 4 },
+  block: { gap: 10 },
+  status: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  statusIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

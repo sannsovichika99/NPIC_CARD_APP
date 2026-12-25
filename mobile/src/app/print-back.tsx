@@ -1,22 +1,22 @@
-import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Badge, Button, Card, ConnectionBanner, EmptyState } from '@/components/ui';
+import { ActivityIndicator, Alert } from 'react-native';
+import { CardPreview } from '@/components/CardPreview';
+import { HeroScreen, SectionTitle, SettingsButton } from '@/components/layout';
+import { BACK_COPIES as COPIES } from '@/components/PrintButtons';
+import { Text } from '@/components/Text';
+import { Badge, Button, ConnectionBanner, EmptyState } from '@/components/ui';
 import { api, ApiError, cardSource, StudentSummary } from '@/lib/api';
 import { usePairing } from '@/lib/connection';
 import { useT } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 
-/** Card backs printed per tap: one tray load. */
-const COPIES = 2;
-
 /** One loaded student, only to draw the back (the same for everyone). */
 type Preview = { student: StudentSummary | null; error: string | null };
 
 /**
- * Print Back tab: each tap prints 2 copies of the card back in one tray load, confirmed at the PC.
+ * Print Back (opened from Print and Home): each tap prints 2 copies of the card back in one tray load, confirmed at the PC.
  * The copies belong to no student, so they are not saved in the print history.
  */
 export default function PrintBackScreen() {
@@ -75,13 +75,17 @@ export default function PrintBackScreen() {
   }
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.page}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.accent} />}>
+    <HeroScreen
+      title={tr.nav.printBack}
+      back
+      right={<SettingsButton onBrand />}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      hero={<Text style={{ color: t.onBrandSoft, lineHeight: 23 }}>{tr.backPrint.intro(COPIES)}</Text>}>
       <ConnectionBanner />
 
       {!preview ? (
-        <ActivityIndicator color={t.accent} style={{ marginTop: 24 }} />
+        <ActivityIndicator color={t.accent} style={{ marginVertical: 40 }} />
       ) : preview.error ? (
         <EmptyState
           icon="cloud-offline-outline"
@@ -93,40 +97,16 @@ export default function PrintBackScreen() {
         <EmptyState icon="document-outline" title={tr.students.noneLoaded} text={tr.students.noneLoadedText} />
       ) : (
         <>
-          <Text style={[styles.caption, { color: t.textSoft, marginHorizontal: 4 }]}>{tr.backPrint.intro(COPIES)}</Text>
-          <Card style={{ gap: 12 }}>
-            <View style={styles.cardHead}>
-              <Text style={[styles.section, { color: t.text }]}>{tr.common.back_side}</Text>
-              <Badge label={tr.backPrint.cards(COPIES)} tone="accent" icon="copy-outline" />
-            </View>
-            <Image
-              source={cardSource(pairing, preview.student.studentId, 'back', stamp)}
-              style={[styles.card, { borderColor: t.border, backgroundColor: t.surfaceAlt }]}
-              contentFit="contain"
-              transition={150}
-              accessibilityLabel={tr.student.sideOfCard(tr.common.back_side)}
-            />
-          </Card>
+          <SectionTitle right={<Badge label={tr.backPrint.cards(COPIES)} tone="accent" icon="copy-outline" />}>
+            {tr.common.back_side}
+          </SectionTitle>
+          <CardPreview
+            source={cardSource(pairing, preview.student.studentId, 'back', stamp)}
+            label={tr.student.sideOfCard(tr.common.back_side)}
+          />
           <Button title={tr.backPrint.print(COPIES)} icon="print" onPress={confirmPrint} busy={printing} />
         </>
       )}
-    </ScrollView>
+    </HeroScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  page: { padding: 16, gap: 12, paddingBottom: 40, flexGrow: 1 },
-  caption: { fontSize: 13, lineHeight: 18 },
-  section: { fontSize: 17, fontWeight: '700' },
-  cardHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  card: {
-    width: '100%',
-    aspectRatio: 84.6 / 54,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-});

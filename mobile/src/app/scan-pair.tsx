@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { QrScanner } from '@/components/QrScanner';
+import { Text } from '@/components/Text';
 import { Button } from '@/components/ui';
 import { ApiError, parsePairingLink } from '@/lib/api';
 import { useConnection } from '@/lib/connection';
@@ -55,6 +56,6 @@ export default function ScanPairScreen() {
 }
 
 const styles = StyleSheet.create({
-  sheet: { position: 'absolute', left: 12, right: 12, bottom: 24, borderRadius: 18, padding: 16, gap: 12 },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, paddingBottom: 40, gap: 14 },
   busy: { flexDirection: 'row', gap: 12, alignItems: 'center' },
 });

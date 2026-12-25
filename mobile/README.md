@@ -3,15 +3,16 @@
 Phone companion for **Card Studio** (the NPIC ID card printer app in `../NPIC_CARD_APP`).
 The phone connects to Card Studio on the PC over the local Wi-Fi. Nothing goes through the internet.
 
-| Tab | What it does |
+| Screen | What it does |
 | --- | --- |
-| **Home** | The paired PC and its student list, card progress (photos taken, cards printed, RFID cards saved), a *To do* list that opens the student list already filtered, shortcuts to the other tabs and the latest prints. |
+| **Home** | The paired PC and its student list, shortcuts, a card for each step (photos taken, cards printed, RFID cards saved) with its progress, a *To do* list that opens the student list already filtered, and the latest prints. |
 | **Students** | The student list loaded in Card Studio: search (ID, Khmer or Latin name, faculty), filter *No photo / Not printed / No RFID card*. |
 | **Student** | Photo, details, the card front/back drawn by Card Studio with the design in use, print and RFID status. **Take photo** crops to the card's photo shape and saves it on the PC as `{StudentId}.jpg`. The card on the PC updates straight away. |
 | **Print** | The student(s) selected in Card Studio on the PC right now (it follows the PC while open), their card front/back, and **Print card**, which starts Print Selected on the PC for that side. Two selected students print in one tray load. |
 | **Check Card** | Scan the QR code on a printed card, hold the RFID card to the phone (NFC), or type an NPIC-ID or card number, to see whose card it is and whether it is valid, expired, reported lost or unknown. Every check shows up live on the PC, on the **Card Check** tab (Ctrl+Shift+7), and is kept there in `card-checks.csv`. Phones read 13.56 MHz cards only (not 125 kHz), and NFC needs an installed build, not Expo Go. |
-| **Printed** | The latest printed card sides from Card Studio's print history. |
-| **PC** | The connected PC, list source and counts. **Forget this PC**. |
+| **Print Back** | Prints card backs only, 2 per tray load. Opened from **Home** or **Print**. |
+| **Printed** | The latest printed card sides from Card Studio's print history, all or of one day. |
+| **This PC** | Opened with the PC button at the top of **Home**: the connected PC, list source and counts. **Forget this PC**. |
 
 ## Connect a phone
 

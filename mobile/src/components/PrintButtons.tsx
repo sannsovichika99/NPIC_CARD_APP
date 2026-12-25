@@ -4,6 +4,9 @@ import { useT } from '@/lib/i18n';
 
 export type CardSide = 'front' | 'back';
 
+/** Card backs printed per tap on the Print Back screen: one tray load. */
+export const BACK_COPIES = 2;
+
 /**
  * Print Front and Print Back side by side, so either side prints with one tap whatever the preview shows.
  * The side shown in the preview is the filled button; while one side is being sent, the other is disabled.
@@ -42,5 +45,5 @@ export function PrintButtons({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10 },
-  button: { flex: 1 },
+  button: { flex: 1, paddingHorizontal: 10 },
 });

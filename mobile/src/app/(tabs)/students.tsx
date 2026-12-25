@@ -1,12 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Chip, SettingsButton, TileRow, TopPanel, useBottomSpace } from '@/components/layout';
+import { Text, TextInput } from '@/components/Text';
 import { Badge, ConnectionBanner, EmptyState, StudentPhoto } from '@/components/ui';
 import { api, ApiError, StudentFilter, StudentSummary } from '@/lib/api';
 import { useConnection, usePairing } from '@/lib/connection';
 import { useT } from '@/lib/i18n';
-import { khmerText, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 
 const PAGE = 50;
 const FILTERS: StudentFilter[] = ['', 'nophoto', 'notprinted', 'nocard'];
@@ -19,6 +21,7 @@ export default function StudentsScreen() {
   const t = useTheme();
   const tr = useT();
   const pairing = usePairing();
+  const bottom = useBottomSpace();
   const { info, refresh: refreshInfo } = useConnection();
   const params = useLocalSearchParams<{ filter?: string; at?: string }>();
   const [query, setQuery] = useState('');
@@ -93,77 +96,73 @@ export default function StudentsScreen() {
     { key: 'nocard', label: tr.common.noRfidCard },
   ];
 
-  const header = (
-    <View style={{ gap: 12, paddingBottom: 8 }}>
-      <ConnectionBanner />
-      <View style={[styles.search, { backgroundColor: t.surface, borderColor: t.border }]}>
-        <Ionicons name="search-outline" size={18} color={t.textMuted} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder={tr.students.search}
-          placeholderTextColor={t.textMuted}
-          style={[styles.searchInput, { color: t.text }]}
-          autoCorrect={false}
-          clearButtonMode="while-editing"
-          returnKeyType="search"
-        />
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
-        {filters.map((f) => {
-          const on = f.key === filter;
-          return (
-            <Pressable
-              key={f.key}
-              onPress={() => setFilter(f.key)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-              style={[styles.chip, { backgroundColor: on ? t.accent : t.surface, borderColor: on ? t.accent : t.border }]}>
-              <Text style={{ color: on ? t.onAccent : t.text, fontWeight: '600' }}>{f.label}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-      {info && (
-        <Text style={[styles.summary, { color: t.textSoft }]}>
-          {loading ? tr.common.loading : tr.students.count(total, info.students)} · {tr.students.withPhoto(info.withPhoto)} ·{' '}
-          {tr.students.printedCount(info.printed)}
-        </Text>
-      )}
-    </View>
-  );
-
   return (
-    <FlatList
-      data={items}
-      keyExtractor={(s) => s.studentId}
-      ListHeaderComponent={header}
-      contentContainerStyle={{ paddingBottom: 24 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.accent} />}
-      onEndReachedThreshold={0.5}
-      onEndReached={() => {
-        if (!loading && items.length < total) void load(items.length);
-      }}
-      keyboardShouldPersistTaps="handled"
-      renderItem={({ item }) => <StudentRow s={item} />}
-      ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
-      ListEmptyComponent={
-        loading ? (
-          <ActivityIndicator color={t.accent} style={{ marginTop: 40 }} />
-        ) : error ? (
-          <EmptyState icon="cloud-offline-outline" title={tr.students.cannotLoad} text={error} />
-        ) : info?.students === 0 ? (
-          <EmptyState
-            icon="document-outline"
-            title={tr.students.noneLoaded}
-            text={tr.students.noneLoadedText}
+    <View style={{ flex: 1 }}>
+      <TopPanel title={tr.nav.students} right={<SettingsButton />}>
+        <View style={[styles.search, { backgroundColor: t.surfaceAlt }]}>
+          <Ionicons name="search-outline" size={18} color={t.textMuted} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder={tr.students.search}
+            placeholderTextColor={t.textMuted}
+            style={[styles.searchInput, { color: t.text }]}
+            autoCorrect={false}
+            clearButtonMode="while-editing"
+            returnKeyType="search"
           />
-        ) : (
-          <EmptyState icon="search-outline" title={tr.students.noMatch} text={tr.students.noMatchText} />
-        )
-      }
-      ListFooterComponent={items.length > 0 && items.length < total ? <ActivityIndicator color={t.accent} style={{ margin: 16 }} /> : undefined}
-    />
+        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.chips}>
+          {filters.map((f) => (
+            <Chip key={f.key} label={f.label} selected={f.key === filter} onPress={() => setFilter(f.key)} />
+          ))}
+        </ScrollView>
+      </TopPanel>
+      <FlatList
+        data={items}
+        keyExtractor={(s) => s.studentId}
+        ListHeaderComponent={
+          <View style={{ gap: 12, paddingBottom: 12 }}>
+            <ConnectionBanner />
+            {info && (
+              <Text style={{ color: t.textSoft, fontSize: 13, lineHeight: 22 }}>
+                {loading ? tr.common.loading : tr.students.count(total, info.students)} · {tr.students.withPhoto(info.withPhoto)} ·{' '}
+                {tr.students.printedCount(info.printed)}
+              </Text>
+            )}
+          </View>
+        }
+        contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 16, paddingBottom: bottom + 24 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.accent} />}
+        onEndReachedThreshold={0.5}
+        onEndReached={() => {
+          if (!loading && items.length < total) void load(items.length);
+        }}
+        keyboardShouldPersistTaps="handled"
+        renderItem={({ item }) => <StudentRow s={item} />}
+        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+        ListEmptyComponent={
+          loading ? (
+            <ActivityIndicator color={t.accent} style={{ marginTop: 40 }} />
+          ) : error ? (
+            <EmptyState icon="cloud-offline-outline" title={tr.students.cannotLoad} text={error} />
+          ) : info?.students === 0 ? (
+            <EmptyState
+              icon="document-outline"
+              title={tr.students.noneLoaded}
+              text={tr.students.noneLoadedText}
+            />
+          ) : (
+            <EmptyState icon="search-outline" title={tr.students.noMatch} text={tr.students.noMatchText} />
+          )
+        }
+        ListFooterComponent={items.length > 0 && items.length < total ? <ActivityIndicator color={t.accent} style={{ margin: 16 }} /> : undefined}
+      />
+    </View>
   );
 }
 
@@ -172,54 +171,25 @@ function toFilter(value?: string): StudentFilter {
 }
 
 function StudentRow({ s }: { s: StudentSummary }) {
-  const t = useTheme();
   const tr = useT();
   return (
-    <Pressable
-      onPress={() => router.push({ pathname: '/student/[id]', params: { id: s.studentId } })}
-      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? t.surfaceAlt : t.surface, borderColor: t.border }]}>
-      <StudentPhoto student={s} width={52} radius={8} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[styles.name, khmerText, { color: t.text }]} numberOfLines={1}>
-          {s.nameKh || s.nameEn}
-        </Text>
-        <Text style={{ color: t.textSoft }} numberOfLines={1}>
-          {s.nameEn} · {s.studentId}
-        </Text>
-        <View style={styles.badges}>
-          {!s.hasPhoto && <Badge label={tr.common.noPhoto} tone="warning" icon="camera-outline" />}
-          {s.printedAt ? <Badge label={tr.common.printed} tone="success" icon="checkmark" /> : <Badge label={tr.common.notPrinted} />}
-          {s.rfidUid && <Badge label={tr.common.rfid} tone="accent" icon="radio-outline" />}
-        </View>
+    <TileRow
+      lead={<StudentPhoto student={s} width={76} radius={14} />}
+      title={s.nameKh || s.nameEn}
+      subtitle={`${s.studentId} · ${s.nameEn}`}
+      onPress={() => router.push({ pathname: '/student/[id]', params: { id: s.studentId } })}>
+      <View style={styles.badges}>
+        {!s.hasPhoto && <Badge label={tr.common.noPhoto} tone="warning" icon="camera-outline" />}
+        {s.printedAt ? <Badge label={tr.common.printed} tone="success" icon="checkmark" /> : <Badge label={tr.common.notPrinted} />}
+        {s.rfidUid && <Badge label={tr.common.rfid} tone="accent" icon="radio-outline" />}
       </View>
-      <Ionicons name="chevron-forward" size={18} color={t.textMuted} />
-    </Pressable>
+    </TileRow>
   );
 }
 
 const styles = StyleSheet.create({
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginHorizontal: 16,
-    marginTop: 12,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  searchInput: { flex: 1, paddingVertical: 12, fontSize: 16 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderWidth: 1 },
-  summary: { marginHorizontal: 16, fontSize: 13 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginHorizontal: 16,
-    padding: 10,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  name: { fontSize: 17, fontWeight: '600' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 22, marginTop: 6, paddingHorizontal: 16, borderRadius: 24 },
+  searchInput: { flex: 1, minHeight: 48, paddingVertical: 10, fontSize: 15 },
+  chips: { gap: 8, paddingHorizontal: 22, paddingTop: 14 },
   badges: { flexDirection: 'row', gap: 6, marginTop: 4, flexWrap: 'wrap' },
 });
