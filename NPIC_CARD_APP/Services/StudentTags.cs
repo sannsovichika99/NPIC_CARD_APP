@@ -78,15 +78,15 @@ namespace NPIC_CARD_APP.Services
     }
 
     /// <summary>
-    /// Status labels (such as "Paid" or "Card given") added to students after their card is printed; there is no built-in tag,
-    /// every tag is added by the user. Kept in the data folder
+    /// Status labels (such as "Paid" or "Card given") added to students after their card is printed. The user adds their own
+    /// next to the default tags, which Card Studio sets by itself (<see cref="SystemTags"/>). Kept in the data folder
     /// of the workspace in use, so every PC that shares it sees the same tags:
     ///   student-tags.csv     — <c>StudentId, NameKh, NameEn, Tags, UpdatedAt, UpdatedBy</c>; Tags = "Paid; Card given".
     ///                          UTF-8 with BOM (Excel shows the Khmer names); locked while it is changed.
     ///   student-tag-list.csv — the tag list (<see cref="TagDefinition"/>): <c>tag_id, tag_name, tag_description, tag_color,
     ///                          sort_order, is_active, created_at, created_by, updated_at, updated_by</c>; tag_color = "#RRGGBB"
     ///                          or empty, is_active = 1 / 0. Same encoding and lock. When missing it is made from the files of
-    ///                          earlier versions (student-tag-list.txt and student-tag-colors.txt), else empty.
+    ///                          earlier versions (student-tag-list.txt and student-tag-colors.txt), else it has the default tags only.
     /// </summary>
     public static class StudentTags
     {
@@ -133,10 +133,42 @@ namespace NPIC_CARD_APP.Services
         // ===================== Tag list (student-tag-list.csv) =====================
 
         /// <summary>
-        /// Every tag of the list, active or not, by <see cref="TagDefinition.SortOrder"/>. Not saved when the file is missing:
-        /// made from the files of earlier versions or the default tags (<see cref="DefinitionFileName"/>). Reads while Excel has it open.
+        /// Every tag of the list, active or not, by <see cref="TagDefinition.SortOrder"/>, the default tags included (not saved
+        /// here when the file does not have them). When the file is missing: made from the files of earlier versions.
+        /// Reads while Excel has it open.
         /// </summary>
         public static List<TagDefinition> LoadDefinitions()
+        {
+            List<TagDefinition> list = ReadDefinitions();
+            AddDefaults(list);
+            return list;
+        }
+
+        /// <summary>Saves the default tags in the tag list when one is missing there, so every PC gives them the same ID.</summary>
+        internal static void SaveDefaults()
+        {
+            if (AddDefaults(ReadDefinitions())) UpdateDefinitions(list => false);
+        }
+
+        /// <summary>
+        /// Adds each default tag the list does not have, at the end. One the user took out of the list is still in it, not
+        /// active, so it does not come back.
+        /// </summary>
+        private static bool AddDefaults(List<TagDefinition> list)
+        {
+            bool added = false;
+            foreach (TagDefinition d in SystemTags.Definitions().Where(x => !list.Any(y => y.Is(x.TagName))))
+            {
+                d.TagId = NextId(list);
+                d.SortOrder = list.Select(x => x.SortOrder).DefaultIfEmpty(0).Max() + 1;
+                d.Touch();
+                list.Add(d);
+                added = true;
+            }
+            return added;
+        }
+
+        private static List<TagDefinition> ReadDefinitions()
         {
             if (!File.Exists(DefinitionPath)) return Normalize(LegacyDefinitions());
             string text;
@@ -160,8 +192,9 @@ namespace NPIC_CARD_APP.Services
                     text = reader.ReadToEnd();
                 bool created = string.IsNullOrWhiteSpace(text);
                 List<TagDefinition> list = Normalize(created ? LegacyDefinitions() : ParseDefinitions(text));
+                bool added = AddDefaults(list);
 
-                if (!change(list) && !created) return list;
+                if (!change(list) && !created && !added) return list;
 
                 // The order of the list is the new order (a tag moved or added): number it before Normalize sorts by it.
                 for (int i = 0; i < list.Count; i++) list[i].SortOrder = i + 1;
@@ -323,7 +356,7 @@ namespace NPIC_CARD_APP.Services
 
         /// <summary>
         /// The tag list before student-tag-list.csv: student-tag-list.txt (one tag per line) and student-tag-colors.txt
-        /// ("#RRGGBB&lt;Tab&gt;Tag"). Empty when there was none: the tag list starts with no tag.
+        /// ("#RRGGBB&lt;Tab&gt;Tag"). Empty when there was none: the tag list starts with the default tags only.
         /// </summary>
         private static List<TagDefinition> LegacyDefinitions()
         {
@@ -611,6 +644,28 @@ namespace NPIC_CARD_APP.Services
             Update(entries =>
             {
                 foreach (StudentTagEntry e in entries.Values)
+                    if (e.Tags.RemoveAll(x => string.Equals(x, tag, StringComparison.OrdinalIgnoreCase)) > 0)
+                    {
+                        count++;
+                        e.UpdatedAt = DateTime.Now;
+                        e.UpdatedBy = Environment.UserName ?? "";
+                    }
+                return count > 0;
+            });
+            return count;
+        }
+
+        /// <summary>
+        /// Removes <paramref name="tag"/> from the students chosen by the filter <paramref name="getFilter"/> makes
+        /// (StudentId → remove it?). The filter is made while the file is locked. Returns how many had it removed.
+        /// </summary>
+        internal static int RemoveWhere(string tag, Func<Func<string, bool>> getFilter)
+        {
+            int count = 0;
+            Update(entries =>
+            {
+                Func<string, bool> filter = getFilter();
+                foreach (StudentTagEntry e in entries.Values.Where(x => filter(x.StudentId)))
                     if (e.Tags.RemoveAll(x => string.Equals(x, tag, StringComparison.OrdinalIgnoreCase)) > 0)
                     {
                         count++;

@@ -233,6 +233,7 @@ namespace NPIC_CARD_APP
             StartMobileLinkQuietly();
             StartTelegramReaderQuietly();
             StartAdminAgent();
+            StartSystemTags();         // rfid / printed / success / today (MainForm.SystemTags.cs)
             AutoLoadOnlineQuietly();   // last list from the web API, SQL Server or Google Sheets
             // First start of a new data prefix: no students yet, so go straight to importing them.
             if (DataWorkspace.ConsumeNewFlag())
@@ -246,6 +247,7 @@ namespace NPIC_CARD_APP
         {
             CancelAutoLoad();
             StopAdminAgent();
+            StopSystemTags();
             StopMobileLink();
             StopTelegramReader();
             SaveSettings(false);
@@ -3963,7 +3965,7 @@ namespace NPIC_CARD_APP
             string slotReason;
             int perLoad = printer.CardsPerLoad(list.Count, out slotReason);
             int totalLoads = (list.Count + perLoad - 1) / perLoad;
-            string historyError = null;
+            string historyError = null, tagError = null;
 
             for (int i = 0, load = 1; i < list.Count; i += perLoad, load++)
             {
@@ -3986,9 +3988,11 @@ namespace NPIC_CARD_APP
                 {
                     string document = "Card Studio " + batch[0].StudentId + " " + side;
                     var images = new List<Bitmap>();
+                    DateTime sentAt;
                     try
                     {
                         foreach (Student x in batch) images.Add(RenderSide(x, front));
+                        sentAt = DateTime.Now;
                         printer.Print(images, document);
                     }
                     finally
@@ -3997,6 +4001,7 @@ namespace NPIC_CARD_APP
                     }
                     SetStatus(string.Format("Sent tray load {0} of {1} ({2}).", load, totalLoads, side));
                     historyError = RecordPrinted(side, document, batch) ?? historyError;
+                    tagError = TagPrinted(batch, document, sentAt) ?? tagError;   // after the history: "today" is checked against it
                 }
                 catch (Exception ex)
                 {
@@ -4009,6 +4014,8 @@ namespace NPIC_CARD_APP
                 ? string.Format("Missing history: {0} card(s) printed, but the print history could not be saved ({1}).", list.Count, historyError)
                 : rfid ? string.Format("Done: {0} card(s), {1} side. Tap each card on the RFID reader to save its number.", list.Count, side)
                        : string.Format("Done: {0} card(s), {1} side.", list.Count, side));
+            if (historyError == null && tagError != null)
+                SetStatus(Lang.F("The tag “{0}” could not be saved: {1}", SystemTags.Printed, tagError));
             UpdatePrintedStat();
             OfferTagsAfterPrint(list);
             if (!rfid) return;
@@ -4982,6 +4989,7 @@ namespace NPIC_CARD_APP
                 form.ShowDialog(this);
             }
             UpdateRfidPanel();
+            ShowChangedTags();   // "rfid" of the cards saved or deleted there
         }
 
         /// <summary>
@@ -5173,6 +5181,7 @@ namespace NPIC_CARD_APP
                 SetStatus("RFID card " + uid + " saved for " + Describe(s) + ".");
                 _txtRfid.Clear();
                 string copyRow = RfidCopyRow(s, uid, gen, when);   // before the student leaves the list
+                LoadStudentTags();   // the student has the tag "rfid" now
 
                 // The card is done: take the student off the list and go on to the next one (the next phone scan chooses it).
                 bool removed = RemoveFromList(s, !scanned);

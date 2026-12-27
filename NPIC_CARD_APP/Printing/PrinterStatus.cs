@@ -81,7 +81,7 @@ namespace NPIC_CARD_APP.Printing
         {
             var result = new List<PrintJobInfo>();
             using (var searcher = new ManagementObjectSearcher(
-                "SELECT Name, JobId, Document, JobStatus, Owner, TotalPages, PagesPrinted, Size, TimeSubmitted FROM Win32_PrintJob"))
+                "SELECT Name, JobId, Document, JobStatus, StatusMask, Owner, TotalPages, PagesPrinted, Size, TimeSubmitted FROM Win32_PrintJob"))
             using (ManagementObjectCollection jobs = searcher.Get())
             {
                 foreach (ManagementObject job in jobs)
@@ -97,6 +97,7 @@ namespace NPIC_CARD_APP.Printing
                             JobId = ToInt(job["JobId"]),
                             Document = job["Document"] as string ?? "?",
                             RawStatus = job["JobStatus"] as string ?? "",
+                            StatusMask = ToInt(job["StatusMask"]),
                             Owner = job["Owner"] as string ?? "",
                             TotalPages = ToInt(job["TotalPages"]),
                             PagesPrinted = ToInt(job["PagesPrinted"]),
@@ -108,6 +109,14 @@ namespace NPIC_CARD_APP.Printing
             }
             result.Sort((a, b) => a.JobId.CompareTo(b.JobId));
             return result;
+        }
+
+        private static readonly HashSet<string> Cancelled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>True when the job was cancelled from Card Studio (Print Queue) since it started.</summary>
+        public static bool WasCancelled(string printerName, int jobId)
+        {
+            lock (Cancelled) return Cancelled.Contains(printerName + "," + jobId);
         }
 
         /// <summary>Cancels (deletes) one job. Returns false when the job is already gone.</summary>
@@ -123,6 +132,7 @@ namespace NPIC_CARD_APP.Printing
                     {
                         string name = job["Name"] as string ?? "";
                         if (!name.StartsWith(printerName + ",", StringComparison.OrdinalIgnoreCase)) continue;
+                        lock (Cancelled) Cancelled.Add(printerName + "," + jobId);   // first: the job may leave the queue at once
                         job.Delete();
                         return true;
                     }
@@ -174,6 +184,7 @@ namespace NPIC_CARD_APP.Printing
         public int JobId;
         public string Document;
         public string RawStatus;      // e.g. "Printing", "Paused", "Error | Offline"; empty = waiting
+        public int StatusMask;        // the same as flags, whatever the language of Windows (Win32_PrintJob.StatusMask)
         public string Owner;
         public int TotalPages;
         public int PagesPrinted;

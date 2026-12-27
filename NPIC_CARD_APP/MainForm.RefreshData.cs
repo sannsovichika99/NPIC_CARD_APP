@@ -46,6 +46,8 @@ namespace NPIC_CARD_APP
                 else reloaded = await ReloadLastOnline();
                 if (IsDisposed) return;
 
+                await SyncSystemTags();   // "today" of earlier days off, "rfid" on every student with a card
+                if (IsDisposed) return;
                 UpdatePrintedStat();      // print history, student tags, RFID panel
                 _dataFilter.Refresh();    // HasPhoto / Printed as they are now
                 _students = _dataFilter.Apply(_loaded);

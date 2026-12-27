@@ -439,6 +439,12 @@ namespace NPIC_CARD_APP
             A("The student tags file is open in another program (Excel?), so it cannot be changed.",
                 "ឯកសារស្លាកនិស្សិតកំពុងបើកក្នុងកម្មវិធីផ្សេង (Excel?) ដូច្នេះមិនអាចផ្លាស់ប្ដូរបានទេ។");
 
+            // ---- Default tags (SystemTags) ----
+            A("The student has an RFID card (added after the card is scanned)", "និស្សិតមានកាត RFID (បន្ថែមក្រោយស្កេនកាត)");
+            A("The card was printed successfully (the print job finished)", "កាតបានបោះពុម្ពដោយជោគជ័យ (ការបោះពុម្ពបានបញ្ចប់)");
+            A("The card was sent to the printer", "កាតបានផ្ញើទៅម៉ាស៊ីនបោះពុម្ព");
+            A("The card was printed today (removed when the day is over)", "កាតបានបោះពុម្ពថ្ងៃនេះ (ដកចេញពេលផុតថ្ងៃ)");
+
             // ---- Tag List (student-tag-list.csv) ----
             A("Tag List", "បញ្ជីស្លាក");
             A("Tag List…", "បញ្ជីស្លាក…");

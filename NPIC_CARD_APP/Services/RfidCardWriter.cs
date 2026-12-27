@@ -218,7 +218,19 @@ namespace NPIC_CARD_APP.Services
 
             string path = FilePath(settings);
             string gen = (generation ?? student.Generation ?? "").Trim();
-            return Task.Run(() => Save(path, student, uid, gen, printedAt, replace, replacement, allowLost, cancel), cancel);
+            return Task.Run(() =>
+            {
+                RfidSaveResult result = Save(path, student, uid, gen, printedAt, replace, replacement, allowLost, cancel);
+                if (result.Status == RfidSaveStatus.Inserted || result.Status == RfidSaveStatus.Updated ||
+                    result.Status == RfidSaveStatus.Unchanged)
+                {
+                    // The card is saved: a tag that cannot be written (tags open in Excel) is added at the next start.
+                    var target = new StudentTagTarget { StudentId = student.StudentId, NameKh = student.NameKh, NameEn = student.NameEn };
+                    try { SystemTags.Add(new[] { target }, SystemTags.Rfid); }
+                    catch (Exception) { }
+                }
+                return result;
+            }, cancel);
         }
 
         /// <summary>
@@ -279,7 +291,7 @@ namespace NPIC_CARD_APP.Services
             return Task.Run(() =>
             {
                 if (!File.Exists(path)) return 0;
-                return Update(path, cancel, (List<string> header, List<Dictionary<string, string>> rows, out bool write) =>
+                int count = Update(path, cancel, (List<string> header, List<Dictionary<string, string>> rows, out bool write) =>
                 {
                     write = false;
                     List<Dictionary<string, string>> doomed = rows.Where(r => ids.Contains(Get(r, "StudentId"))).ToList();
@@ -296,6 +308,12 @@ namespace NPIC_CARD_APP.Services
                     write = removed > 0;
                     return removed;
                 });
+                if (count > 0)
+                {
+                    try { SystemTags.Remove(ids, SystemTags.Rfid); }
+                    catch (Exception) { }   // the cards are deleted all the same
+                }
+                return count;
             }, cancel);
         }
 
