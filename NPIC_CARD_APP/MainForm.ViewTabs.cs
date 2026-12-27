@@ -19,6 +19,12 @@ namespace NPIC_CARD_APP
         /// <summary>Tab captions (English), in the order of <see cref="MainView"/>.</summary>
         private static readonly string[] ViewTabNames = { "Cards", "Students", "Dashboard", "Telegram", "Card Check", "Settings" };
 
+        /// <summary>Icons of the tabs, in the same order.</summary>
+        private static readonly string[] ViewTabGlyphs =
+        {
+            "\uE779", Theme.IcoPeople, Theme.IcoChart, Theme.IcoSend, Theme.IcoPhone, Theme.IcoSettings   // E779: ContactInfo (an ID card)
+        };
+
         private Control BuildCustomizeTabsButton()
         {
             var button = (PillButton)MakeButton("Customize Tabs", PillKind.Ghost, (s, e) => ShowTabsMenu((Control)s),

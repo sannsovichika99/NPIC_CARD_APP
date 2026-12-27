@@ -583,7 +583,7 @@ namespace NPIC_CARD_APP
             header.ColumnCount = 3;
             header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            _viewTabs = new PillTabs(ViewTabNames) { Margin = new Padding(0) };
+            _viewTabs = new PillTabs(ViewTabNames) { Glyphs = ViewTabGlyphs, Margin = new Padding(0) };
             _tip.SetTip(_viewTabs, "Cards: the card preview, the student and the print setup  ·  Students: every loaded student as a list  ·  " +
                                    "Dashboard: charts of the students (Ctrl+Shift+6)  ·  Telegram: the group messages read by your bot (Ctrl+Shift+Y)  ·  " +
                                    "Card Check: the cards checked with the phone app (Ctrl+Shift+7)  ·  " +

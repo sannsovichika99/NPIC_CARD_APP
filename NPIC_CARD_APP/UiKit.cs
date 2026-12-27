@@ -648,6 +648,16 @@ namespace NPIC_CARD_APP
             Relayout();
         }
 
+        /// <summary>Line icons (<c>Theme.Ico…</c>) drawn left of the captions, one per item; null = none. Skipped when Windows has no icon font.</summary>
+        public string[] Glyphs { get { return _glyphs; } set { _glyphs = value; Relayout(); Invalidate(); } }
+        private string[] _glyphs;
+        private const int IconLeft = 12, IconBox = 18, IconSpace = 20;   // IconSpace: how much wider an item with an icon is
+
+        private bool HasIcon(int index)
+        {
+            return _glyphs != null && index < _glyphs.Length && !string.IsNullOrEmpty(_glyphs[index]) && Theme.IconFamily != null;
+        }
+
         public int SelectedIndex
         {
             get { return _selected; }
@@ -691,7 +701,7 @@ namespace NPIC_CARD_APP
             for (int i = 0; i < _items.Length; i++)
             {
                 if (!Shows(i)) continue;   // an empty rectangle: never hit, not drawn
-                int w = TextRenderer.MeasureText(_items[i], Theme.NavBold).Width + 30;
+                int w = TextRenderer.MeasureText(_items[i], Theme.NavBold).Width + 30 + (HasIcon(i) ? IconSpace : 0);
                 _rects[i] = new Rectangle(x, 0, w, h);
                 x += w + 2;
             }
@@ -752,7 +762,13 @@ namespace NPIC_CARD_APP
                         using (var pen = new Pen(Color.FromArgb(140, Theme.Accent)))
                             g.DrawPath(pen, p);
                 }
-                Theme.DrawText(g, _items[i], sel ? Theme.NavBold : Font, sel ? Theme.Accent : Theme.TextMuted, r, StringAlignment.Center);
+                Color ink = sel ? Theme.Accent : Theme.TextMuted;
+                if (HasIcon(i))
+                {
+                    Theme.DrawIcon(g, _glyphs[i], 15f, ink, new RectangleF(r.X + IconLeft, r.Y, IconBox, r.Height));
+                    r = RectangleF.FromLTRB(r.X + IconLeft + IconBox, r.Y, r.Right - 6, r.Bottom);   // the caption's part
+                }
+                Theme.DrawText(g, _items[i], sel ? Theme.NavBold : Font, ink, r, StringAlignment.Center);
             }
         }
     }
