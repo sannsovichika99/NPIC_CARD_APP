@@ -2357,8 +2357,9 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>
-        /// The columns the SQL filter offers besides the data's own: the yes/no ones (the same rules as the Filter menu) and
-        /// StartDate / EndDate (<see cref="GlobalDataFilter.DateColumns"/>, as in Data › SQL Data Filter…).
+        /// The columns the SQL filter offers besides the data's own: the yes/no ones (the same rules as the Filter menu), and
+        /// as in Data › SQL Data Filter… RFID / HasRfid (<see cref="GlobalDataFilter.RfidColumns"/>) and StartDate / EndDate
+        /// (<see cref="GlobalDataFilter.DateColumns"/>).
         /// </summary>
         private List<SqlFilterColumn> SqlColumns()
         {
@@ -2372,6 +2373,7 @@ namespace NPIC_CARD_APP
                 new SqlFilterColumn("Male", typeof(bool), "gender is male (M / ប្រុស)", s => GenderOf(s) == GenderFilter.Male),
                 new SqlFilterColumn("Female", typeof(bool), "gender is female (F / ស្រី)", s => GenderOf(s) == GenderFilter.Female)
             };
+            columns.InsertRange(0, GlobalDataFilter.RfidColumns(_settings));
             columns.AddRange(GlobalDataFilter.DateColumns());
             return columns;
         }

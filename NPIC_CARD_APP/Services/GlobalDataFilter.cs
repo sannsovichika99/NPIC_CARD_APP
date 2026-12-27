@@ -144,8 +144,9 @@ namespace NPIC_CARD_APP.Services
 
         /// <summary>
         /// The columns the filter offers besides the list's own: the yes/no ones (the same rules as the PDF Designer's Filter
-        /// menu) HasPhoto, Paid, Printed, FrontPrinted, Male, Female, and StartDate / EndDate (start_date / end_date as dates,
-        /// so <c>EndDate &lt; '2026-12-31'</c> compares dates even when some values of the list are not dates).
+        /// menu) HasPhoto, Paid, Printed, FrontPrinted, Male, Female, the saved card RFID / HasRfid (<see cref="RfidColumns"/>),
+        /// and StartDate / EndDate (start_date / end_date as dates, so <c>EndDate &lt; '2026-12-31'</c> compares dates even
+        /// when some values of the list are not dates).
         /// </summary>
         public List<SqlFilterColumn> Columns(IEnumerable<Student> list)
         {
@@ -159,8 +160,25 @@ namespace NPIC_CARD_APP.Services
                 new SqlFilterColumn("Male", typeof(bool), "gender is male (M / ប្រុស)", s => Gender(s) == 1),
                 new SqlFilterColumn("Female", typeof(bool), "gender is female (F / ស្រី)", s => Gender(s) == 2)
             };
+            columns.InsertRange(0, RfidColumns(_settings));
             columns.AddRange(DateColumns());
             return columns;
+        }
+
+        /// <summary>
+        /// RFID (the card number as it is written in the RFID file, "" = no card, so <c>RFID IS NULL</c> finds the students
+        /// without one) and HasRfid (yes/no). The file is read again only when it changed (<see cref="RfidSearch"/>). Also
+        /// offered by the PDF Designer's SQL filter and the RFID export, so the same filter text works in all of them.
+        /// </summary>
+        public static List<SqlFilterColumn> RfidColumns(AppSettings settings)
+        {
+            return new List<SqlFilterColumn>
+            {
+                new SqlFilterColumn("RFID", typeof(string), "The RFID card number in the RFID file (IS NULL = no card)",
+                    s => RfidSearch.CardNumber(settings, s.StudentId) ?? ""),
+                new SqlFilterColumn("HasRfid", typeof(bool), "The RFID file has a card number for the student",
+                    s => RfidSearch.CardNumber(settings, s.StudentId) != null)
+            };
         }
 
         /// <summary>

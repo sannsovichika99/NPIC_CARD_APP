@@ -27,8 +27,7 @@ namespace NPIC_CARD_APP
     /// and EndDate (sheet name, header and gender in English in any app language; the header on row 1, a filter on every
     /// column, every value as text so card numbers and NPIC-IDs keep their leading zeros). The RFID card number comes from
     /// the RFID file. Before saving, a SQL filter (<see cref="PdfSqlFilterForm.AskExport"/>) chooses which of them to export,
-    /// with the RFID card number (RFID) and HasRfid as extra columns besides those of <see cref="GlobalDataFilter.Columns"/>
-    /// (HasPhoto…, StartDate / EndDate):
+    /// with the columns of <see cref="GlobalDataFilter.Columns"/> (RFID, HasRfid, HasPhoto…, StartDate / EndDate):
     /// <c>RFID IS NOT NULL AND Female = true AND EndDate >= '2026-12-31'</c>.
     /// Each export is written to <see cref="StudentExportHistory"/> (student-export-history.csv), with its filter.
     /// </summary>
@@ -59,8 +58,7 @@ namespace NPIC_CARD_APP
 
             // ---- Filter: a SQL condition on the students given (RFID IS NOT NULL AND Female = true…), "" = all ----
             List<SqlFilterColumn> computed = new GlobalDataFilter(settings).Columns(students);
-            computed.Insert(0, new SqlFilterColumn("RFID", typeof(string), "The RFID card number in the RFID file (IS NULL = no card)", s => rfidOfStudent(s)));
-            computed.Insert(1, new SqlFilterColumn("HasRfid", typeof(bool), "The RFID file has a card number for the student", s => rfidOfStudent(s).Length > 0));            string filter = PdfSqlFilterForm.AskExport(form, settings.StudentExportFilter, students, computed);
+            string filter = PdfSqlFilterForm.AskExport(form, settings.StudentExportFilter, students, computed);
             if (filter == null) return;
             filter = filter.Trim();
             if (filter.Length > 0)

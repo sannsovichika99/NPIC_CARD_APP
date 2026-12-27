@@ -710,6 +710,13 @@ namespace NPIC_CARD_APP
             A("Only the students whose NPIC-ID is in the list", "តែនិស្សិតដែល NPIC-ID មានក្នុងបញ្ជីប៉ុណ្ណោះ");
             A("Put the IDs you need between the brackets, each in 'quotes', separated by commas.",
                 "ដាក់ ID ដែលអ្នកត្រូវការក្នុងវង់ក្រចក ម្នាក់ៗក្នុង 'សញ្ញាសម្រង់' បំបែកដោយក្បៀស។");
+            A("Students without a card number in the RFID file", "និស្សិតដែលគ្មានលេខកាតក្នុងឯកសារ RFID");
+            A("Students with a card number in the RFID file", "និស្សិតដែលមានលេខកាតក្នុងឯកសារ RFID");
+            A("The card is printed but its RFID number is not saved yet: tap these cards on the reader",
+                "កាតបានបោះពុម្ពហើយ តែលេខ RFID មិនទាន់រក្សាទុក៖ ប៉ះកាតទាំងនេះលើឧបករណ៍អាន");
+            A("Only the students whose RFID card number is in the list", "តែនិស្សិតដែលលេខកាត RFID មានក្នុងបញ្ជីប៉ុណ្ណោះ");
+            A("Put the card numbers between the brackets, as they are written in the RFID file, each in 'quotes', separated by commas.",
+                "ដាក់លេខកាតក្នុងវង់ក្រចក ដូចដែលបានសរសេរក្នុងឯកសារ RFID លេខនីមួយៗក្នុង 'សញ្ញាសម្រង់' បំបែកដោយក្បៀស។");
             A("Choose and sort the students the whole app works with: WHERE … ORDER BY …",
                 "ជ្រើស និងតម្រៀបនិស្សិតដែលកម្មវិធីទាំងមូលប្រើ៖ WHERE … ORDER BY …");
             A("Text in 'quotes', dates as '2005-01-31', names with - or spaces in [brackets]. Use = <> < > <= >= AND OR NOT, IN ('a', 'b'), BETWEEN 1 AND 5, IS NULL (empty), LIKE 'A%' (starts with A), '%A' (ends with A), '%A%' (contains A). A whole SELECT * FROM students WHERE … ORDER BY … works too (TOP n or LIMIT n keeps the first n). It runs on the loaded student list: nothing is sent to a database. Search, Gallery, previews, PDF, RFID and the phone app then see only these students, also for the next list loaded, until it is turned off. Ctrl+Enter applies.",

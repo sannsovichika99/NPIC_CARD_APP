@@ -44,7 +44,7 @@ namespace NPIC_CARD_APP
             _computed = computed;
             _openedSql = initial ?? "";
             _columns = StudentSqlFilter.DescribeColumns(source, computed);
-            _examples = Examples(_columns);
+            _examples = Examples(_columns, export);
 
             Text = global ? "SQL Data Filter" : export ? "Filter the export" : "SQL filter";
             Subtitle = global ? "Choose and sort the students the whole app works with: WHERE … ORDER BY …"
@@ -714,7 +714,7 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>Examples made from the columns and values of this data, so each one runs as it is.</summary>
-        private static List<string> Examples(List<SqlFilterColumnInfo> columns)
+        private static List<string> Examples(List<SqlFilterColumnInfo> columns, bool export)
         {
             var list = new List<string>();
             Func<string, SqlFilterColumnInfo> col = name =>
@@ -724,9 +724,9 @@ namespace NPIC_CARD_APP
                                 degree = col(StudentColumns.Degree);
             string sortBy = nameEn != null ? nameEn.SqlName : id != null ? id.SqlName : StudentSqlFilter.RowNo;
 
-            // Export → Student list with RFID offers the RFID card number (RFID) and HasRfid.
-            SqlFilterColumnInfo rfid = col("RFID");
-            if (rfid != null)
+            // RFID / HasRfid (GlobalDataFilter.RfidColumns): first in Export → Student list with RFID, further down elsewhere.
+            bool rfid = col("RFID") != null, rfidFirst = rfid && export;
+            if (rfidFirst)
             {
                 list.Add("RFID IS NOT NULL ORDER BY " + sortBy);
                 list.Add("RFID IS NULL");
@@ -742,7 +742,7 @@ namespace NPIC_CARD_APP
             if (col("StartDate") != null && col("EndDate") != null)
             {
                 string today = DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-                list.Add((rfid != null ? "RFID IS NOT NULL AND " : "") +
+                list.Add((rfidFirst ? "RFID IS NOT NULL AND " : "") +
                          "StartDate <= '" + today + "' AND EndDate >= '" + today + "' ORDER BY EndDate");
                 list.Add("EndDate < '" + today + "' ORDER BY EndDate");
                 list.Add("StartDate IS NULL OR EndDate IS NULL");
@@ -752,6 +752,12 @@ namespace NPIC_CARD_APP
             list.Add("HasPhoto = true AND Printed = false");
             list.Add("HasPhoto = false ORDER BY " + sortBy);
             list.Add("Female = true AND HasPhoto = true");
+            if (rfid && !export)
+            {
+                list.Add("RFID IS NULL ORDER BY " + sortBy);
+                list.Add("RFID IS NOT NULL ORDER BY " + sortBy);
+                list.Add("Printed = true AND HasRfid = false");
+            }
 
             // Student tags (StudentTags): HasTag('…') with the first tag of the tag list
             string tag = FirstTag();

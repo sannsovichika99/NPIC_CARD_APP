@@ -38,6 +38,8 @@ This version adds user accounts: everyone signs in to Card Studio as an Admin, w
 * Student Corrections: a request with no NPIC-ID (from a group or a chat export) asks for it: type it, then press Enter
 * Telegram › Student Corrections (Excel) opens student-corrections.xlsx, every request with the values now and the new ones. Telegram › Copy /update Form for Students copies the instructions and the form to post in your Telegram group
 * Telegram messages: Khmer text is put in one Unicode order when it is saved and sent, so a name typed on a phone (e.g. ស + ី + ុ) matches the same name in the student list (ស + ៊ + ី). Accents typed as separate marks and Thai / Lao vowels are joined the same way
+* SQL filters: new RFID and HasRfid columns in Data › SQL Data Filter…, SQL Scripts and the PDF Designer's SQL filter, as in the Student list with RFID filter. RFID is the card number in the RFID file: RFID IS NULL keeps the students without a card, RFID IS NOT NULL the ones with a card, RFID = '0012345678' one card
+* SQL Scripts: four new sample scripts, added at the first start: RFID – No card saved, RFID – Card saved, RFID – Printed but no card saved and RFID – Chosen cards. Sample scripts deleted before do not come back
 * Khmer translations for all of the above
 
 ## Admin tool

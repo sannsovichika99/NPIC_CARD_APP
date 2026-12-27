@@ -9,16 +9,17 @@ namespace NPIC_CARD_APP.Services
     /// written into the scripts folder (<see cref="SqlScriptStore"/>) as ordinary .sql files the user can run, change,
     /// rename or delete. They are installed once (<see cref="AppSettings.SqlSamplesVersion"/>); a file already there is
     /// never replaced, so the user's changes stay, and a deleted sample only comes back with Data › SQL Scripts › Add
-    /// the sample scripts. Names start with a topic ("Print – …", "Photo – …") so the list groups them.
+    /// the sample scripts: a newer version installs only the samples added since. Names start with a topic ("Print – …", "Photo – …") so the list groups them.
     /// </summary>
     public static class SqlScriptSamples
     {
-        /// <summary>Raise when samples are added, so they are installed once more (only the missing files are written).</summary>
-        public const int Version = 1;
+        /// <summary>Raise when samples are added, and give the new ones this number as <see cref="Sample.Since"/>: they are then installed once.</summary>
+        public const int Version = 2;
 
         private sealed class Sample
         {
             public string Name, Description, Hint, Sql;
+            public int Since = 1;   // the Version that added it
         }
 
         // Description = the first comment line (shown in My scripts); Hint = what to change or what the data needs.
@@ -130,6 +131,27 @@ namespace NPIC_CARD_APP.Services
                 Name = "ID – Chosen students", Description = "Only the students whose NPIC-ID is in the list",
                 Hint = "Put the IDs you need between the brackets, each in 'quotes', separated by commas.",
                 Sql = "[NPIC-ID] IN ('e20200001', 'e20200002', 'e20200003')"
+            },
+            new Sample
+            {
+                Name = "RFID – No card saved", Description = "Students without a card number in the RFID file",
+                Sql = "RFID IS NULL\nORDER BY name_en", Since = 2
+            },
+            new Sample
+            {
+                Name = "RFID – Card saved", Description = "Students with a card number in the RFID file",
+                Sql = "RFID IS NOT NULL\nORDER BY name_en", Since = 2
+            },
+            new Sample
+            {
+                Name = "RFID – Printed but no card saved", Description = "The card is printed but its RFID number is not saved yet: tap these cards on the reader",
+                Sql = "Printed = true AND RFID IS NULL\nORDER BY name_en", Since = 2
+            },
+            new Sample
+            {
+                Name = "RFID – Chosen cards", Description = "Only the students whose RFID card number is in the list",
+                Hint = "Put the card numbers between the brackets, as they are written in the RFID file, each in 'quotes', separated by commas.",
+                Sql = "RFID IN ('0012345678', '0012345679')", Since = 2
             }
         };
 
@@ -140,10 +162,12 @@ namespace NPIC_CARD_APP.Services
         }
 
         /// <summary>The text of each sample as it is saved: its comment lines (in the app's language), then the SQL.</summary>
-        public static IEnumerable<KeyValuePair<string, string>> Scripts()
+        /// <param name="after">Only the samples added after this <see cref="Version"/>; 0 = all of them.</param>
+        public static IEnumerable<KeyValuePair<string, string>> Scripts(int after = 0)
         {
             foreach (Sample s in All)
             {
+                if (s.Since <= after) continue;
                 // Lang.Translate, not Lang.T: no invisible word breaks (KhmerBreaks) in the saved file
                 string text = "-- " + Lang.Translate(s.Description) + "\n" +
                               (string.IsNullOrEmpty(s.Hint) ? "" : "-- " + Lang.Translate(s.Hint) + "\n") +
@@ -156,10 +180,11 @@ namespace NPIC_CARD_APP.Services
         /// Writes the samples that are not in the scripts folder; a script of the same name (perhaps changed by the user) is
         /// left as it is. Returns how many were written. Throws IOException / UnauthorizedAccessException when Windows refuses.
         /// </summary>
-        public static int InstallMissing()
+        /// <param name="after">Only the samples added after this <see cref="Version"/>; 0 = all of them.</param>
+        public static int InstallMissing(int after = 0)
         {
             int written = 0;
-            foreach (KeyValuePair<string, string> sample in Scripts())
+            foreach (KeyValuePair<string, string> sample in Scripts(after))
             {
                 if (SqlScriptStore.Exists(sample.Key)) continue;
                 SqlScriptStore.Save(sample.Key, sample.Value);
@@ -169,7 +194,7 @@ namespace NPIC_CARD_APP.Services
         }
 
         /// <summary>
-        /// First start with this <see cref="Version"/>: installs the missing samples once. Quiet: when the folder cannot be
+        /// First start with this <see cref="Version"/>: installs the samples added since the last one, once. Quiet: when the folder cannot be
         /// written it is tried again at the next start. True when the settings changed (and should be saved).
         /// </summary>
         public static bool InstallOnce(AppSettings settings)
@@ -177,7 +202,7 @@ namespace NPIC_CARD_APP.Services
             if (settings == null || settings.SqlSamplesVersion >= Version) return false;
             try
             {
-                InstallMissing();
+                InstallMissing(settings.SqlSamplesVersion);
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {

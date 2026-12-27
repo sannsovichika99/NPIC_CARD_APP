@@ -1018,7 +1018,7 @@ namespace NPIC_CARD_APP
         private static readonly Dictionary<string, int> KnownGroups = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
             { "Print", 0 }, { "Photo", 1 }, { "Fee", 2 }, { "Gender", 3 }, { "Faculty", 4 }, { "Generation", 5 },
-            { "Batch", 6 }, { "Name", 1 }, { "Date", 2 }, { "ID", 6 }
+            { "Batch", 6 }, { "Name", 1 }, { "Date", 2 }, { "ID", 6 }, { "RFID", 5 }
         };
 
         private static Color[] Pair(int lr, int lg, int lb, int lbr, int lbg, int lbb, int dr, int dg, int db, int dbr, int dbg, int dbb)
