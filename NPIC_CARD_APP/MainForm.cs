@@ -580,9 +580,10 @@ namespace NPIC_CARD_APP
             header.Controls.Add(titles, 0, 0);
 
             // Cards | Students | Dashboard | Telegram | Card Check | Settings: what the space under the header shows.
-            header.ColumnCount = 2;
+            header.ColumnCount = 3;
             header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            _viewTabs = new PillTabs("Cards", "Students", "Dashboard", "Telegram", "Card Check", "Settings") { Margin = new Padding(0) };
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            _viewTabs = new PillTabs(ViewTabNames) { Margin = new Padding(0) };
             _tip.SetTip(_viewTabs, "Cards: the card preview, the student and the print setup  ·  Students: every loaded student as a list  ·  " +
                                    "Dashboard: charts of the students (Ctrl+Shift+6)  ·  Telegram: the group messages read by your bot (Ctrl+Shift+Y)  ·  " +
                                    "Card Check: the cards checked with the phone app (Ctrl+Shift+7)  ·  " +
@@ -597,6 +598,8 @@ namespace NPIC_CARD_APP
             var track = new RoundTrack { Anchor = AnchorStyles.Right, Margin = new Padding(0) };
             track.Controls.Add(_viewTabs);
             header.Controls.Add(track, 1, 0);
+            header.Controls.Add(BuildCustomizeTabsButton(), 2, 0);   // MainForm.ViewTabs.cs
+            ApplyHiddenTabs();
             return header;
         }
 

@@ -139,6 +139,7 @@ namespace NPIC_CARD_APP
         {
             LoadPrinters();          // falls back to an installed card printer if the imported one is not on this PC
             ApplySettingsToUi();
+            ApplyHiddenTabs();       // MainForm.ViewTabs.cs
             SaveSettings(false);
             ModalBackdrop.Enabled = _settings.DimBehindPopups;
             UpdatePageInfo();

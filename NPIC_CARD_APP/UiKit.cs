@@ -630,6 +630,7 @@ namespace NPIC_CARD_APP
     {
         private readonly string[] _items;
         private Rectangle[] _rects = new Rectangle[0];
+        private readonly HashSet<int> _hidden = new HashSet<int>();
         private int _selected, _hover = -1;
         public event EventHandler SelectedIndexChanged;
 
@@ -654,9 +655,33 @@ namespace NPIC_CARD_APP
             {
                 if (value < 0 || value >= _items.Length || value == _selected) return;
                 _selected = value;
+                if (_hidden.Count > 0) Relayout();   // a hidden item shows while it is the selected one
                 Invalidate();
                 if (SelectedIndexChanged != null) SelectedIndexChanged(this, EventArgs.Empty);
             }
+        }
+
+        /// <summary>
+        /// Leaves these items out (none = every item shows). The indexes stay the same, and a hidden item that is selected
+        /// from code shows until another one is selected.
+        /// </summary>
+        public void SetHidden(IEnumerable<int> indexes)
+        {
+            _hidden.Clear();
+            _hidden.UnionWith(indexes);
+            _hover = -1;
+            Relayout();
+            Invalidate();
+        }
+
+        private bool Shows(int index) { return index == _selected || !_hidden.Contains(index); }
+
+        /// <summary>Selects the next item shown to the left (-1) or right (+1); stays at the ends.</summary>
+        private void Step(int direction)
+        {
+            int i = _selected + direction;
+            while (i >= 0 && i < _items.Length && !Shows(i)) i += direction;
+            SelectedIndex = i;   // out of range: ignored
         }
 
         private void Relayout()
@@ -665,6 +690,7 @@ namespace NPIC_CARD_APP
             int x = 0, h = 32;
             for (int i = 0; i < _items.Length; i++)
             {
+                if (!Shows(i)) continue;   // an empty rectangle: never hit, not drawn
                 int w = TextRenderer.MeasureText(_items[i], Theme.NavBold).Width + 30;
                 _rects[i] = new Rectangle(x, 0, w, h);
                 x += w + 2;
@@ -699,8 +725,8 @@ namespace NPIC_CARD_APP
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.Left) SelectedIndex = Math.Max(0, _selected - 1);
-            else if (e.KeyCode == Keys.Right) SelectedIndex = Math.Min(_items.Length - 1, _selected + 1);
+            if (e.KeyCode == Keys.Left) Step(-1);
+            else if (e.KeyCode == Keys.Right) Step(1);
             base.OnKeyDown(e);
         }
 
@@ -712,6 +738,7 @@ namespace NPIC_CARD_APP
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             for (int i = 0; i < _items.Length; i++)
             {
+                if (!Shows(i)) continue;
                 RectangleF r = _rects[i];
                 r.Inflate(-0.5f, -0.5f);
                 bool sel = i == _selected;

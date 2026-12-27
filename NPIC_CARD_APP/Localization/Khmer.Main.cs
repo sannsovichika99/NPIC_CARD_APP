@@ -90,6 +90,11 @@ namespace NPIC_CARD_APP
             // ---- Menu bar commands ----
             A("ID Card Printer", "បោះពុម្ពកាតសម្គាល់ខ្លួន");
             A("Dashboard", "ផ្ទាំងគ្រប់គ្រង");
+            A("Customize Tabs", "ប្ដូរផ្ទាំងតាមបំណង");
+            A("Customize Tabs: choose which tabs show here. A hidden view still opens from its menu or shortcut",
+                "ប្ដូរផ្ទាំងតាមបំណង៖ ជ្រើសរើសផ្ទាំងដែលត្រូវបង្ហាញនៅទីនេះ។ ផ្ទាំងដែលបានលាក់នៅតែអាចបើកពីម៉ឺនុយ ឬផ្លូវកាត់របស់វា");
+            A("Show these tabs", "បង្ហាញផ្ទាំងទាំងនេះ");
+            A("Show All Tabs", "បង្ហាញផ្ទាំងទាំងអស់");
             A("Find a student, check the card preview and print (Ctrl+F searches)",
                 "ស្វែងរកនិស្សិត មើលកាតជាមុន និងបោះពុម្ព (Ctrl+F ដើម្បីស្វែងរក)");
             A("Gallery", "វិចិត្រសាល");

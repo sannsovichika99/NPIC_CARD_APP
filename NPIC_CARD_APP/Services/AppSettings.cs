@@ -55,6 +55,9 @@ namespace NPIC_CARD_APP.Services
         /// restart. Missing in older settings files = on.
         /// </summary>
         public bool DimBehindPopups { get; set; }
+
+        /// <summary>Tabs of the main window hidden with Customize Tabs, by view name ("Telegram;CardCheck"); "" = every tab shows.</summary>
+        public string HiddenTabs { get; set; }
         /// <summary>Language of the About &amp; User Guide page: false = English, true = Khmer.</summary>
         public bool HelpKhmer { get; set; }
         /// <summary>
@@ -556,6 +559,7 @@ namespace NPIC_CARD_APP.Services
             PrinterName = "";
             UiLanguage = "";
             DimBehindPopups = true;
+            HiddenTabs = "";
             CardPrinterKeywords = "L8050;L8058;L18050;Card;PVC";
             ShowAllPrinters = false;
             DevModeBase64 = "";
