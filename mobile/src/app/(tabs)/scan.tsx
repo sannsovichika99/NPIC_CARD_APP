@@ -24,7 +24,8 @@ const CARD_CODES: BarcodeType[] = ['qr', 'code128', 'code39'];
  * and whether it is valid, expired, reported lost… The PC shows every check on its Card Check view.
  * Find on PC: scan the card QR code, hold the RFID card to the phone (NFC) or type an NPIC-ID, and Card Studio shows
  * the Student Dashboard on the PC with that student found, as if the card was tapped on the PC's USB reader. With "Filter by
- * phone scan" ticked in the PC's SQL Data Filter, the whole of Card Studio shows only that student instead.
+ * phone scan" ticked in the PC's SQL Data Filter, the whole of Card Studio shows only that student instead. With Global
+ * Search by Phone Scan on (Settings & Help on the PC), a card scanned in either mode opens Find Student there.
  */
 export default function CheckCardScreen() {
   const t = useTheme();
@@ -328,6 +329,10 @@ function FoundView({ result }: { result: PcFindResult }) {
     ? tr.scan.notFoundOnPc
     : result.filtered
       ? tr.scan.filteredOnPc
+      : result.searched
+        ? result.inList
+          ? tr.scan.searchedOnPc
+          : tr.scan.notInList
       : result.inList
         ? tr.scan.shownOnPc
         : tr.scan.notInPcList;

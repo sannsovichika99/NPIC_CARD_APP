@@ -178,12 +178,13 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>Why a print asked from the phone cannot start now, or null (UI thread).</summary>
-        private string MobilePrintProblem()
+        /// <param name="mayBeOpen">A window that is not in the way (null = none).</param>
+        private string MobilePrintProblem(Form mayBeOpen = null)
         {
             if (_mobilePrintRunning) return "A card is already printing on the PC. Wait until it is finished, then try again.";
             // Changing the selection under an open window (designer, settings, a print question…) would be confusing:
             // only the Mobile App page may stay open, as it is often left showing its QR code.
-            bool busy = Application.OpenForms.Cast<Form>().Any(f => f != this && f.Visible && f.Modal && !(f is MobileLinkForm));
+            bool busy = Application.OpenForms.Cast<Form>().Any(f => f != this && f != mayBeOpen && f.Visible && f.Modal && !(f is MobileLinkForm));
             return busy ? "Card Studio is busy: a window is open on the PC. Close it there, then try again." : null;
         }
 
@@ -249,6 +250,7 @@ namespace NPIC_CARD_APP
         {
             return OnUi(() =>
             {
+                if (_settings.PhoneScanGlobalSearch) return SearchPhoneScan(code, nfc, device);   // MainForm.PhoneScan.cs
                 if (_dataFilter.ByScan && _loaded.Count > 0) return FilterByPhoneScan(code, nfc, device);   // MainForm.PhoneScan.cs
                 if (!Session.Can(Permission.StudentDashboard))
                     return new PcFindResult { Problem = "The user signed in to Card Studio on the PC may not open the Student Dashboard." };
@@ -276,6 +278,7 @@ namespace NPIC_CARD_APP
                 if (CheckShown) _checkView.Add(check);   // else it is read from the file when the view opens
                 SetStatus(Lang.F("Card checked on {0}: {1}", check.Phone, Lang.T(CardCheck.Title(check.Result))) +
                           (string.IsNullOrEmpty(check.StudentId) ? "" : "  ·  " + (check.StudentId + " " + check.NameEn).Trim()));
+                if (_settings.PhoneScanGlobalSearch) SearchCheckedCard(check);   // MainForm.PhoneScan.cs
             }));
         }
 

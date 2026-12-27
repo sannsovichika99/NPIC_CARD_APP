@@ -103,6 +103,21 @@ namespace NPIC_CARD_APP
             _box.Focus();
         }
 
+        /// <summary>
+        /// Searches for a card scanned on the phone: <paramref name="query"/> replaces the text typed and
+        /// <paramref name="student"/> is chosen. Null (nobody in the list has the card) chooses none of the matches, so
+        /// Enter does not show a student whose ID only looks like it.
+        /// </summary>
+        public void ShowScanned(string query, Student student)
+        {
+            _box.Text = query ?? "";
+            Fill();
+            if (student != null && !_list.Items.Contains(student)) _list.Items.Insert(0, student);   // past MaxShown
+            _list.SelectedIndex = student == null ? -1 : _list.Items.IndexOf(student);
+            _box.Focus();
+            _box.SelectAll();   // typing starts a new search
+        }
+
         /// <summary>Lists the matches of the text typed, keeping the chosen student when it still matches.</summary>
         private void Fill()
         {

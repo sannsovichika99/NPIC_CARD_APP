@@ -118,6 +118,12 @@ namespace NPIC_CARD_APP.Services
         public bool DataFilterByScan { get; set; }
 
         /// <summary>
+        /// Settings &amp; Help → Global Search by Phone Scan: a card scanned in the phone app (Scan › Check card or Find on PC)
+        /// opens Find Student on the PC with that student. Never on together with <see cref="DataFilterByScan"/>.
+        /// </summary>
+        public bool PhoneScanGlobalSearch { get; set; }
+
+        /// <summary>
         /// The <see cref="SqlScriptSamples.Version"/> whose sample scripts were put in the scripts folder (0 = none yet), so
         /// they are installed once and a sample the user deleted does not come back by itself.
         /// </summary>
@@ -555,6 +561,7 @@ namespace NPIC_CARD_APP.Services
             DataFilterSql = "";
             DataFilterOn = false;
             DataFilterByScan = false;
+            PhoneScanGlobalSearch = false;
             CsvFolder = DefaultCsvFolder;
             ExcelFolder = DefaultExcelFolder;
             ApiUrl = "";

@@ -50,7 +50,8 @@ namespace NPIC_CARD_APP.Services
             set
             {
                 _settings.DataFilterByScan = value;
-                if (!value) ScanId = null;
+                if (value) _settings.PhoneScanGlobalSearch = false;   // a scan does one or the other
+                else ScanId = null;
             }
         }
 

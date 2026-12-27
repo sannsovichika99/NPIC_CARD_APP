@@ -112,6 +112,7 @@ namespace NPIC_CARD_APP
             // ---- Settings & Help (group headings and status) ----
             A("APPEARANCE", "រូបរាង");
             A("SETTINGS & FILES", "ការកំណត់ និងឯកសារ");
+            A("MOBILE APP", "កម្មវិធីទូរស័ព្ទ");
             A("PRINTER", "ម៉ាស៊ីនបោះពុម្ព");
             A("HELP & SYSTEM", "ជំនួយ និងប្រព័ន្ធ");
             A("Active", "សកម្ម");
@@ -169,6 +170,9 @@ namespace NPIC_CARD_APP
             A("Dim behind popups", "ស្រអាប់ពីក្រោយផ្ទាំង");
             A("Switch with Settings & Help… → Dim Behind Popups (applies right away).",
                 "ប្ដូរនៅ ការកំណត់ និងជំនួយ… → ធ្វើឲ្យស្រអាប់ពីក្រោយផ្ទាំង (មានប្រសិទ្ធភាពភ្លាមៗ)។");
+            A("Global search by phone scan", "ស្វែងរកទូទាំងកម្មវិធីដោយស្កេនទូរស័ព្ទ");
+            A("Switch with Settings & Help… → Global Search by Phone Scan (applies right away).",
+                "ប្ដូរនៅ ការកំណត់ និងជំនួយ… → ស្វែងរកទូទាំងកម្មវិធីដោយស្កេនទូរស័ព្ទ (មានប្រសិទ្ធភាពភ្លាមៗ)។");
             A("Auto load data on start", "ផ្ទុកទិន្នន័យដោយស្វ័យប្រវត្តិពេលបើក");
             A("Switch with Settings & Help… → Auto Load Data on Start. When on, the list loaded last is loaded again " +
               "when the app starts.",

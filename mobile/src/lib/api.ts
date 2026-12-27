@@ -77,6 +77,8 @@ export type PcFindResult = {
   inList: boolean;
   /** "Filter by phone scan" is ticked on the PC: Card Studio now shows only this student. Missing on an older PC. */
   filtered?: boolean;
+  /** Global Search by Phone Scan is on: Find Student opens on the PC with this card. Missing on an older PC. */
+  searched?: boolean;
   studentId: string;
   nameKh: string;
   nameEn: string;

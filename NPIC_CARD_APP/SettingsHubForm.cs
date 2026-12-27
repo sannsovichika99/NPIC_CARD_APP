@@ -11,11 +11,11 @@ namespace NPIC_CARD_APP
 
     /// <summary>
     /// "Settings &amp; Help" page: Dark Mode, Theme Color…, Language, Dim Behind Popups, Auto Load Data on Start, All Settings…, Folders…, Backup &amp; Restore…,
-    /// Telegram Bot…, Epson Driver Setup…, Help &amp; About, System Info, Check for Updates and License… as a grouped list
-    /// (Appearance · Settings &amp; files · Telegram · Printer · Help &amp; system), each row showing its current state on the right (dark mode switch, colour swatch,
+    /// Global Search by Phone Scan, Telegram Bot…, Epson Driver Setup…, Help &amp; About, System Info, Check for Updates and License… as a grouped list
+    /// (Appearance · Settings &amp; files · Mobile app · Telegram · Printer · Help &amp; system), each row showing its current state on the right (dark mode switch, colour swatch,
     /// language flag, installed version, licence status). Picking a row closes the page and sets <see cref="Choice"/>; the
-    /// main window then runs that command, so each page itself is unchanged. Dim Behind Popups and Auto Load Data on Start
-    /// are the exceptions: their switches flip in place and are saved at once. Their keyboard shortcuts keep working here
+    /// main window then runs that command, so each page itself is unchanged. Dim Behind Popups, Auto Load Data on Start
+    /// and Global Search by Phone Scan are the exceptions: their switches flip in place and are saved at once. Their keyboard shortcuts keep working here
     /// and in the main window; ↑ ↓ move between the rows.
     /// </summary>
     public class SettingsHubForm : ModalForm
@@ -31,9 +31,11 @@ namespace NPIC_CARD_APP
         /// <param name="setDimPopups">Called with the new value each time the Dim Behind Popups switch is flipped.</param>
         /// <param name="autoLoad">Saved <see cref="Services.AppSettings.AutoLoadOnStartup"/>, shown on its switch.</param>
         /// <param name="setAutoLoad">Called with the new value each time the Auto Load Data on Start switch is flipped.</param>
+        /// <param name="scanSearch">Saved <see cref="Services.AppSettings.PhoneScanGlobalSearch"/>, shown on its switch.</param>
+        /// <param name="setScanSearch">Called with the new value each time the Global Search by Phone Scan switch is flipped.</param>
         /// <param name="telegram">State of the Telegram group reader, shown on the Telegram Bot row; null = no bot token saved yet.</param>
         public SettingsHubForm(string accentHex, bool dimPopups, Action<bool> setDimPopups, bool autoLoad, Action<bool> setAutoLoad,
-            Services.ReaderStatus? telegram = null)
+            bool scanSearch, Action<bool> setScanSearch, Services.ReaderStatus? telegram = null)
         {
             Text = "Settings & Help";
             Subtitle = "Appearance, language, folders, settings, printer driver, system info, updates and the user guide";
@@ -100,6 +102,19 @@ namespace NPIC_CARD_APP
                 "Save settings, print history, RFID cards, logos, signatures, card designs, photos and CSV files to one file, " +
                 "and bring them back. A daily backup runs by itself.");
 
+            // ---- Mobile app ----
+            HubRow scanSearchRow = null;
+            scanSearchRow = Row("Global Search by Phone Scan", Theme.IcoPhone, "",
+                "Scan a card in the phone app (Check card or Find on PC) and Find Student opens here with that student. " +
+                "Turning it on turns off “Filter by phone scan”. Applies right away.",
+                () =>
+                {
+                    scanSearchRow.Toggle = !scanSearchRow.Toggle.Value;
+                    scanSearchRow.Invalidate();
+                    if (setScanSearch != null) setScanSearch(scanSearchRow.Toggle.Value);
+                });
+            scanSearchRow.Toggle = scanSearch;
+
             // ---- Telegram ----
             HubRow bot = Row(SettingsHubChoice.TelegramBot, "Telegram Bot…", Theme.IcoMessage, "",
                 "The bot that reads your Telegram groups for the Group Message Reader: its token, connect or disconnect, " +
@@ -139,6 +154,7 @@ namespace NPIC_CARD_APP
             var sections = new List<Control>();
             AddGroup(sections, "APPEARANCE", _first, color, language, dim);
             AddGroup(sections, "SETTINGS & FILES", autoLoadRow, all, folders, backup);
+            AddGroup(sections, "MOBILE APP", scanSearchRow);
             AddGroup(sections, "TELEGRAM", bot);
             AddGroup(sections, "PRINTER", driver);
             AddGroup(sections, "HELP & SYSTEM", help, info, updates, licenseRow);

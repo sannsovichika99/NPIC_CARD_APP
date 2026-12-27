@@ -4368,7 +4368,8 @@ namespace NPIC_CARD_APP
         {
             SettingsHubChoice choice;
             using (var form = new SettingsHubForm(_settings.AccentColor, _settings.DimBehindPopups, SetDimBehindPopups,
-                       _settings.AutoLoadOnStartup, SetAutoLoadOnStartup, TelegramHubStatus()))
+                       _settings.AutoLoadOnStartup, SetAutoLoadOnStartup, _settings.PhoneScanGlobalSearch, SetPhoneScanGlobalSearch,
+                       TelegramHubStatus()))
             {
                 if (form.ShowDialog(this) != DialogResult.OK) return;
                 choice = form.Choice;

@@ -14,6 +14,8 @@ namespace NPIC_CARD_APP
     /// </summary>
     public partial class MainForm
     {
+        private StudentSearchForm _searchForm;   // the Find Student popup while it is open: the next phone scan goes to it
+
         /// <summary>True while the keyboard focus is in a place that takes typed text (text box, editable combo, grid cell editor…).</summary>
         private static bool IsTypingInText()
         {
@@ -30,6 +32,12 @@ namespace NPIC_CARD_APP
         /// <summary>Opens the Find Student popup (with <paramref name="query"/> typed in); the student picked is previewed on the card page.</summary>
         private void ShowQuickSearch(string query = null)
         {
+            ShowQuickSearch(query, null);
+        }
+
+        /// <param name="opened">Run on the popup before it is shown (a card scanned on the phone); null = nothing to add.</param>
+        private void ShowQuickSearch(string query, Action<StudentSearchForm> opened)
+        {
             if (!Visible || WindowState == FormWindowState.Minimized) return;
 
             IReadOnlyDictionary<string, string> cards = RfidSearch.Cards(_settings);
@@ -43,7 +51,15 @@ namespace NPIC_CARD_APP
             Student picked;
             using (var form = new StudentSearchForm(search, _selection.ToList(), _students.Count, query))
             {
-                if (form.ShowDialog(this) != DialogResult.OK) return;
+                if (opened != null) opened(form);
+                // The Mobile App page may be left open (its QR code): the popup of a phone scan goes on top of it.
+                Form owner = Application.OpenForms.OfType<MobileLinkForm>().FirstOrDefault(f => f.Visible);
+                _searchForm = form;
+                try
+                {
+                    if (form.ShowDialog(owner ?? this) != DialogResult.OK) return;
+                }
+                finally { _searchForm = null; }
                 picked = form.Picked;
             }
             ShowFoundStudent(picked);

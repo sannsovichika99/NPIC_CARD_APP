@@ -570,6 +570,10 @@ namespace NPIC_CARD_APP
                     : "Missing: " + string.Join(", ", missingAssets) + " — " + AssetStore.Folder,
                 missingAssets.Length > 0, null, AssetStore.Folder);
 
+            // ---- Mobile app ----
+            add("Mobile App", "Global search by phone scan", YesNo(s.PhoneScanGlobalSearch), false,
+                "Switch with Settings & Help… → Global Search by Phone Scan (applies right away).", null);
+
             // ---- Web API ----
             const string api = "Web API";
             add(api, "API address", Or(s.ApiUrl, NotSet), false, "Used by Import API…", null);

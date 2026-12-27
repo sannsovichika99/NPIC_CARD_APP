@@ -59,7 +59,8 @@ namespace NPIC_CARD_APP.Services
         /// The phone scanned a student card for the PC: Card Studio shows the Student Dashboard and finds the card there, as
         /// if it was tapped on the USB reader. <paramref name="code"/> is the card QR text / NPIC-ID, or, when
         /// <paramref name="nfc"/>, the chip UID the phone read over NFC (hex). With "Filter by phone scan" ticked on the PC, the
-        /// whole app shows only that student instead (<see cref="PcFindResult.Filtered"/>).
+        /// whole app shows only that student instead (<see cref="PcFindResult.Filtered"/>); with Global Search by Phone Scan on,
+        /// Find Student opens with that student (<see cref="PcFindResult.Searched"/>).
         /// </summary>
         PcFindResult FindOnDashboard(string code, bool nfc, string device);
         /// <summary>A card was checked on the phone (Scan → Check card): the Card Check view shows it. Does not wait for the UI.</summary>
@@ -77,6 +78,8 @@ namespace NPIC_CARD_APP.Services
         public bool InList { get; set; }
         /// <summary>"Filter by phone scan" is ticked on the PC, and the whole app now shows only this student.</summary>
         public bool Filtered { get; set; }
+        /// <summary>Global Search by Phone Scan is on, and Find Student opens on the PC with this card.</summary>
+        public bool Searched { get; set; }
         public string StudentId { get; set; }
         public string NameKh { get; set; }
         public string NameEn { get; set; }
@@ -1010,7 +1013,7 @@ namespace NPIC_CARD_APP.Services
                 Log(req.Device, "Find on the dashboard refused for " + what + ": " + r.Problem, true);
                 throw new HttpError(409, r.Problem);
             }
-            Log(req.Device, (r.Filtered ? "Filter by phone scan: " : "Find on the dashboard: ") + what + " → " +
+            Log(req.Device, (r.Searched ? "Global search: " : r.Filtered ? "Filter by phone scan: " : "Find on the dashboard: ") + what + " → " +
                 (r.Found ? (r.StudentId + " " + (r.NameEn ?? "")).Trim() + (r.InList ? "" : " (not in the list shown)") : "no student found"),
                 !r.Found);
 
@@ -1023,6 +1026,7 @@ namespace NPIC_CARD_APP.Services
                 { "found", r.Found },
                 { "inList", r.InList },
                 { "filtered", r.Filtered },
+                { "searched", r.Searched },
                 { "studentId", r.StudentId ?? "" },
                 { "nameKh", r.NameKh ?? "" },
                 { "nameEn", r.NameEn ?? "" },

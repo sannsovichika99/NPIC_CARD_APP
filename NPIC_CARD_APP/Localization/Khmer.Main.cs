@@ -769,6 +769,15 @@ namespace NPIC_CARD_APP
               "SQL Server or Google Sheet. Turn it off to start with an empty list.",
                 "ផ្ទុកបញ្ជីនិស្សិតដែលបានប្រើចុងក្រោយម្ដងទៀត ពេលបើក Card Studio៖ ឯកសារ CSV ឬ Excel ដដែល, web API, " +
                 "SQL Server ឬ Google Sheet។ បិទវា ដើម្បីចាប់ផ្ដើមដោយបញ្ជីទទេ។");
+            A("Global Search by Phone Scan", "ស្វែងរកទូទាំងកម្មវិធីដោយស្កេនទូរស័ព្ទ");
+            A("Scan a card in the phone app (Check card or Find on PC) and Find Student opens here with that student. " +
+              "Turning it on turns off “Filter by phone scan”. Applies right away.",
+                "ស្កេនកាតក្នុងកម្មវិធីទូរស័ព្ទ (ពិនិត្យកាត ឬស្វែងរកលើកុំព្យូទ័រ) នោះផ្ទាំងស្វែងរកនិស្សិតនឹងបើកនៅទីនេះ ដោយបង្ហាញនិស្សិតនោះ។ " +
+                "ពេលបើកវា “ត្រងដោយស្កេនទូរស័ព្ទ” នឹងត្រូវបិទ។ មានប្រសិទ្ធភាពភ្លាមៗ។");
+            A("Global search by phone scan is on: scanned cards open Find Student.",
+                "ការស្វែងរកដោយស្កេនទូរស័ព្ទបានបើក៖ កាតដែលស្កេនបើកផ្ទាំងស្វែងរកនិស្សិត។");
+            A("Global search by phone scan is off: scanned cards open the Student Dashboard.",
+                "ការស្វែងរកដោយស្កេនទូរស័ព្ទបានបិទ៖ កាតដែលស្កេនបើកផ្ទាំងគ្រប់គ្រងនិស្សិត។");
             A("Missing student file: {0} was not found, so no students were loaded",
                 "បាត់ឯកសារនិស្សិត៖ រកមិនឃើញ {0} ដូច្នេះមិនបានផ្ទុកនិស្សិតទេ");
             A("Missing student files: none of the files loaded last were found",
