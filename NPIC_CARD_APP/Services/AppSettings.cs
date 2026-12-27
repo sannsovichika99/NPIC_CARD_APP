@@ -124,6 +124,13 @@ namespace NPIC_CARD_APP.Services
         public bool PhoneScanGlobalSearch { get; set; }
 
         /// <summary>
+        /// Print setup › RFID › Select by phone scan: a card scanned in the phone app (Scan › Check card or Find on PC) selects
+        /// its student and puts the cursor in the RFID box. Never on together with <see cref="DataFilterByScan"/> or
+        /// <see cref="PhoneScanGlobalSearch"/>.
+        /// </summary>
+        public bool PhoneScanRfid { get; set; }
+
+        /// <summary>
         /// The <see cref="SqlScriptSamples.Version"/> whose sample scripts were put in the scripts folder (0 = none yet), so
         /// they are installed once and a sample the user deleted does not come back by itself.
         /// </summary>
@@ -562,6 +569,7 @@ namespace NPIC_CARD_APP.Services
             DataFilterOn = false;
             DataFilterByScan = false;
             PhoneScanGlobalSearch = false;
+            PhoneScanRfid = false;
             CsvFolder = DefaultCsvFolder;
             ExcelFolder = DefaultExcelFolder;
             ApiUrl = "";

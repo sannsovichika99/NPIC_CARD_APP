@@ -582,6 +582,23 @@ namespace NPIC_CARD_APP
                 "ជ្រើសកន្លែងរក្សាទុកឯកសារ RFID CSV ឧ. ថតបណ្ដាញរួមដែលកុំព្យូទ័រច្រើនប្រើ");
             A("Select the student whose card you printed", "ជ្រើសនិស្សិតដែលអ្នកបានបោះពុម្ពកាត");
             A("Printed {0}  ·  tap the card on the reader", "បានបោះពុម្ព {0}  ·  ប៉ះកាតលើឧបករណ៍អាន");
+            A("Select by phone scan", "ជ្រើសដោយស្កេនទូរស័ព្ទ");
+            A("Ticked: a card scanned in the phone app (Check card or Find on PC) selects its student here and puts the " +
+              "cursor in the RFID box. Tap the same card on the reader to save it, then scan the next one.",
+                "បើធីក៖ កាតដែលស្កេនក្នុងកម្មវិធីទូរស័ព្ទ (ពិនិត្យកាត ឬស្វែងរកលើកុំព្យូទ័រ) ជ្រើសនិស្សិតនៅទីនេះ ហើយដាក់ទស្សន៍ទ្រនិច" +
+                "ក្នុងប្រអប់ RFID។ ប៉ះកាតដដែលលើឧបករណ៍អាន ដើម្បីរក្សាទុក រួចស្កេនកាតបន្ទាប់។");
+            A("Scan the card on the phone first", "ស្កេនកាតលើទូរស័ព្ទជាមុនសិន");
+            A("Not saved: scan the card on the phone first, then tap it on the reader.",
+                "មិនបានរក្សាទុក៖ ស្កេនកាតលើទូរស័ព្ទជាមុនសិន រួចប៉ះវាលើឧបករណ៍អាន។");
+            A("Scan a card on the phone, then tap it on the RFID reader to save it.",
+                "ស្កេនកាតលើទូរស័ព្ទ រួចប៉ះវាលើឧបករណ៍អាន RFID ដើម្បីរក្សាទុក។");
+            A("Select by phone scan is off: scanned cards open the Student Dashboard.",
+                "ការជ្រើសដោយស្កេនទូរស័ព្ទបានបិទ៖ កាតដែលស្កេនបើកផ្ទាំងគ្រប់គ្រងនិស្សិត។");
+            A("{0} is selected: tap the card on the RFID reader", "បានជ្រើស {0}៖ ប៉ះកាតលើឧបករណ៍អាន RFID");
+            A("Close the Mobile App page on the PC, then scan the card again.",
+                "បិទផ្ទាំងកម្មវិធីទូរស័ព្ទលើកុំព្យូទ័រ រួចស្កេនកាតម្ដងទៀត។");
+            A("Card Studio is saving an RFID card. Scan the card again in a moment.",
+                "Card Studio កំពុងរក្សាទុកកាត RFID។ សូមស្កេនកាតម្ដងទៀតបន្តិចទៀត។");
             A("Not printed yet — print the card first", "មិនទាន់បោះពុម្ព — សូមបោះពុម្ពកាតជាមុនសិន");
             A("Saves to {0}  (app data)", "រក្សាទុកទៅ {0}  (ទិន្នន័យកម្មវិធី)");
             A("Saves to {0}  ·  {1}", "រក្សាទុកទៅ {0}  ·  {1}");

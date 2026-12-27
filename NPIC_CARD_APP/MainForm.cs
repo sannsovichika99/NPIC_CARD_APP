@@ -153,6 +153,7 @@ namespace NPIC_CARD_APP
         private Button _btnRfidUpload;
         private Label _lblRfidStudent, _lblRfidPrinted, _lblRfidResult, _lblRfidTarget;
         private bool _rfidBusy;
+        private CheckBox _chkRfidScan;                       // "Select by phone scan" on that tab (MainForm.PhoneScan.cs)
         private Dictionary<string, DateTime> _lastPrinted =                  // StudentId → last time a side was printed
             new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
 
@@ -1507,6 +1508,20 @@ namespace NPIC_CARD_APP
                 Dock = DockStyle.Fill, AutoEllipsis = true, Font = SemiFont, ForeColor = TextMain,
                 TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(0)
             };
+            _chkRfidScan = new CheckBox
+            {
+                Text = "Select by phone scan", AutoSize = true, ForeColor = TextMuted, Anchor = AnchorStyles.Right, Margin = new Padding(8, 0, 0, 0)
+            };
+            _tip.SetTip(_chkRfidScan, "Ticked: a card scanned in the phone app (Check card or Find on PC) selects its student here and puts the " +
+                                      "cursor in the RFID box. Tap the same card on the reader to save it, then scan the next one.");
+            _chkRfidScan.Click += (s, e) => SetPhoneScanRfid(_chkRfidScan.Checked);   // Click: not when UpdateRfidScanTick sets it
+            var studentRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(0) };
+            studentRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            studentRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            studentRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            studentRow.Controls.Add(_lblRfidStudent, 0, 0);
+            studentRow.Controls.Add(_chkRfidScan, 1, 0);
+
             _lblRfidPrinted = new Label
             {
                 Dock = DockStyle.Fill, AutoEllipsis = true, Font = CaptionFont, ForeColor = TextMuted,
@@ -1596,7 +1611,7 @@ namespace NPIC_CARD_APP
             body.RowStyles.Add(new RowStyle(SizeType.Absolute, 46f));    // textbox + Upload
             body.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));    // last result
             body.RowStyles.Add(new RowStyle(SizeType.Absolute, 36f));    // RFID file + Open / Change…
-            body.Controls.Add(_lblRfidStudent, 0, 0);
+            body.Controls.Add(studentRow, 0, 0);
             body.Controls.Add(_lblRfidPrinted, 0, 1);
             body.Controls.Add(inputRow, 0, 2);
             body.Controls.Add(_lblRfidResult, 0, 3);
@@ -2426,6 +2441,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private void UpdateDataFilterBar()
         {
+            UpdateRfidScanTick();   // ticking the filter unticks it
             if (_dataBar == null) return;
             bool sqlOn = _dataFilter.On, scanned = _dataFilter.ScanId != null;
             bool show = (sqlOn || _dataFilter.ByScan) && _loaded.Count > 0;
@@ -4886,6 +4902,7 @@ namespace NPIC_CARD_APP
         private void UpdateRfidPanel()
         {
             if (_txtRfid == null || _lblRfidStudent == null) return;
+            UpdateRfidScanTick();   // MainForm.PhoneScan.cs
 
             Student s = CurrentStudent();
             string id = s == null ? null : s.StudentId;
@@ -4893,6 +4910,7 @@ namespace NPIC_CARD_APP
             {
                 // A number read for the previous student must never be saved for this one.
                 _rfidStudentId = id;
+                _rfidScanId = null;   // selected by hand now; a phone scan sets it again
                 _txtRfid.Clear();
                 // The student's own gen_no; for a student without one, the last gen_no typed here.
                 string gen = s == null ? "" : (s.Generation ?? "").Trim();
@@ -4904,7 +4922,7 @@ namespace NPIC_CARD_APP
 
             if (s == null)
             {
-                _lblRfidStudent.Text = "Select the student whose card you printed";
+                _lblRfidStudent.Text = _settings.PhoneScanRfid ? "Scan the card on the phone first" : "Select the student whose card you printed";
                 _lblRfidPrinted.Text = "";
             }
             else
@@ -5063,6 +5081,14 @@ namespace NPIC_CARD_APP
             Student s = CurrentStudent();
             if (s == null)
             {
+                if (_settings.PhoneScanRfid)
+                {
+                    // No window: it would keep the next phone scan out.
+                    System.Media.SystemSounds.Beep.Play();
+                    _txtRfid.Clear();
+                    ShowRfidResult(Lang.T("Not saved: scan the card on the phone first, then tap it on the reader."), Warning);
+                    return;
+                }
                 AppDialog.Show(this, "Select the student whose card you printed, then tap the card again.",
                     Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
@@ -5084,7 +5110,8 @@ namespace NPIC_CARD_APP
 
             DateTime printedAt;
             bool printed = _lastPrinted.TryGetValue((s.StudentId ?? "").Trim(), out printedAt);
-            if (!printed && AppDialog.Show(this,
+            bool scanned = IsRfidScan(s);   // the card was scanned on the phone, so it exists (maybe printed on another PC): no question
+            if (!printed && !scanned && AppDialog.Show(this,
                     Describe(s) + " has no printed card in the print history.\n\nSave RFID card " + uid + " for this student anyway?",
                     Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 return;
@@ -5147,14 +5174,15 @@ namespace NPIC_CARD_APP
                 _txtRfid.Clear();
                 string copyRow = RfidCopyRow(s, uid, gen, when);   // before the student leaves the list
 
-                // The card is done: take the student off the list and go on to the next one.
-                bool removed = RemoveFromList(s);
+                // The card is done: take the student off the list and go on to the next one (the next phone scan chooses it).
+                bool removed = RemoveFromList(s, !scanned);
                 ShowRfidResult("✓ " + s.StudentId + (gen.Length > 0 ? " (" + Lang.F("Gen. {0}", gen) + ")" : "") + ": " + what + " " + uid +
                                "  (" + DateTime.Now.ToString("HH:mm:ss") + ")" +
                                (removed ? "  ·  removed from the list" : ""), Success);
 
-                // The student's row for the card register sheet: on the clipboard and shown to copy again.
-                ShowRfidCopyRow(s, copyRow);
+                // The student's row for the card register sheet: on the clipboard and shown to copy again. After a phone scan it
+                // is only copied: an open window would refuse the next scan.
+                if (!scanned || !TrySetClipboard(copyRow)) ShowRfidCopyRow(s, copyRow);
             }
             catch (Exception ex)
             {
@@ -5173,7 +5201,8 @@ namespace NPIC_CARD_APP
         /// Removes a student whose RFID card was saved from the loaded list (not from the Excel / CSV / database it came from)
         /// and previews the next student, so the next card can be tapped straight away. False when not in the list.
         /// </summary>
-        private bool RemoveFromList(Student s)
+        /// <param name="pickNext">False = select nobody: the next student is the next card scanned on the phone.</param>
+        private bool RemoveFromList(Student s, bool pickNext = true)
         {
             int at = _students.IndexOf(s);
             if (at < 0) return false;
@@ -5197,11 +5226,12 @@ namespace NPIC_CARD_APP
                 RefreshDashboard();
             }
             ApplyFilter();   // drops it from the selection and updates the counts
-            if (next != null) MoveTo(next);
+            if (next != null && pickNext) MoveTo(next);
 
             // The RFID box now belongs to the newly selected student (the change happened while the upload was busy).
             Student current = CurrentStudent();
             _rfidStudentId = current == null ? null : current.StudentId;
+            _rfidScanId = null;
             UpdateRfidPanel();
             return true;
         }

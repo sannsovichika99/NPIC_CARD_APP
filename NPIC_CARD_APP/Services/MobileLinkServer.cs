@@ -80,6 +80,8 @@ namespace NPIC_CARD_APP.Services
         public bool Filtered { get; set; }
         /// <summary>Global Search by Phone Scan is on, and Find Student opens on the PC with this card.</summary>
         public bool Searched { get; set; }
+        /// <summary>Select by phone scan is ticked on the RFID tab, and the PC waits for this student's card on the reader.</summary>
+        public bool Selected { get; set; }
         public string StudentId { get; set; }
         public string NameKh { get; set; }
         public string NameEn { get; set; }
@@ -1013,7 +1015,7 @@ namespace NPIC_CARD_APP.Services
                 Log(req.Device, "Find on the dashboard refused for " + what + ": " + r.Problem, true);
                 throw new HttpError(409, r.Problem);
             }
-            Log(req.Device, (r.Searched ? "Global search: " : r.Filtered ? "Filter by phone scan: " : "Find on the dashboard: ") + what + " → " +
+            Log(req.Device, (r.Selected ? "Select by phone scan: " : r.Searched ? "Global search: " : r.Filtered ? "Filter by phone scan: " : "Find on the dashboard: ") + what + " → " +
                 (r.Found ? (r.StudentId + " " + (r.NameEn ?? "")).Trim() + (r.InList ? "" : " (not in the list shown)") : "no student found"),
                 !r.Found);
 
@@ -1027,6 +1029,7 @@ namespace NPIC_CARD_APP.Services
                 { "inList", r.InList },
                 { "filtered", r.Filtered },
                 { "searched", r.Searched },
+                { "selected", r.Selected },
                 { "studentId", r.StudentId ?? "" },
                 { "nameKh", r.NameKh ?? "" },
                 { "nameEn", r.NameEn ?? "" },

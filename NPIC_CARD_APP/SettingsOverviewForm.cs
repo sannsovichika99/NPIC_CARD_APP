@@ -573,6 +573,8 @@ namespace NPIC_CARD_APP
             // ---- Mobile app ----
             add("Mobile App", "Global search by phone scan", YesNo(s.PhoneScanGlobalSearch), false,
                 "Switch with Settings & Help… → Global Search by Phone Scan (applies right away).", null);
+            add("Mobile App", "Select by phone scan", YesNo(s.PhoneScanRfid), false,
+                "Tick on the main window: Print setup → RFID (applies right away).", null);
 
             // ---- Web API ----
             const string api = "Web API";

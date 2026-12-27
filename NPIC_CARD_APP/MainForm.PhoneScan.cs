@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Forms;
 using NPIC_CARD_APP.Models;
 using NPIC_CARD_APP.Services;
@@ -164,7 +165,9 @@ namespace NPIC_CARD_APP
         {
             if (on && _dataFilter.ByScan) SetFilterByScan(false);
             _settings.PhoneScanGlobalSearch = on;
+            if (on) _settings.PhoneScanRfid = false;   // a scan does one thing
             SaveSettings(false);
+            UpdateRfidPanel();
             SetStatus(Lang.T(on ? "Global search by phone scan is on: scanned cards open Find Student."
                                 : "Global search by phone scan is off: scanned cards open the Student Dashboard."));
         }
@@ -220,6 +223,107 @@ namespace NPIC_CARD_APP
                 Activate();
                 ShowQuickSearch(null, form => form.ShowScanned(query, student));
             }));
+        }
+
+        // ===================== Select by phone scan (Print setup › RFID) =====================
+        private string _rfidScanId;   // NPIC-ID selected by the last phone scan, waiting for its card on the reader; null = none
+
+        /// <summary>
+        /// The tick on the RFID tab: a card scanned in the phone app (Check card or Find on PC) selects its student and puts the
+        /// cursor in the RFID box, so the same card tapped on the USB reader is saved for that student (<see cref="UploadRfid"/>).
+        /// It takes the place of "Filter by phone scan" and Global Search by Phone Scan, which are turned off. Saved at once.
+        /// </summary>
+        private void SetPhoneScanRfid(bool on)
+        {
+            if (on && _dataFilter.ByScan) SetFilterByScan(false);
+            _settings.PhoneScanRfid = on;
+            if (on) _settings.PhoneScanGlobalSearch = false;
+            SaveSettings(false);
+            UpdateRfidPanel();
+            SetStatus(!on ? Lang.T("Select by phone scan is off: scanned cards open the Student Dashboard.")
+                    : _mobile != null && _mobile.Running ? Lang.T("Scan a card on the phone, then tap it on the RFID reader to save it.")
+                    : Lang.T("○ The phone link is off. Open Mobile App… and press Start."));
+            if (on) _txtRfid.Focus();
+        }
+
+        private void UpdateRfidScanTick()
+        {
+            if (_chkRfidScan != null) _chkRfidScan.Checked = _settings.PhoneScanRfid;
+        }
+
+        /// <summary>The student was selected by a phone scan and is still the one selected.</summary>
+        private bool IsRfidScan(Student s)
+        {
+            return _rfidScanId != null && string.Equals(_rfidScanId, s.StudentId, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Why a scan cannot select a student now, or null.</summary>
+        private string RfidScanProblem()
+        {
+            if (!Session.Can(Permission.RfidTab)) return "The user signed in to Card Studio on the PC may not use the RFID tab.";
+            string problem = MobilePrintProblem();
+            if (problem != null) return problem;
+            if (_rfidBusy) return "Card Studio is saving an RFID card. Scan the card again in a moment.";
+            // It may stay open for the other scans, but the reader types into the window in front.
+            if (Application.OpenForms.OfType<MobileLinkForm>().Any(f => f.Visible))
+                return "Close the Mobile App page on the PC, then scan the card again.";
+            return null;
+        }
+
+        /// <summary>Find on PC with the tick on (UI thread).</summary>
+        private PcFindResult SelectPhoneScanForRfid(string code, bool nfc, string device)
+        {
+            string problem = RfidScanProblem();
+            if (problem != null) return new PcFindResult { Problem = problem };
+            CardCheck card = CheckScannedCard(code, nfc);
+            if (card == null) return new PcFindResult { Problem = CardFilesProblem };
+            return SelectCardForRfid(card, code, device);
+        }
+
+        /// <summary>Check card with the tick on (UI thread). The phone shows the verdict by itself, so a problem is told here.</summary>
+        private void SelectCheckedCardForRfid(CardCheck card)
+        {
+            string problem = RfidScanProblem();
+            if (problem == null)
+            {
+                SelectCardForRfid(card, card.Code, card.Phone);
+                return;
+            }
+            System.Media.SystemSounds.Beep.Play();
+            SetStatus(Lang.T(problem));
+        }
+
+        /// <summary>
+        /// Shows the student of the card on the card page, with the RFID tab open and the cursor in its box. A card that names no
+        /// student of the list selects nobody, so the card tapped next is never saved for the student of an earlier scan.
+        /// </summary>
+        private PcFindResult SelectCardForRfid(CardCheck card, string code, string device)
+        {
+            string phone = string.IsNullOrWhiteSpace(device) ? Lang.T("the phone") : device.Trim();
+            PcFindResult result = ScannedCardResult(card, code);
+            result.InList = result.Selected = result.Message == null;
+
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            if (CurrentView != MainView.Cards) _viewTabs.SelectedIndex = (int)MainView.Cards;
+            _setupTabs.SelectedIndex = RfidSetupTab;
+            if (result.Selected)
+            {
+                SelectStudentById(card.Student.StudentId);
+                _rfidScanId = card.Student.StudentId;
+                result.Message = Lang.F("{0} is selected: tap the card on the RFID reader", Who(card));
+                ShowRfidResult(result.Message, Accent);
+            }
+            else
+            {
+                System.Media.SystemSounds.Beep.Play();
+                SelectStudent(null);
+                ShowRfidResult(result.Message, Danger);
+            }
+            SetStatus(Lang.F("Card scanned on {0}: {1}", phone, result.Message));
+            _txtRfid.Clear();   // the same student scanned again: a number left there is not of this tap
+            Activate();
+            _txtRfid.Focus();
+            return result;
         }
     }
 }

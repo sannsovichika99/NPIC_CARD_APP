@@ -26,7 +26,8 @@ const CARD_CODES: BarcodeType[] = ['qr', 'code128', 'code39'];
  * Find on PC: scan the card QR code, hold the RFID card to the phone (NFC) or type an NPIC-ID, and Card Studio shows
  * the Student Dashboard on the PC with that student found, as if the card was tapped on the PC's USB reader. With "Filter by
  * phone scan" ticked in the PC's SQL Data Filter, the whole of Card Studio shows only that student instead. With Global
- * Search by Phone Scan on (Settings & Help on the PC), a card scanned in either mode opens Find Student there.
+ * Search by Phone Scan on (Settings & Help on the PC), a card scanned in either mode opens Find Student there. With Select by
+ * phone scan ticked on the PC's RFID tab, it selects the student there, ready for the card on the USB reader.
  * Auto scan: the camera and NFC go on while a result is shown, and a changed card is scanned without a tap.
  */
 export default function CheckCardScreen() {
@@ -346,6 +347,8 @@ function FoundView({ result }: { result: PcFindResult }) {
   const tr = useT();
   const title = !result.found
     ? tr.scan.notFoundOnPc
+    : result.selected
+      ? tr.scan.selectedOnPc
     : result.filtered
       ? tr.scan.filteredOnPc
       : result.searched

@@ -250,6 +250,7 @@ namespace NPIC_CARD_APP
         {
             return OnUi(() =>
             {
+                if (_settings.PhoneScanRfid) return SelectPhoneScanForRfid(code, nfc, device);   // MainForm.PhoneScan.cs
                 if (_settings.PhoneScanGlobalSearch) return SearchPhoneScan(code, nfc, device);   // MainForm.PhoneScan.cs
                 if (_dataFilter.ByScan && _loaded.Count > 0) return FilterByPhoneScan(code, nfc, device);   // MainForm.PhoneScan.cs
                 if (!Session.Can(Permission.StudentDashboard))
@@ -278,7 +279,8 @@ namespace NPIC_CARD_APP
                 if (CheckShown) _checkView.Add(check);   // else it is read from the file when the view opens
                 SetStatus(Lang.F("Card checked on {0}: {1}", check.Phone, Lang.T(CardCheck.Title(check.Result))) +
                           (string.IsNullOrEmpty(check.StudentId) ? "" : "  ·  " + (check.StudentId + " " + check.NameEn).Trim()));
-                if (_settings.PhoneScanGlobalSearch) SearchCheckedCard(check);   // MainForm.PhoneScan.cs
+                if (_settings.PhoneScanRfid) SelectCheckedCardForRfid(check);   // MainForm.PhoneScan.cs
+                else if (_settings.PhoneScanGlobalSearch) SearchCheckedCard(check);   // MainForm.PhoneScan.cs
             }));
         }
 

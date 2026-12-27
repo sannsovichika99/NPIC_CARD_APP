@@ -173,6 +173,8 @@ namespace NPIC_CARD_APP
             A("Global search by phone scan", "ស្វែងរកទូទាំងកម្មវិធីដោយស្កេនទូរស័ព្ទ");
             A("Switch with Settings & Help… → Global Search by Phone Scan (applies right away).",
                 "ប្ដូរនៅ ការកំណត់ និងជំនួយ… → ស្វែងរកទូទាំងកម្មវិធីដោយស្កេនទូរស័ព្ទ (មានប្រសិទ្ធភាពភ្លាមៗ)។");
+            A("Tick on the main window: Print setup → RFID (applies right away).",
+                "ធីកលើផ្ទាំងមេ៖ ការកំណត់បោះពុម្ព → RFID (មានប្រសិទ្ធភាពភ្លាមៗ)។");
             A("Auto load data on start", "ផ្ទុកទិន្នន័យដោយស្វ័យប្រវត្តិពេលបើក");
             A("Switch with Settings & Help… → Auto Load Data on Start. When on, the list loaded last is loaded again " +
               "when the app starts.",

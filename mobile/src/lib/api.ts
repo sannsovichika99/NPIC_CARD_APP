@@ -79,6 +79,8 @@ export type PcFindResult = {
   filtered?: boolean;
   /** Global Search by Phone Scan is on: Find Student opens on the PC with this card. Missing on an older PC. */
   searched?: boolean;
+  /** Select by phone scan is ticked on the PC's RFID tab: it waits for this student's card on the reader. Missing on an older PC. */
+  selected?: boolean;
   studentId: string;
   nameKh: string;
   nameEn: string;
