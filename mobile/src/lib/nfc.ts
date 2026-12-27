@@ -87,9 +87,10 @@ export async function stopNfc() {
 
 /**
  * NFC for one screen. On Android, while `listening` is true, every card held to the phone is reported to `onUid`
- * (one card per wait: set `listening` false while its result is shown). iPhone needs a tap on a button: call `readOnce`.
+ * (one card per wait: set `listening` false while it is looked up). When `onUid` returns false the card was not taken (e.g.
+ * the one already shown, still at the phone) and the wait goes on. iPhone needs a tap on a button: call `readOnce`.
  */
-export function useNfcCardReader(listening: boolean, alertMessage: string, onUid: (uid: string) => void) {
+export function useNfcCardReader(listening: boolean, alertMessage: string, onUid: (uid: string) => boolean) {
   const [state, setState] = useState<NfcState>('checking');
   const handler = useRef(onUid);
   useEffect(() => {
@@ -108,13 +109,13 @@ export function useNfcCardReader(listening: boolean, alertMessage: string, onUid
     let stopped = false;
     void (async () => {
       while (!stopped) {
+        let wait = 400;
         try {
           const uid = await readCardUid(alertMessage);
           if (stopped) return;
-          if (uid) {
-            handler.current(uid);
-            return; // the caller stops listening while the result is shown, then starts again
-          }
+          // Taken: the caller stops listening while the card is looked up, then starts again.
+          if (uid && handler.current(uid)) return;
+          if (uid) wait = 1000; // the same card is still there: Android may beep at every read
         } catch {
           if (stopped) return;
           // NFC turned off, or the card was pulled away too fast: check again, then wait a little before retrying.
@@ -124,7 +125,7 @@ export function useNfcCardReader(listening: boolean, alertMessage: string, onUid
             return;
           }
         }
-        await new Promise((r) => setTimeout(r, 400));
+        await new Promise((r) => setTimeout(r, wait));
       }
     })();
     return () => {

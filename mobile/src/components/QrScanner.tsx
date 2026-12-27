@@ -5,6 +5,7 @@ import { useRef } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { Button, EmptyState } from './ui';
+import { isNewScan, SeenCodes } from '@/lib/card-scan';
 import { useT } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 
@@ -12,17 +13,21 @@ const QR_ONLY: BarcodeType[] = ['qr'];
 
 /**
  * Camera that reads QR codes (or the `barcodeTypes` given, e.g. an NPIC-ID printed as a Code 128 barcode). `onScan` gets
- * each code once; while `paused` (e.g. a result is shown) nothing new is reported, so one card is not looked up ten times.
+ * each code once; while `paused` (e.g. a card is looked up) nothing new is reported, so one card is not looked up ten times.
+ * With `isCurrent`, the camera goes on while a result is shown and reports the next card, not the one shown.
  */
 export function QrScanner({
   onScan,
   paused,
+  isCurrent,
   hint,
   barcodeTypes = QR_ONLY,
   bottomInset = 0,
 }: {
   onScan: (data: string) => void;
   paused?: boolean;
+  /** Given while a card is looked up or its result is shown: whether a code belongs to that card. */
+  isCurrent?: (data: string) => boolean;
   hint: string;
   barcodeTypes?: BarcodeType[];
   /** Height covered by a panel over the bottom of the camera: the frame is centered in what is left. */
@@ -31,7 +36,7 @@ export function QrScanner({
   const t = useTheme();
   const tr = useT();
   const [permission, requestPermission] = useCameraPermissions();
-  const last = useRef<{ data: string; at: number }>({ data: '', at: 0 });
+  const seen = useRef<SeenCodes>(new Map());
 
   if (!permission) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
 
@@ -55,11 +60,7 @@ export function QrScanner({
   }
 
   function handle(result: BarcodeScanningResult) {
-    if (paused || !result.data) return;
-    const now = Date.now();
-    // The same code stays in view for many frames: report it again only after 3 s.
-    if (result.data === last.current.data && now - last.current.at < 3000) return;
-    last.current = { data: result.data, at: now };
+    if (!result.data || !isNewScan(seen.current, result.data, Date.now(), { paused, isCurrent })) return;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     onScan(result.data);
   }
@@ -70,7 +71,7 @@ export function QrScanner({
         style={StyleSheet.absoluteFill}
         facing="back"
         barcodeScannerSettings={{ barcodeTypes }}
-        onBarcodeScanned={paused ? undefined : handle}
+        onBarcodeScanned={paused && !isCurrent ? undefined : handle}
       />
       <View pointerEvents="none" style={[styles.overlay, { paddingBottom: bottomInset }]}>
         <View style={[styles.frame, { opacity: paused ? 0.35 : 1 }]}>

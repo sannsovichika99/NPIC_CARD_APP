@@ -2,13 +2,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { BarcodeType } from 'expo-camera';
 import { router, useIsFocused } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { BrandBar, LightStatusBar, Segmented, SettingsButton, useBottomSpace } from '@/components/layout';
 import { QrScanner } from '@/components/QrScanner';
 import { Text, TextInput } from '@/components/Text';
 import { Badge, Button, StudentPhoto } from '@/components/ui';
 import { api, ApiError, CardStatus, LookupResult, PcFindResult } from '@/lib/api';
+import { isSameCard } from '@/lib/card-scan';
 import { usePairing } from '@/lib/connection';
 import { useT } from '@/lib/i18n';
 import { useNfcCardReader } from '@/lib/nfc';
@@ -26,6 +27,7 @@ const CARD_CODES: BarcodeType[] = ['qr', 'code128', 'code39'];
  * the Student Dashboard on the PC with that student found, as if the card was tapped on the PC's USB reader. With "Filter by
  * phone scan" ticked in the PC's SQL Data Filter, the whole of Card Studio shows only that student instead. With Global
  * Search by Phone Scan on (Settings & Help on the PC), a card scanned in either mode opens Find Student there.
+ * Auto scan: the camera and NFC go on while a result is shown, and a changed card is scanned without a tap.
  */
 export default function CheckCardScreen() {
   const t = useTheme();
@@ -40,15 +42,27 @@ export default function CheckCardScreen() {
   const [found, setFound] = useState<PcFindResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
+  const [current, setCurrent] = useState(''); // the code looked up last: its result (or error) is shown
+  const working = useRef(false); // at once, unlike busy: a QR code and an NFC chip can be read in the same moment
 
   const showing = busy || !!result || !!found || !!error;
 
-  const nfc = useNfcCardReader(focused && !showing, tr.scan.nfcAlert, (uid) =>
-    mode === 'find' ? findOnPc(uid, 'nfc') : lookup(uid, 'nfc'),
-  );
+  const nfc = useNfcCardReader(focused && !busy, tr.scan.nfcAlert, (uid) => {
+    if (working.current || (showing && uid === current)) return false; // the card shown is still at the phone
+    void (mode === 'find' ? findOnPc(uid, 'nfc') : lookup(uid, 'nfc'));
+    return true;
+  });
+
+  /** A code of the card being looked up or shown, so it is not scanned again. */
+  function isCurrentCard(code: string) {
+    const id = result?.student?.studentId ?? result?.oldCard?.studentId ?? result?.history?.studentId ?? found?.studentId;
+    return isSameCard(code, current, id);
+  }
 
   async function lookup(code: string, kind: 'qr' | 'nfc' | 'typed') {
-    if (!code.trim()) return;
+    if (!code.trim() || working.current) return;
+    working.current = true;
+    setCurrent(code.trim());
     setBusy(true);
     setError(null);
     try {
@@ -61,12 +75,15 @@ export default function CheckCardScreen() {
       setResult(null);
       setError((e as ApiError).message);
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }
 
   async function findOnPc(code: string, kind: 'qr' | 'nfc' | 'typed') {
-    if (!code.trim()) return;
+    if (!code.trim() || working.current) return;
+    working.current = true;
+    setCurrent(code.trim());
     setBusy(true);
     setError(null);
     try {
@@ -79,6 +96,7 @@ export default function CheckCardScreen() {
       setError(err.status === 404 ? tr.scan.updatePc : err.message);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }
@@ -126,8 +144,9 @@ export default function CheckCardScreen() {
           <QrScanner
             key={mode}
             onScan={(code) => submit(code, true)}
-            paused={showing}
-            hint={mode === 'find' ? tr.scan.findHint : tr.scan.hint}
+            paused={busy}
+            isCurrent={showing ? isCurrentCard : undefined}
+            hint={showing ? tr.scan.nextHint : mode === 'find' ? tr.scan.findHint : tr.scan.hint}
             barcodeTypes={CARD_CODES}
             bottomInset={panelHeight}
           />
@@ -136,7 +155,7 @@ export default function CheckCardScreen() {
         )}
 
         <View
-          onLayout={(e) => !showing && setPanelHeight(e.nativeEvent.layout.height)}
+          onLayout={(e) => !busy && setPanelHeight(e.nativeEvent.layout.height)}
           style={[styles.panel, { backgroundColor: t.surface }]}>
           <ScrollView
             keyboardShouldPersistTaps="handled"
