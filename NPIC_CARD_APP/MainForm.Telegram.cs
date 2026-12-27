@@ -17,7 +17,7 @@ namespace NPIC_CARD_APP
     public partial class MainForm
     {
         private TelegramReaderService _telegram;
-        private ToolStripMenuItem _miTelegramConnect;
+        private ToolStripMenuItem _miTelegramConnect, _miStudentMessages, _miStudentPhotos;
 
         private TelegramReaderService Telegram
         {
@@ -28,7 +28,12 @@ namespace NPIC_CARD_APP
                 _telegram.ErrorOccurred += OnTelegramError;
                 _telegram.FindStudent = FindStudentForTelegram;
                 _telegram.MatchStudent = MatchStudentForTelegram;
+                _telegram.LookUpStudents = LookUpStudentsForTelegram;
+                _telegram.RenderCard = RenderCardForTelegram;
+                _telegram.RenderVideo = RenderVideoForTelegram;
                 _telegram.CorrectionReceived += OnTelegramCorrection;
+                _telegram.StudentMessageReceived += OnStudentMessage;
+                _telegram.StudentPhotoReceived += OnStudentPhoto;
                 return _telegram;
             }
         }
@@ -60,6 +65,11 @@ namespace NPIC_CARD_APP
             AddCommand(telegram, "Copy /update Form for Students", Theme.IcoCopy, CopyCorrectionForm, null,
                 "Copy the instructions and the /update form, to post in your Telegram group: students fill in what is wrong " +
                 "and send it to the bot");
+            telegram.DropDownItems.Add(new ToolStripSeparator());
+            _miStudentMessages = AddCommand(telegram, "Student Messages…", Theme.IcoMessage, () => ShowStudentMessages(null), null,
+                "Read what students wrote to you with /message in a private chat with the bot, and answer them");
+            _miStudentPhotos = AddCommand(telegram, "Student Photos…", Theme.IcoPhoto, () => ShowStudentPhotos(null), null,
+                "Check the photos students sent to the bot with /photo, and put them on their cards or reject them");
             telegram.DropDownOpening += (s, e) => UpdateTelegramMenu();
             return telegram;
         }
@@ -69,6 +79,9 @@ namespace NPIC_CARD_APP
             if (_miTelegramConnect == null) return;
             bool active = _telegram != null && _telegram.IsActive;
             _miTelegramConnect.Text = Lang.T(active ? "Disconnect" : "Connect");
+            int unread = UnreadStudentMessages(), photos = WaitingStudentPhotos();
+            SetMenuBadge(_miStudentMessages, unread == 0 ? null : unread.ToString("N0"));
+            SetMenuBadge(_miStudentPhotos, photos == 0 ? null : photos.ToString("N0"));
         }
 
         /// <summary>Telegram → Group Message Reader (Ctrl+Shift+Y): the reader in the main window; again, back to the cards.</summary>
@@ -131,6 +144,7 @@ namespace NPIC_CARD_APP
             if (!_settings.TelegramReaderEnabled) return;
             string token = _settings.TelegramBotToken;
             if (string.IsNullOrEmpty(token)) return;   // settings from another PC / Windows user: type the token again
+            ShowWaitingFromStudents();
             try
             {
                 await Telegram.StartAsync(token);
@@ -143,8 +157,13 @@ namespace NPIC_CARD_APP
             if (_telegram == null) return;
             _telegram.ErrorOccurred -= OnTelegramError;
             _telegram.CorrectionReceived -= OnTelegramCorrection;
+            _telegram.StudentMessageReceived -= OnStudentMessage;
+            _telegram.StudentPhotoReceived -= OnStudentPhoto;
             _telegram.FindStudent = null;
             _telegram.MatchStudent = null;
+            _telegram.LookUpStudents = null;
+            _telegram.RenderCard = null;
+            _telegram.RenderVideo = null;
             _telegram.Dispose();
         }
 
@@ -182,6 +201,86 @@ namespace NPIC_CARD_APP
             return StudentCorrectionTextReader.Match(c, students, TelegramNameFinder.ParseMarkers(_settings.TelegramNameMarkers));
         }
 
+        // ===================== Student information and card (/check) =====================
+
+        /// <summary>
+        /// The students of the loaded list with this NPIC-ID, phone or name, for /check; null when no list is loaded. Runs on
+        /// the reader's background thread, on a copy of the list.
+        /// </summary>
+        private System.Collections.Generic.IList<Student> LookUpStudentsForTelegram(string query)
+        {
+            Student[] students = _loaded.ToArray();
+            return students.Length == 0 ? null : StudentLookup.Find(students, query);
+        }
+
+        /// <summary>The front of the student's card for /check, in the design in use. Called on the reader's background thread.</summary>
+        private System.Threading.Tasks.Task<byte[]> RenderCardForTelegram(Student s, System.Threading.CancellationToken ct)
+        {
+            // The renderer shares cached fonts and pictures, so it is only ever used from the UI thread.
+            return OnUiAsync(this, () =>
+            {
+                using (System.Drawing.Bitmap bmp = Rendering.CardRenderer.RenderFront(s, _settings))
+                    return MobileLinkServer.ToJpeg(bmp, TelegramReaderService.CheckCardWidth);
+            }, ct);
+        }
+
+        /// <summary>
+        /// The video of the student's card turning (front and back) for /video, in the design in use. The two sides are drawn
+        /// on the UI thread, as above; the video itself is made on a worker thread, so the window stays usable meanwhile.
+        /// </summary>
+        private async System.Threading.Tasks.Task<TelegramReaderService.CardVideo> RenderVideoForTelegram(Student s, System.Threading.CancellationToken ct)
+        {
+            const int fps = 25, seconds = 6, bitrate = 2500000;   // short: other students wait while the bot makes it
+            using (Rendering.Card3DRenderer card = await OnUiAsync(this, () => new Rendering.Card3DRenderer
+            {
+                Front = Rendering.CardRenderer.RenderFront(s, _settings), Back = Rendering.CardRenderer.RenderBack(_settings)
+            }, ct).ConfigureAwait(false))
+            {
+                card.UpdateGeometry();
+                // HD, standing for a vertical card: large enough to read on a phone, under 2 MB.
+                var size = card.HeightMm > card.WidthMm ? new System.Drawing.Size(720, 1280) : new System.Drawing.Size(1280, 720);
+                string path = Path.Combine(Path.GetTempPath(), "npic-card-" + Guid.NewGuid().ToString("N") + ".mp4");
+                try
+                {
+                    await System.Threading.Tasks.Task.Run(() => card.SaveVideo(path, size, fps, seconds, bitrate, ct), ct).ConfigureAwait(false);
+                    return new TelegramReaderService.CardVideo
+                    {
+                        Mp4 = File.ReadAllBytes(path), Width = size.Width, Height = size.Height, Seconds = seconds
+                    };
+                }
+                finally
+                {
+                    try { File.Delete(path); }   // it shows a student's card: never left behind
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Runs <paramref name="work"/> on the UI thread of <paramref name="ui"/> without blocking the caller. The task is
+        /// cancelled with <paramref name="ct"/> even while the UI thread is busy: closing the window waits there for the
+        /// Telegram reader to stop, so the reader must never wait for the UI thread (<see cref="OnUi{T}"/> would).
+        /// </summary>
+        private static System.Threading.Tasks.Task<T> OnUiAsync<T>(Control ui, Func<T> work, System.Threading.CancellationToken ct)
+        {
+            var done = new System.Threading.Tasks.TaskCompletionSource<T>(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+            System.Threading.CancellationTokenRegistration stop = ct.Register(() => done.TrySetCanceled());
+            done.Task.ContinueWith(t => stop.Dispose(), System.Threading.Tasks.TaskScheduler.Default);
+            try
+            {
+                if (ui.IsDisposed || !ui.IsHandleCreated) throw new InvalidOperationException("Card Studio is closing.");
+                ui.BeginInvoke((Action)(() =>
+                {
+                    if (done.Task.IsCompleted) return;   // stopped meanwhile
+                    try { done.TrySetResult(work()); }
+                    catch (Exception ex) { done.TrySetException(ex); }
+                }));
+            }
+            catch (InvalidOperationException ex) { done.TrySetException(ex); }   // the window is closing
+            return done.Task;
+        }
+
         private void OnTelegramCorrection(StudentCorrection c, string excelProblem)   // background thread
         {
             if (IsDisposed || !IsHandleCreated) return;
@@ -211,7 +310,7 @@ namespace NPIC_CARD_APP
             Action review = () => ShowStudentCorrections(c.Key);
             _notices.Add(c.StudentFound ? NoticeKind.Info : NoticeKind.Warning, title, who + "\n" + body, review);
             _bell.Ring();
-            TelegramCorrectionToast.Show(this, title, who + "\n" + body, review);
+            TelegramCorrectionToast.Show(this, title, who + "\n" + body, Lang.T("Click to check it and update the student"), review);
             FlashTaskbar();
 
             if (excelProblem != null)
@@ -378,6 +477,151 @@ namespace NPIC_CARD_APP
                 AppDialog.Show(this, Lang.T("The clipboard is busy. Try again."), Lang.T("Student Corrections"),
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
+        }
+
+        // ===================== Messages to the staff (/message) =====================
+
+        private TelegramMessagesForm _messagesForm;
+
+        private void OnStudentMessage(StudentChatMessage m)   // background thread
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            try { BeginInvoke((Action)(() => ShowStudentMessageAlert(m))); }
+            catch (InvalidOperationException) { }   // the window is closing
+        }
+
+        /// <summary>
+        /// A student wrote with /message: status line, the bell, a corner alert, and the taskbar button flashes. Only for a
+        /// user who may read it, and not for a changed message or while Student Messages… is in front (it shows it).
+        /// </summary>
+        private void ShowStudentMessageAlert(StudentChatMessage m)
+        {
+            if (!Session.Can(Permission.Telegram)) return;   // private: the next user who may read it is told at start-up
+            if (_messagesForm != null && !_messagesForm.IsDisposed) _messagesForm.MessageArrived();
+            if (m.Edited || (_messagesForm != null && ActiveForm == _messagesForm)) return;
+
+            string who = TelegramMessagesForm.NameOf(m);
+            SetStatus(Lang.F("Message on Telegram from {0}", who));
+            AlertFromStudent(Lang.T("Message from a student"), who + "\n" + m.Text, Lang.T("Click to read it and answer"),
+                () => ShowStudentMessages(m.ChatId));
+        }
+
+        /// <summary>The bell, the corner alert (a click opens it) and the taskbar button, for what a student sent.</summary>
+        private void AlertFromStudent(string title, string body, string hint, Action open)
+        {
+            _notices.Add(NoticeKind.Info, title, body, open);
+            _bell.Ring();
+            TelegramCorrectionToast.Show(this, title, body, hint, open);
+            FlashTaskbar();
+        }
+
+        /// <summary>At start-up: the messages nobody has read and the photos nobody has checked yet, on the bell.</summary>
+        private void ShowWaitingFromStudents()
+        {
+            if (!Session.Can(Permission.Telegram)) return;
+            int unread = UnreadStudentMessages(), photos = WaitingStudentPhotos();
+            if (unread > 0)
+                _notices.Add(NoticeKind.Info, Lang.T("Student Messages"), Lang.F("Unread messages from students: {0}", unread.ToString("N0")),
+                    () => ShowStudentMessages(null));
+            if (photos > 0)
+                _notices.Add(NoticeKind.Info, Lang.T("Student Photos"), Lang.F("Photos from students to check: {0}", photos.ToString("N0")),
+                    () => ShowStudentPhotos(null));
+        }
+
+        private int UnreadStudentMessages()
+        {
+            try { return Telegram.Messages.UnreadCount; }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return 0; }   // the page says why
+        }
+
+        /// <summary>Telegram → Student Messages…, the alert and its notification: read the students' messages and answer them.</summary>
+        private void ShowStudentMessages(long? chatId)
+        {
+            if (!Allow(Permission.Telegram)) return;   // MainForm.Roles.cs
+            if (_messagesForm != null && !_messagesForm.IsDisposed)
+            {
+                _messagesForm.ShowChat(chatId);
+                _messagesForm.Activate();
+                return;
+            }
+            using (var form = new TelegramMessagesForm(Telegram, _settings, chatId))
+            {
+                _messagesForm = form;
+                try { form.ShowDialog(this); }
+                finally { _messagesForm = null; }
+            }
+        }
+
+        // ===================== Photos from students (/photo) =====================
+
+        private TelegramPhotosForm _photosForm;
+
+        private void OnStudentPhoto(StudentPhotoRequest p)   // background thread
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            try
+            {
+                BeginInvoke((Action)(() =>
+                {
+                    if (!Session.Can(Permission.Telegram)) return;   // the next user who may check it is told at start-up
+                    if (_photosForm != null && !_photosForm.IsDisposed) _photosForm.PhotoArrived();
+                    SetStatus(Lang.F("New photo on Telegram for {0}", p.StudentId));
+                    if (_photosForm != null && ActiveForm == _photosForm) return;   // it shows in the list there
+                    AlertFromStudent(Lang.T("Photo from a student"), p.StudentId + "  " + p.StudentName + "\n" + p.SenderDisplay,
+                        Lang.T("Click to check it"), () => ShowStudentPhotos(p.Key));
+                }));
+            }
+            catch (InvalidOperationException) { }   // the window is closing
+        }
+
+        private int WaitingStudentPhotos()
+        {
+            try { return Telegram.Photos.PendingCount; }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return 0; }   // the page says why
+        }
+
+        /// <summary>Telegram → Student Photos…, the alert and its notification: check the photos, use or reject them.</summary>
+        private void ShowStudentPhotos(string key)
+        {
+            if (!Allow(Permission.Telegram)) return;   // MainForm.Roles.cs
+            if (_photosForm != null && !_photosForm.IsDisposed)
+            {
+                _photosForm.ShowPhoto(key);
+                _photosForm.Activate();
+                return;
+            }
+            using (var form = new TelegramPhotosForm(Telegram, _settings, ApplyStudentPhotoAsync, key))
+            {
+                _photosForm = form;
+                try { form.ShowDialog(this); }
+                finally { _photosForm = null; }
+            }
+        }
+
+        /// <summary>
+        /// Use This Photo of Student Photos…: saved as Upload Photos saves one (the old photo goes to _replaced, clothes are
+        /// added when that is turned on). No question before replacing: the page shows both photos.
+        /// </summary>
+        private async System.Threading.Tasks.Task<string> ApplyStudentPhotoAsync(string studentId, string file)
+        {
+            if (!Allow(Permission.EditPhotos)) return null;   // MainForm.Roles.cs
+            Student s = _loaded.FirstOrDefault(x => x != null
+                && string.Equals((x.StudentId ?? "").Trim(), (studentId ?? "").Trim(), StringComparison.OrdinalIgnoreCase));
+            if (s == null)
+                throw new InvalidOperationException(Lang.F("{0} is not in the loaded student list. Load the list the student is in, then try again.", studentId));
+            string id, folder;
+            if (!PrepareUpload(s, out id, out folder) || !BeginPhotoUpload()) return null;   // MainForm.PhotoUpload.cs
+            try
+            {
+                bool replaced = false;
+                string saved = await System.Threading.Tasks.Task.Run(() => SaveUploadedPhoto(file, folder, id, true, true, out replaced));
+                UpdatePreview();
+                string done = Lang.F("Photo uploaded for {0}: {1}", Describe(s), Path.GetFileName(saved))
+                    + (replaced ? "  " + Lang.F("(old photo kept in {0})", MobileLinkServer.ReplacedFolderName) : "");
+                SetStatus(done);
+                return done;
+            }
+            finally { _photoUploadBusy = false; }
         }
 
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]

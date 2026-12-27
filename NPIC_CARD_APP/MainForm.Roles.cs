@@ -64,6 +64,8 @@ namespace NPIC_CARD_APP
             { "Student Corrections…", Permission.Telegram },
             { "Student Corrections (Excel)", Permission.Telegram },
             { "Copy /update Form for Students", Permission.Telegram },
+            { "Student Messages…", Permission.Telegram },
+            { "Student Photos…", Permission.Telegram },
             // App
             { "Mobile App…", Permission.MobileApp },
             { "Add Member…", Permission.CreateMembers },

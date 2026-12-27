@@ -69,8 +69,8 @@ namespace NPIC_CARD_APP
             A("The Telegram tab: read and search the group messages, find the students named in them, copy names",
                 "ផ្ទាំង Telegram៖ អាន និងស្វែងរកសារក្រុម រកនិស្សិតដែលមានឈ្មោះក្នុងសារ និងចម្លងឈ្មោះ");
             A("Telegram Bot & Corrections", "Telegram Bot និងការកែតម្រូវ");
-            A("Connect the bot, Bot Settings, the messages file, Create Topic, delete messages and Student Corrections",
-                "ភ្ជាប់ Bot ការកំណត់ Bot ឯកសារសារ បង្កើតប្រធានបទ លុបសារ និងការកែតម្រូវព័ត៌មាននិស្សិត");
+            A("Connect the bot, Bot Settings, the messages file, Create Topic, delete messages, Student Corrections, Messages and Photos",
+                "ភ្ជាប់ Bot ការកំណត់ Bot ឯកសារសារ បង្កើតប្រធានបទ លុបសារ ការកែតម្រូវព័ត៌មាននិស្សិត សារ និងរូបថតពីនិស្សិត");
             A("● Disconnected — someone who manages the Telegram bot has to connect it",
                 "● មិនបានភ្ជាប់ — អ្នកដែលគ្រប់គ្រង Telegram Bot ត្រូវភ្ជាប់វា");
             A("Connect the Card Studio phone app", "ភ្ជាប់កម្មវិធីទូរស័ព្ទ Card Studio");

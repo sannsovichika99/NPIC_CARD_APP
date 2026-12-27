@@ -12,10 +12,14 @@ namespace NPIC_CARD_APP.Services
 {
     /// <summary>
     /// /update with buttons, in a private chat with the bot. The menu message has one button per field (NPIC-ID, Khmer
-    /// name, Latin name, gender, date of birth, phone, note), then Send and Cancel. A field button turns the message into
-    /// "type the new value", with ⬅️ Back (and 🗑 Clear once it has a value); gender is two buttons instead. The value the
+    /// name, Latin name, gender, date of birth, phone, note), then Send and Cancel, then /check and /message. A field button turns the
+    /// message into "type the new value", with ⬅️ Back (and 🗑 Clear once it has a value); gender is two buttons instead. The value the
     /// student types is checked (NPIC-ID without spaces, a date of birth that can be read), then the menu comes again under
     /// it with the values so far. Send saves the request exactly like a typed /update form (<see cref="SaveCorrectionAsync"/>).
+    /// <para>
+    /// The NPIC-ID only says who the student is: it is never corrected. Once it is one of the loaded list it is locked (no
+    /// button any more); a mistyped one can be typed again while it is not in the list, or after Cancel.
+    /// </para>
     /// <para>
     /// What a student entered is kept in memory, one per chat, for 24 hours since its last use; a button of an older menu
     /// message only says to send /update again. Everything runs on the reader's poll loop, one update at a time.
@@ -59,6 +63,7 @@ namespace NPIC_CARD_APP.Services
             public long MessageId;          // the bot message that has the buttons now; 0 = none yet
             public string Awaiting;         // key of the field whose value is being typed, or null (menu)
             public bool IdNotFound;         // the NPIC-ID is not in the loaded student list
+            public bool IdLocked;           // it is in the list: the student cannot change it any more
             public DateTime LastUsed;
             public readonly Dictionary<string, string> Values = new Dictionary<string, string>(StringComparer.Ordinal);
         }
@@ -72,10 +77,14 @@ namespace NPIC_CARD_APP.Services
 
         private static class ButtonText
         {
-            public const string Greeting = "សួស្ដី! 👋 Bot នេះទទួលសំណើកែព័ត៌មាននិស្សិតដែលខុស។\n\n";
+            public const string Greeting = "សួស្ដី! 👋 Bot នេះទទួលសំណើកែព័ត៌មាននិស្សិតដែលខុស។\n"
+                + "ដើម្បីមើលព័ត៌មាន និងរូបកាតរបស់អ្នក សូមចុច «" + CheckText.Open + "»។\n"
+                + "ដើម្បីសរសេរទៅអ្នកគ្រប់គ្រង សូមចុច «" + MessageText.Open + "»។\n\n";
             public const string Title = "📝 កែព័ត៌មាននិស្សិត\n\n";
             public const string HowTo = "👉 ចុចលើព័ត៌មានដែលខុស ដើម្បីបញ្ចូលព័ត៌មានត្រឹមត្រូវ។ បំពេញរួច ចុច «✅ ផ្ញើសំណើ»។";
             public const string IdNotFound = "⚠️ រកមិនឃើញអត្តលេខនេះក្នុងបញ្ជីនិស្សិតទេ។ សូមពិនិត្យម្ដងទៀត។";
+            public const string EnterId = "🪪 បញ្ចូលអត្តលេខ (NPIC-ID)";
+            public const string IdLocked = "🔒 អត្តលេខ (NPIC-ID) មិនអាចកែបានទេ។ បើវាយអត្តលេខខុស សូមចុច «❌ បោះបង់» រួចចាប់ផ្ដើមម្ដងទៀត។";
             public const string Entered = "បានបញ្ចូល: ";
             public const string BackHint = "ចុច «⬅️ ត្រឡប់ក្រោយ» ដើម្បីត្រឡប់ទៅបញ្ជីវិញ។";
             public const string Back = "⬅️ ត្រឡប់ក្រោយ";
@@ -121,10 +130,21 @@ namespace NPIC_CARD_APP.Services
             else if (s.MessageId != 0)
                 await RemoveKeyboardAsync(token, chatId, s.MessageId, ct).ConfigureAwait(false);   // one message has the buttons
 
+            EndCheck(chatId);
+            EndMessage(chatId);
             s.LastUsed = DateTime.Now;
             s.Awaiting = null;
             s.MessageId = 0;
-            if (!string.IsNullOrWhiteSpace(presetId)) SetValue(s, FieldOf(KeyId), presetId.Trim());   // a wrong one is just not kept
+            if (!string.IsNullOrWhiteSpace(presetId))
+            {
+                string current;
+                if (s.Values.TryGetValue(KeyId, out current) && !string.Equals(current, presetId.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    s.Values.Clear();   // another student: what was entered is not about them
+                    s.IdLocked = s.IdNotFound = false;
+                }
+                SetValue(s, FieldOf(KeyId), presetId.Trim());   // a wrong one is just not kept
+            }
             await ShowAsync(token, s, (greet ? ButtonText.Greeting : "") + MenuText(s), MenuMarkup(s), ct).ConfigureAwait(false);
         }
 
@@ -181,6 +201,8 @@ namespace NPIC_CARD_APP.Services
                 return true;
             }
 
+            EndCheck(chatId.Value);
+            EndMessage(chatId.Value);
             string action = data.Substring(ButtonPrefix.Length);
             if (action == "new")   // after Send or Cancel: a new menu
             {
@@ -199,6 +221,12 @@ namespace NPIC_CARD_APP.Services
                 return true;
             }
             s.LastUsed = DateTime.Now;
+
+            if (s.IdLocked && (action == "f:" + KeyId || action == "x:" + KeyId))
+            {
+                await AnswerButtonAsync(token, buttonId, ButtonText.IdLocked, true, ct).ConfigureAwait(false);
+                return true;
+            }
 
             ButtonField f;
             if (action.StartsWith("f:", StringComparison.Ordinal) && (f = FieldOf(action.Substring(2))) != null)
@@ -313,6 +341,7 @@ namespace NPIC_CARD_APP.Services
 
             if (f.Key == KeyId)
             {
+                if (s.IdLocked) return null;   // stays as it is
                 if (value.IndexOf(' ') >= 0) return ButtonText.IdHasSpace;
                 value = value.ToUpperInvariant();
                 s.IdNotFound = false;
@@ -322,7 +351,8 @@ namespace NPIC_CARD_APP.Services
                     try
                     {
                         bool listLoaded;
-                        s.IdNotFound = find(value, out listLoaded) == null && listLoaded;
+                        s.IdLocked = find(value, out listLoaded) != null;
+                        s.IdNotFound = !s.IdLocked && listLoaded;
                     }
                     catch (Exception ex) { System.Diagnostics.Debug.WriteLine("FindStudent: " + ex.Message); }
                 }
@@ -374,6 +404,14 @@ namespace NPIC_CARD_APP.Services
             return arg.Length == 0 || arg.IndexOfAny(new[] { ' ', '\t' }) >= 0 ? null : arg;
         }
 
+        /// <summary>"SOK SAN" of "/check SOK SAN" (all of the message after the command), or "".</summary>
+        private static string TextAfterCommand(string text)
+        {
+            string t = (text ?? "").Trim();
+            int space = t.IndexOfAny(new[] { ' ', '\t', '\r', '\n' });
+            return space < 0 ? "" : t.Substring(space + 1).Trim();
+        }
+
         // ===================== Texts and keyboards =====================
 
         private static string MenuText(ButtonSession s)
@@ -383,27 +421,31 @@ namespace NPIC_CARD_APP.Services
             {
                 string v;
                 bool has = s.Values.TryGetValue(f.Key, out v);
-                sb.Append(has ? "✔️ " : "▫️ ").Append(f.Label).Append(": ").Append(has ? v : "—").Append('\n');
+                sb.Append(f.Key == KeyId && s.IdLocked ? "🔒 " : has ? "✔️ " : "▫️ ").Append(f.Label).Append(": ").Append(has ? v : "—").Append('\n');
             }
             if (s.IdNotFound) sb.Append('\n').Append(ButtonText.IdNotFound).Append('\n');
             return sb.Append('\n').Append(ButtonText.HowTo).ToString();
         }
 
-        /// <summary>NPIC-ID alone on the first row, the other fields two by two, then Send and Cancel.</summary>
+        /// <summary>NPIC-ID alone on the first row (until it is locked), the other fields two by two, then Send and Cancel, then /check and /message.</summary>
         private static string MenuMarkup(ButtonSession s)
         {
-            var rows = new List<object> { Row(FieldButton(s, ButtonFields[0])) };
+            var rows = new List<object>();
+            if (!s.IdLocked) rows.Add(Row(FieldButton(s, ButtonFields[0])));
             for (int i = 1; i < ButtonFields.Length; i += 2)
                 rows.Add(i + 1 < ButtonFields.Length
                     ? Row(FieldButton(s, ButtonFields[i]), FieldButton(s, ButtonFields[i + 1]))
                     : Row(FieldButton(s, ButtonFields[i])));
             rows.Add(Row(Button(ButtonText.Send, "send"), Button(ButtonText.Cancel, "cancel")));
+            rows.Add(Row(RawButton(CheckText.Open, CheckNew)));
+            rows.Add(Row(RawButton(MessageText.Open, MessageNew)));
             return Markup(rows.ToArray());
         }
 
         private static Dictionary<string, object> FieldButton(ButtonSession s, ButtonField f)
         {
-            return Button((s.Values.ContainsKey(f.Key) ? "✔️ " : "✏️ ") + f.Label, "f:" + f.Key);
+            bool has = s.Values.ContainsKey(f.Key);
+            return Button(f.Key == KeyId && !has ? ButtonText.EnterId : (has ? "✔️ " : "✏️ ") + f.Label, "f:" + f.Key);
         }
 
         private static string PromptText(ButtonSession s, ButtonField f)
@@ -429,11 +471,17 @@ namespace NPIC_CARD_APP.Services
         /// <summary>The button in a group's answer that opens the /update buttons in a private chat with the bot (null without its @username).</summary>
         private string OpenBotMarkup()
         {
+            return OpenBotMarkup(ButtonText.OpenBot, "update");
+        }
+
+        /// <summary>A button that opens a private chat with the bot and sends "/start <paramref name="start"/>" there.</summary>
+        private string OpenBotMarkup(string text, string start)
+        {
             string bot = BotUsername;
             if (string.IsNullOrEmpty(bot)) return null;
             return Markup(Row(new Dictionary<string, object>
             {
-                { "text", ButtonText.OpenBot }, { "url", "https://t.me/" + bot + "?start=update" }
+                { "text", text }, { "url", "https://t.me/" + bot + "?start=" + start }
             }));
         }
 
@@ -490,11 +538,17 @@ namespace NPIC_CARD_APP.Services
         /// that cannot be edited…), which is only logged. "message is not modified" counts as done. Fields with a null
         /// value are left out.
         /// </summary>
-        private async Task<object> BotCallAsync(string token, string method, CancellationToken ct, params KeyValuePair<string, string>[] fields)
+        private Task<object> BotCallAsync(string token, string method, CancellationToken ct, params KeyValuePair<string, string>[] fields)
+        {
+            return BotCallAsync(token, method, ct, Form(fields.Where(f => f.Value != null)));
+        }
+
+        /// <summary>The same with a body made by the caller (a picture to upload); it is disposed.</summary>
+        private async Task<object> BotCallAsync(string token, string method, CancellationToken ct, HttpContent form)
         {
             try
             {
-                return await CallAsync(token, method, ct, Form(fields.Where(f => f.Value != null))).ConfigureAwait(false)
+                return await CallAsync(token, method, ct, form).ConfigureAwait(false)
                     ?? true;
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)

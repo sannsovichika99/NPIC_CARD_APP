@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -42,7 +43,7 @@ namespace NPIC_CARD_APP.Services
     {
         public const int PollTimeoutSeconds = 50;
         private static readonly int[] BackoffSeconds = { 2, 4, 8, 16, 30 };
-        // callback_query: the buttons of /update (TelegramReaderService.UpdateButtons.cs).
+        // callback_query: the buttons of the commands (TelegramReaderService.UpdateButtons.cs, .Check.cs, .Message.cs).
         private static readonly string AllowedUpdates = Uri.EscapeDataString("[\"message\",\"edited_message\",\"callback_query\"]");
 
         private readonly HttpClient _http;
@@ -64,6 +65,8 @@ namespace NPIC_CARD_APP.Services
             if (store == null) throw new ArgumentNullException("store");
             Store = store;
             Corrections = new StudentCorrectionStore(store.FilePath);
+            Messages = new StudentMessageStore(store.FilePath);
+            Photos = new StudentPhotoStore(store.FilePath);
             _http = new HttpClient { Timeout = TimeSpan.FromSeconds(PollTimeoutSeconds + 15) };
         }
 
@@ -372,7 +375,16 @@ namespace NPIC_CARD_APP.Services
         {
             CancellationToken ct = cts.Token;
             var button = TelegramMessage.Json.Obj(update, "callback_query");
-            if (button != null) return await HandleButtonAsync(token, button, cts).ConfigureAwait(false);
+            if (button != null)
+            {
+                string data = TelegramMessage.Json.Str(button, "data") ?? "";
+                if (data.StartsWith(CheckPrefix, StringComparison.Ordinal))
+                    await HandleCheckButtonAsync(token, button, ct).ConfigureAwait(false);
+                else if (data.StartsWith(MessagePrefix, StringComparison.Ordinal))
+                    await HandleMessageButtonAsync(token, button, ct).ConfigureAwait(false);
+                else return await HandleButtonAsync(token, button, cts).ConfigureAwait(false);
+                return true;
+            }
 
             var msg = TelegramMessage.Json.Obj(update, "message");
             bool edited = false;
@@ -394,8 +406,9 @@ namespace NPIC_CARD_APP.Services
             if (TelegramMessage.Json.Bool(from, "is_bot")) return true;
             string text = TelegramMessage.Json.Str(msg, "text");
             if (string.IsNullOrWhiteSpace(text)) text = TelegramMessage.Json.Str(msg, "caption");
-            if (string.IsNullOrWhiteSpace(text)) return true;
-            text = TextNormalizer.Normalize(text);   // ស+ី+ុ typed on a phone = ស+៊+ី in the student list
+            bool noText = string.IsNullOrWhiteSpace(text);
+            if (noText && !isPrivate) return true;
+            text = noText ? "" : TextNormalizer.Normalize(text);   // ស+ី+ុ typed on a phone = ស+៊+ី in the student list
 
             long? thread = TelegramMessage.Json.Bool(msg, "is_topic_message") ? TelegramMessage.Json.Long(msg, "message_thread_id") : null;
             Func<string, Task> reply = answer => edited ? Task.FromResult(0)
@@ -405,6 +418,51 @@ namespace NPIC_CARD_APP.Services
                 : ReplyQuietlyAsync(token, chatId.Value, thread, messageId.Value, answer, ct, OpenBotMarkup());
 
             string command = StudentCorrectionParser.CommandOf(text);
+
+            // /message: to the staff, only ever from a private chat. A picture without a caption is refused there.
+            if (isPrivate)
+            {
+                // A photo for the card, asked for by /photo or sent with it as the caption.
+                if (!edited && MediaKeys.Any(msg.ContainsKey) && (command == "photo" || command == null && AwaitsPhoto(chatId.Value)))
+                    return await HandlePhotoAsync(token, msg, chatId.Value, messageId.Value, text, command == "photo", cts).ConfigureAwait(false);
+
+                bool? handled = await HandleStaffMessageAsync(token, msg, chatId.Value, messageId.Value, text, command, edited, cts).ConfigureAwait(false);
+                if (handled.HasValue) return handled.Value;
+                if (noText) return true;
+            }
+            else if (command == "message")
+            {
+                if (!edited)
+                    await ReplyQuietlyAsync(token, chatId.Value, thread, messageId.Value, MessageText.PrivateOnly, ct,
+                        OpenBotMarkup(MessageText.Open, "message")).ConfigureAwait(false);
+                return true;
+            }
+
+            // /check, /video and /photo (or the button of a group's answer, "/start check"): the student's information with the
+            // picture or video of the card, or a new photo for it. Only ever in a private chat.
+            string card = isPrivate && command == "start" ? UpdateArgument(text) : command;
+            if (card == "check" || card == "video" || card == "photo")
+            {
+                if (edited) return true;
+                CheckKind kind = card == "video" ? CheckKind.Video : card == "photo" ? CheckKind.Photo : CheckKind.Card;
+                if (isPrivate)
+                    await StartCheckAsync(token, chatId.Value, command == card ? TextAfterCommand(text) : null, kind, ct).ConfigureAwait(false);
+                else
+                    await ReplyQuietlyAsync(token, chatId.Value, thread, messageId.Value, kind == CheckKind.Photo ? PhotoText.PrivateOnly : CheckText.PrivateOnly, ct,
+                        OpenBotMarkup(kind == CheckKind.Video ? CheckText.OpenVideo : kind == CheckKind.Photo ? PhotoText.Open : CheckText.Open, card)).ConfigureAwait(false);
+                return true;
+            }
+            if (isPrivate && !edited && command == null && AwaitsCheck(chatId.Value) && !StudentCorrectionParser.LooksLikeForm(text))
+            {
+                await CheckAsync(token, chatId.Value, text, ct).ConfigureAwait(false);
+                return true;
+            }
+
+            if (isPrivate && !edited && command == null && AwaitsPhoto(chatId.Value) && !StudentCorrectionParser.LooksLikeForm(text))
+            {
+                await SendCheckAsync(token, chatId.Value, PhotoText.NeedPicture, PhotoCancelMarkup(), ct).ConfigureAwait(false);
+                return true;
+            }
 
             // Buttons (private chat): the value the student types for the field they picked.
             if (isPrivate && !edited && command == null && AwaitsTypedValue(chatId.Value) && !StudentCorrectionParser.LooksLikeForm(text))
@@ -611,29 +669,41 @@ namespace NPIC_CARD_APP.Services
             }
         }
 
+        /// <summary>The commands students use, in the order of the bot's menu, with what the menu says about them.</summary>
+        private static readonly KeyValuePair<string, string>[] BotCommands =
+        {
+            Field("update", BotText.UpdateCommandDescription), Field("check", CheckText.CommandDescription),
+            Field("video", CheckText.VideoCommandDescription), Field("photo", PhotoText.CommandDescription),
+            Field("message", MessageText.CommandDescription), Field("start", BotText.StartCommandDescription)
+        };
+
+        private static Dictionary<string, object> CommandEntry(string command, string description)
+        {
+            return new Dictionary<string, object> { { "command", command }, { "description", description } };
+        }
+
         /// <summary>
-        /// Adds /update (and /start) to the bot's command menu in Telegram, keeping the commands it already has. Best effort:
-        /// a failure does not stop the reader.
+        /// Adds the bot's commands (<see cref="BotCommands"/>) to its command menu in Telegram, keeping those it already has.
+        /// Best effort: a failure does not stop the reader.
         /// </summary>
         private async Task RegisterUpdateCommandAsync(string token, CancellationToken ct)
         {
             try
             {
                 var existing = await CallAsync(token, "getMyCommands", ct).ConfigureAwait(false) as object[] ?? new object[0];
-                var commands = new List<Dictionary<string, object>>();
-                bool hasUpdate = false, hasStart = false;
-                foreach (object o in existing)
+                List<Dictionary<string, object>> commands = existing.OfType<Dictionary<string, object>>()
+                    .Where(c => !string.IsNullOrEmpty(TelegramMessage.Json.Str(c, "command")))
+                    .Select(c => CommandEntry(TelegramMessage.Json.Str(c, "command"),
+                        TelegramMessage.Json.Str(c, "description") ?? TelegramMessage.Json.Str(c, "command")))
+                    .ToList();
+                int before = commands.Count, at = 0;   // a missing one goes after the one before it in BotCommands
+                foreach (KeyValuePair<string, string> c in BotCommands)
                 {
-                    var cmd = o as Dictionary<string, object>;
-                    string name = TelegramMessage.Json.Str(cmd, "command");
-                    if (string.IsNullOrEmpty(name)) continue;
-                    hasUpdate |= name == "update";
-                    hasStart |= name == "start";
-                    commands.Add(new Dictionary<string, object> { { "command", name }, { "description", TelegramMessage.Json.Str(cmd, "description") ?? name } });
+                    int known = commands.FindIndex(x => (string)x["command"] == c.Key);
+                    if (known >= 0) { at = known + 1; continue; }
+                    commands.Insert(at++, CommandEntry(c.Key, c.Value));
                 }
-                if (hasUpdate) return;
-                commands.Insert(0, new Dictionary<string, object> { { "command", "update" }, { "description", BotText.UpdateCommandDescription } });
-                if (!hasStart) commands.Add(new Dictionary<string, object> { { "command", "start" }, { "description", BotText.StartCommandDescription } });
+                if (commands.Count == before) return;
                 await CallAsync(token, "setMyCommands", ct, Form(new[]
                 {
                     new KeyValuePair<string, string>("commands", new JavaScriptSerializer().Serialize(commands))

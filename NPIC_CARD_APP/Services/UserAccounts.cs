@@ -323,7 +323,7 @@ namespace NPIC_CARD_APP.Services
                 case Permission.TelegramReader:
                     return "The Telegram tab: read and search the group messages, find the students named in them, copy names";
                 case Permission.Telegram:
-                    return "Connect the bot, Bot Settings, the messages file, Create Topic, delete messages and Student Corrections";
+                    return "Connect the bot, Bot Settings, the messages file, Create Topic, delete messages, Student Corrections, Messages and Photos";
                 case Permission.MobileApp: return "Connect the Card Studio phone app";
                 case Permission.CreateMembers:
                     return "App › Add Member…: create new Member accounts on this PC (not Admins; roles and deleting users stay with the administrator)";

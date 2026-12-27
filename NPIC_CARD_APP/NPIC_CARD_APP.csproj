@@ -202,6 +202,12 @@
     <Compile Include="TelegramCorrectionsForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="TelegramMessagesForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="TelegramPhotosForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="TelegramReaderView.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -424,6 +430,19 @@
     <Compile Include="Services\TelegramReaderService.UpdateButtons.cs">
       <DependentUpon>TelegramReaderService.cs</DependentUpon>
     </Compile>
+    <Compile Include="Services\TelegramReaderService.Check.cs">
+      <DependentUpon>TelegramReaderService.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Services\TelegramReaderService.Message.cs">
+      <DependentUpon>TelegramReaderService.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Services\StudentLookup.cs" />
+    <Compile Include="Services\TelegramReaderService.Photo.cs">
+      <DependentUpon>TelegramReaderService.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Services\StudentMessages.cs" />
+    <Compile Include="Services\StudentPhotos.cs" />
+    <Compile Include="Services\JsonListFile.cs" />
     <Compile Include="Services\TelegramPostLog.cs" />
     <Compile Include="Services\TelegramContactLog.cs" />
     <Compile Include="Services\UserAccounts.cs" />
@@ -450,6 +469,7 @@
     <Compile Include="Rendering\KhmerLunar.cs" />
     <Compile Include="Rendering\PositionGrid.cs" />
     <Compile Include="Rendering\QrEncoder.cs" />
+    <Compile Include="Rendering\Card3DRenderer.cs" />
     <Compile Include="Rendering\Mp4VideoWriter.cs" />
     <Compile Include="Rendering\PdfWriter.cs" />
     <Compile Include="Rendering\PdfDesign.cs" />

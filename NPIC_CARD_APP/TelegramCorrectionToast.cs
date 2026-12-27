@@ -5,9 +5,9 @@ using System.Windows.Forms;
 namespace NPIC_CARD_APP
 {
     /// <summary>
-    /// The alert in the bottom-right corner of the screen when a student sends a correction with /update to the bot:
-    /// who, which NPIC-ID and what to change. It does not take the focus, stays 12 seconds (longer while the mouse is on
-    /// it), and clicking it opens student-corrections.xlsx. One at a time: a new request replaces the text and counts up.
+    /// The alert in the bottom-right corner of the screen when a student sends a correction with /update to the bot (who,
+    /// which NPIC-ID and what to change), or writes to the staff with /message. It does not take the focus, stays 12 seconds (longer while the mouse is on
+    /// it), and clicking it opens the request or message. One at a time: a new one replaces the text and counts up (per title).
     /// </summary>
     internal sealed class TelegramCorrectionToast : Form
     {
@@ -17,6 +17,7 @@ namespace NPIC_CARD_APP
         private readonly Label _title, _body, _hint, _close;
         private readonly Timer _timer = new Timer { Interval = VisibleSeconds * 1000 };
         private Action _open;
+        private string _shownTitle;
         private int _count;
 
         private TelegramCorrectionToast()
@@ -49,7 +50,7 @@ namespace NPIC_CARD_APP
             _hint = new Label
             {
                 AutoSize = false, Location = new Point(18, Height - 28), Size = new Size(Width - 30, 20),
-                Font = Theme.Small, ForeColor = Theme.TextMuted, Text = Lang.T("Click to check it and update the student")
+                Font = Theme.Small, ForeColor = Theme.TextMuted
             };
             Controls.AddRange(new Control[] { _close, _title, _body, _hint });
 
@@ -62,8 +63,11 @@ namespace NPIC_CARD_APP
             _timer.Tick += (s, e) => Close();
         }
 
-        /// <summary>Shows the alert (or updates the one on screen) near <paramref name="owner"/>'s screen corner.</summary>
-        public static void Show(Form owner, string title, string body, Action open)
+        /// <summary>
+        /// Shows the alert (or updates the one on screen) near <paramref name="owner"/>'s screen corner;
+        /// <paramref name="hint"/> (translated) says what a click does.
+        /// </summary>
+        public static void Show(Form owner, string title, string body, string hint, Action open)
         {
             TelegramCorrectionToast t = _current;
             if (t == null || t.IsDisposed)
@@ -71,9 +75,11 @@ namespace NPIC_CARD_APP
                 t = _current = new TelegramCorrectionToast();
                 t.FormClosed += (s, e) => { if (_current == s) _current = null; };
             }
-            t._count++;
+            t._count = t._shownTitle == title ? t._count + 1 : 1;
+            t._shownTitle = title;
             t._title.Text = t._count > 1 ? title + "  (" + t._count + ")" : title;
             t._body.Text = body;
+            t._hint.Text = hint;
             t._open = open;
 
             Rectangle area = Screen.FromControl(owner).WorkingArea;

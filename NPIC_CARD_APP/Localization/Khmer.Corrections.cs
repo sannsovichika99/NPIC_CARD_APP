@@ -1,7 +1,7 @@
 namespace NPIC_CARD_APP
 {
     // Student corrections sent to the Telegram bot with /update (Services\StudentCorrections.cs, MainForm.Telegram.cs,
-    // TelegramCorrectionToast.cs). What the bot answers the students is always Khmer and is not in this table.
+    // TelegramCorrectionToast.cs) and their messages with /message (TelegramMessagesForm.cs). What the bot answers the students is always Khmer and is not in this table.
     internal static partial class KhmerStrings
     {
         private static void Corrections()
@@ -17,6 +17,69 @@ namespace NPIC_CARD_APP
               "and send it to the bot",
                 "ចម្លងការណែនាំ និងទម្រង់ /update ដើម្បីផ្សាយក្នុងក្រុម Telegram៖ និស្សិតបំពេញព័ត៌មានដែលខុស " +
                 "រួចផ្ញើទៅ bot");
+
+            // ---- Student Messages… (/message) ----
+            A("Student Messages…", "សារពីនិស្សិត…");
+            A("Student Messages", "សារពីនិស្សិត");
+            A("Read what students wrote to you with /message in a private chat with the bot, and answer them",
+                "អានសារដែលនិស្សិតសរសេរមកអ្នកដោយ /message ក្នុងការជជែកផ្ទាល់ជាមួយ bot ហើយឆ្លើយតបពួកគេ");
+            A("Messages students sent with /message: your answer is sent to them by the bot",
+                "សារដែលនិស្សិតផ្ញើដោយ /message៖ bot នឹងផ្ញើចម្លើយរបស់អ្នកទៅពួកគេ");
+            A("Message from a student", "សារពីនិស្សិត");
+            A("Message on Telegram from {0}", "សារតាម Telegram ពី {0}");
+            A("Click to read it and answer", "ចុចដើម្បីអាន និងឆ្លើយតប");
+            A("Unread messages from students: {0}", "សារពីនិស្សិតដែលមិនទាន់អាន៖ {0}");
+            A("Could not save a student's message to {0}:", "មិនអាចរក្សាទុកសាររបស់និស្សិតទៅ {0}៖");
+            A("Could not read or save the messages in {0}:", "មិនអាចអាន ឬរក្សាទុកសារក្នុង {0}៖");
+            A("Unread", "មិនទាន់អាន");
+            A("Last message", "សារចុងក្រោយ");
+            A("Send Answer", "ផ្ញើចម្លើយ");
+            A("Send the answer to the student (Ctrl+Enter)", "ផ្ញើចម្លើយទៅនិស្សិត (Ctrl+Enter)");
+            A("Your answer (Ctrl+Enter sends it):", "ចម្លើយរបស់អ្នក (Ctrl+Enter ដើម្បីផ្ញើ)៖");
+            A("NPIC-ID in their last /update: {0}", "អត្តលេខក្នុង /update ចុងក្រោយរបស់ពួកគេ៖ {0}");
+            A("edited", "បានកែ");
+            A("No student has written yet. Students send /message to the bot.", "មិនទាន់មាននិស្សិតណាសរសេរមកទេ។ និស្សិតផ្ញើ /message ទៅ bot។");
+            A("Type the answer first.", "សូមវាយចម្លើយជាមុនសិន។");
+            A("Sending…", "កំពុងផ្ញើ…");
+            A("The answer was sent.", "ចម្លើយត្រូវបានផ្ញើហើយ។");
+            A("The answer was sent, but could not be saved here:", "ចម្លើយត្រូវបានផ្ញើហើយ ប៉ុន្តែមិនអាចរក្សាទុកនៅទីនេះបានទេ៖");
+            A("The answer was not sent:", "ចម្លើយមិនត្រូវបានផ្ញើទេ៖");
+            A("No bot token is saved. Connect the bot in Telegram › Bot Settings… first.",
+                "មិនមាន bot token ដែលបានរក្សាទុកទេ។ សូមភ្ជាប់ bot ក្នុង Telegram › ការកំណត់ Bot… ជាមុនសិន។");
+            A("The bot is not connected: what students write arrives after Telegram › Connect.",
+                "bot មិនបានភ្ជាប់ទេ៖ សារដែលនិស្សិតសរសេរនឹងមកដល់ បន្ទាប់ពី Telegram › ភ្ជាប់។");
+            A("The answer you typed was not sent. Close anyway?", "ចម្លើយដែលអ្នកបានវាយមិនទាន់ផ្ញើទេ។ បិទមែនទេ?");
+            A("The student blocked the bot, deleted their account, or wrote to another bot. The bot can write to them again once they send it a message.",
+                "និស្សិតបានបិទ (block) bot លុបគណនី ឬបានសរសេរទៅ bot ផ្សេង។ bot អាចសរសេរទៅពួកគេវិញ ពេលពួកគេផ្ញើសារមកវា។");
+
+            // ---- Student Photos… (/photo) ----
+            A("Student Photos…", "រូបថតពីនិស្សិត…");
+            A("Check the photos students sent to the bot with /photo, and put them on their cards or reject them",
+                "ពិនិត្យរូបថតដែលនិស្សិតផ្ញើទៅ bot ដោយ /photo ហើយដាក់លើកាត ឬបដិសេធ");
+            A("Photos students sent with /photo: compare them with the card photo, then use or reject them",
+                "រូបថតដែលនិស្សិតផ្ញើដោយ /photo៖ ប្រៀបធៀបជាមួយរូបលើកាត រួចប្រើ ឬបដិសេធ");
+            A("Photo from a student", "រូបថតពីនិស្សិត");
+            A("New photo on Telegram for {0}", "រូបថតថ្មីតាម Telegram សម្រាប់ {0}");
+            A("Click to check it", "ចុចដើម្បីពិនិត្យ");
+            A("Photos from students to check: {0}", "រូបថតពីនិស្សិតដែលត្រូវពិនិត្យ៖ {0}");
+            A("Could not save a student's photo to {0}:", "មិនអាចរក្សាទុករូបថតរបស់និស្សិតទៅ {0}៖");
+            A("Could not read the photos in {0}:", "មិនអាចអានរូបថតក្នុង {0}៖");
+            A("No photo is waiting. Students send /photo to the bot.", "មិនមានរូបថតរង់ចាំទេ។ និស្សិតផ្ញើ /photo ទៅ bot។");
+            A("Sent from Telegram by {0}", "ផ្ញើតាម Telegram ដោយ {0}");
+            A("On the card now", "រូបលើកាតបច្ចុប្បន្ន");
+            A("New photo", "រូបថតថ្មី");
+            A("no photo yet", "មិនទាន់មានរូបថត");
+            A("cannot be read", "មិនអាចអានបាន");
+            A("not found in the loaded list", "រកមិនឃើញក្នុងបញ្ជីដែលបានបើក");
+            A("Reason, when you reject it (sent to the student):", "មូលហេតុ ពេលបដិសេធ (ផ្ញើទៅនិស្សិត)៖");
+            A("Use This Photo", "ប្រើរូបថតនេះ");
+            A("Save it as the student's photo. The photo it replaces is kept in _replaced",
+                "រក្សាទុកជារូបថតរបស់និស្សិត។ រូបថតចាស់ត្រូវបានរក្សាទុកក្នុង _replaced");
+            A("Delete this photo: the card photo is not changed", "លុបរូបថតនេះ៖ រូបថតលើកាតមិនផ្លាស់ប្ដូរទេ");
+            A("The photo could not be saved:", "មិនអាចរក្សាទុករូបថតបានទេ៖");
+            A("Reject the photo for {0}? It is deleted, and the card photo is not changed.",
+                "បដិសេធរូបថតសម្រាប់ {0}? វានឹងត្រូវលុប ហើយរូបថតលើកាតមិនផ្លាស់ប្ដូរទេ។");
+            A("The photo for {0} was rejected.", "រូបថតសម្រាប់ {0} ត្រូវបានបដិសេធ។");
 
             // ---- Alert, notifications, status line ----
             A("Student correction from Telegram", "សំណើកែព័ត៌មាននិស្សិតពី Telegram");
