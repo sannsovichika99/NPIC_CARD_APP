@@ -78,7 +78,7 @@ namespace NPIC_CARD_APP
 
             // ---- Footer ----
             var footer = ModalUi.Footer();
-            var apply = ModalUi.Button("Apply & Restart", PillKind.Primary);
+            var apply = ModalUi.Button("OK", PillKind.Primary);   // Save Changes on the Preferences page applies it
             apply.DialogResult = DialogResult.OK;
             var cancel = ModalUi.Button("Cancel", PillKind.Secondary);
             cancel.DialogResult = DialogResult.Cancel;

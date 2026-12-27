@@ -113,11 +113,12 @@ namespace NPIC_CARD_APP
         private Label _lblPhone;                              // "● Phone connected: …" at the right of the status bar
         private Label _sumStudents, _sumSelected, _sumPrinted;   // summary line under the greeting
         private TableLayoutPanel _dashboard;
+        private Control _topBar;
 
-        // Cards | Students | Dashboard | Telegram | Card Check in the greeting row: the card preview with the student and print
-        // setup, the student list, the Student Dashboard, the Telegram Group Message Reader or the cards checked on the phone
-        // in the same place (all but the cards are made the first time they are shown).
-        private enum MainView { Cards = 0, Students = 1, Dashboard = 2, Telegram = 3, CardCheck = 4 }
+        // Cards | Students | Dashboard | Telegram | Card Check | Settings in the greeting row: the card preview with the student
+        // and print setup, the student list, the Student Dashboard, the Telegram Group Message Reader, the cards checked on the
+        // phone or the settings in the same place (all but the cards are made the first time they are shown).
+        private enum MainView { Cards = 0, Students = 1, Dashboard = 2, Telegram = 3, CardCheck = 4, Settings = 5 }
         private PillTabs _viewTabs;
         private Panel _bodyHost;
         private Control _cardsBody;
@@ -245,6 +246,14 @@ namespace NPIC_CARD_APP
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            // An open Settings page hands over its changes first; a running backup or restore keeps the window open.
+            // (Application.Restart closes every open form itself, the page too.)
+            if (_settingsView != null && e.CloseReason != CloseReason.ApplicationExitCall)
+            {
+                bool busy = SettingsBusy;
+                _settingsView.ClosePage();
+                if (busy) { e.Cancel = true; return; }
+            }
             CancelAutoLoad();
             StopAdminAgent();
             StopSystemTags();
@@ -279,7 +288,7 @@ namespace NPIC_CARD_APP
             // Docking runs in reverse add order: the fill control first, the edges last.
             Controls.Add(content);
             Controls.Add(divider);
-            Controls.Add(BuildTopBar());
+            Controls.Add(_topBar = BuildTopBar());
 
             ResumeLayout(true);
         }
@@ -422,7 +431,7 @@ namespace NPIC_CARD_APP
             AddCommand(app, "Full Screen", Theme.IcoFullScreen, () => ShowFullScreen(PreviewSide.Both), "F11",
                 "Full-screen card preview (F11)");
             app.DropDownItems.Add(new ToolStripSeparator());
-            AddCommand(app, "Settings & Help…", Theme.IcoSettings, ShowSettingsHub, null,
+            AddCommand(app, "Settings & Help…", Theme.IcoSettings, () => ShowSettings(SettingsPage.Preferences), null,
                 Lang.F("{0}, Theme Color, Language (Ctrl+Shift+L), Folders (Ctrl+Shift+F), All Settings (Ctrl+,), " +
                 "Epson Driver Setup (Ctrl+Shift+E), System Info (Ctrl+Shift+I), Check for Updates (Ctrl+U) and Help & About (F1) " +
                 "in one page", Lang.T(Theme.Dark ? "Light Mode" : "Dark Mode")));
@@ -570,18 +579,19 @@ namespace NPIC_CARD_APP
 
             header.Controls.Add(titles, 0, 0);
 
-            // Cards | Students | Dashboard | Telegram | Card Check: what the space under the header shows.
+            // Cards | Students | Dashboard | Telegram | Card Check | Settings: what the space under the header shows.
             header.ColumnCount = 2;
             header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            _viewTabs = new PillTabs("Cards", "Students", "Dashboard", "Telegram", "Card Check") { Margin = new Padding(0) };
+            _viewTabs = new PillTabs("Cards", "Students", "Dashboard", "Telegram", "Card Check", "Settings") { Margin = new Padding(0) };
             _tip.SetTip(_viewTabs, "Cards: the card preview, the student and the print setup  ·  Students: every loaded student as a list  ·  " +
                                    "Dashboard: charts of the students (Ctrl+Shift+6)  ·  Telegram: the group messages read by your bot (Ctrl+Shift+Y)  ·  " +
-                                   "Card Check: the cards checked with the phone app (Ctrl+Shift+7)");
+                                   "Card Check: the cards checked with the phone app (Ctrl+Shift+7)  ·  " +
+                                   "Settings: preferences, folders, backup, printer driver, updates and help (Ctrl+,)");
             _viewTabs.SelectedIndexChanged += (s, e) =>
             {
                 var view = (MainView)Math.Max(0, _viewTabs.SelectedIndex);
                 // Dashboard / Telegram without the permission: back to the tab of the view still shown.
-                if (!AllowView(view)) { _viewTabs.SelectedIndex = (int)CurrentView; return; }
+                if (!AllowView(view) || (SettingsBusy && view != MainView.Settings)) { _viewTabs.SelectedIndex = (int)CurrentView; return; }
                 ShowView(view);
             };
             var track = new RoundTrack { Anchor = AnchorStyles.Right, Margin = new Padding(0) };
@@ -3668,6 +3678,19 @@ namespace NPIC_CARD_APP
                 if (_checkView.HandleKey(keyData)) return true;
                 if (keyData == Keys.Escape) { _viewTabs.SelectedIndex = (int)MainView.Cards; return true; }
             }
+            if (SettingsShown)
+            {
+                if (SettingsBusy)   // only Esc (stop) and Alt+F4 while a backup, restore or download runs
+                {
+                    if (keyData == (Keys.Alt | Keys.F4)) return base.ProcessCmdKey(ref msg, keyData);
+                    if (keyData == Keys.Escape) _settingsView.ClosePage();
+                    return true;
+                }
+                if (_settingsView.HandleKey(keyData)) return true;
+                if (_settingsView.PageTakesKey(keyData)) return base.ProcessCmdKey(ref msg, keyData);
+                if (keyData == Keys.Escape) { _viewTabs.SelectedIndex = (int)MainView.Cards; return true; }
+                if (keyData == Keys.F1) { ShowSettings(SettingsPage.HelpAbout); return true; }
+            }
             switch (keyData)
             {
                 case Keys.F1: ShowHelp(_students.Count == 0 ? HelpForm.Page.QuickStart : HelpForm.Page.Overview); return true;
@@ -3701,13 +3724,13 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Shift | Keys.A: ShowClothesBatch(); return true;
                 case Keys.Control | Keys.H: ShowPrintHistory(); return true;
                 case Keys.Control | Keys.G: ShowGallery(); return true;
-                case Keys.Control | Keys.Oemcomma: ShowAllSettings(); return true;
-                case Keys.Control | Keys.Shift | Keys.F: ShowFolders(); return true;
-                case Keys.Control | Keys.Shift | Keys.B: ShowBackup(); return true;
+                case Keys.Control | Keys.Oemcomma: ShowSettings(SettingsPage.AllSettings); return true;
+                case Keys.Control | Keys.Shift | Keys.F: ShowSettings(SettingsPage.Folders); return true;
+                case Keys.Control | Keys.Shift | Keys.B: ShowSettings(SettingsPage.Backup); return true;
                 case Keys.Control | Keys.Shift | Keys.C: ShowStudentFiles(StudentFileKind.Csv); return true;
                 case Keys.Control | Keys.Shift | Keys.X: ShowStudentFiles(StudentFileKind.Excel); return true;
                 case Keys.Control | Keys.Shift | Keys.S: ShowEnrollStudent(); return true;
-                case Keys.Control | Keys.Shift | Keys.E: DriverSetup(); return true;
+                case Keys.Control | Keys.Shift | Keys.E: ShowSettings(SettingsPage.DriverSetup); return true;
                 case Keys.Control | Keys.Shift | Keys.R: ShowRfidList(); return true;
                 case Keys.Control | Keys.Shift | Keys.J: ShowStudentTags(); return true;
                 case Keys.Control | Keys.Shift | Keys.Q: EditDataFilter(); return true;
@@ -3722,8 +3745,8 @@ namespace NPIC_CARD_APP
                 case Keys.Control | Keys.Shift | Keys.D7: ShowCardCheck(); return true;
                 case Keys.Control | Keys.Shift | Keys.M: ShowMobileLink(); return true;
                 case Keys.Control | Keys.Shift | Keys.Y: ShowTelegramReader(); return true;
-                case Keys.Control | Keys.Shift | Keys.I: ShowHelp(HelpForm.Page.SystemInfo); return true;
-                case Keys.Control | Keys.U: ShowUpdates(); return true;
+                case Keys.Control | Keys.Shift | Keys.I: ShowSettings(SettingsPage.SystemInfo); return true;
+                case Keys.Control | Keys.U: ShowSettings(SettingsPage.Updates); return true;
                 case Keys.Control | Keys.Shift | Keys.L: SwitchLanguage(!Lang.Khmer); return true;
                 case Keys.Control | Keys.Shift | Keys.N: ShowNotifications(); return true;
             }
@@ -3831,19 +3854,21 @@ namespace NPIC_CARD_APP
 
         }
 
-        /// <summary>Epson Driver Setup page: pick an Epson printer and save its paper source / type / quality.</summary>
+        /// <summary>Driver Setup… on the Print setup card (a popup; also a page of the Settings view): pick an Epson printer and save its paper source / type / quality.</summary>
         private void DriverSetup()
         {
             if (!Allow(Permission.DriverSetup)) return;   // MainForm.Roles.cs
             ReadUiToSettings();   // the page saves _settings, so it must hold the current tray values
-            bool changed;
             using (var form = new EpsonDriverForm(_settings))
             {
                 form.ShowDialog(this);
-                changed = form.SettingsChanged;
+                AfterDriverSetup(form);
             }
-            if (!changed) return;
+        }
 
+        private void AfterDriverSetup(EpsonDriverForm form)
+        {
+            if (!form.SettingsChanged) return;
             LoadPrinters();       // the page may have switched the card printer
             SaveSettings(false);
             UpdatePageInfo();
@@ -4252,34 +4277,6 @@ namespace NPIC_CARD_APP
             UpdatePrintedStat();   // records may have been deleted there
         }
 
-        /// <summary>Read-only list of every setting (app + this PC), including tray values not saved yet.</summary>
-        /// <summary>
-        /// Saves the other colour theme and restarts the app: every window reads the theme colours once at start-up.
-        /// </summary>
-        private void ToggleDarkMode()
-        {
-            bool dark = !Theme.Dark;
-            string text = (dark ? "Switch to dark mode?" : "Switch to light mode?") +
-                "\n\nThe app restarts to apply it. Your settings are saved and a student list opened from a file " +
-                "comes back by itself; students imported from the API or SQL Server must be loaded again.\n\n" +
-                "Printed cards are not affected.";
-            if (AppDialog.Show(this, text, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-
-            ReadUiToSettings();
-            _settings.DarkMode = dark;
-            try
-            {
-                _settings.Save();
-            }
-            catch (Exception ex)
-            {
-                _settings.DarkMode = !dark;
-                ShowError(ex);
-                return;
-            }
-            Application.Restart();
-        }
-
         /// <summary>
         /// Language menu (top bar), Settings &amp; Help → Language or Ctrl+Shift+L: saves the other language and restarts the app,
         /// like Dark Mode (every window reads the language once at start-up). The user guide follows the new language.
@@ -4322,38 +4319,6 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>
-        /// Theme Color…: picks the primary colour, saves it and restarts the app (every window reads the theme colours
-        /// once at start-up, like Dark Mode).
-        /// </summary>
-        private void ChangeThemeColor()
-        {
-            string chosen;
-            using (var form = new ThemeColorForm(_settings.AccentColor))
-            {
-                if (form.ShowDialog(this) != DialogResult.OK) return;
-                chosen = form.SelectedHex;
-            }
-            if (string.Equals(chosen, AccentPalette.ToHex(Theme.Palette.Base), StringComparison.OrdinalIgnoreCase)) return;
-
-            string old = _settings.AccentColor;
-            ReadUiToSettings();
-            // The default violet is saved as "not set", so it follows the app's default if that ever changes.
-            _settings.AccentColor = string.Equals(chosen, AccentPalette.ToHex(AccentPalette.DefaultBase), StringComparison.OrdinalIgnoreCase)
-                ? null : chosen;
-            try
-            {
-                _settings.Save();
-            }
-            catch (Exception ex)
-            {
-                _settings.AccentColor = old;
-                ShowError(ex);
-                return;
-            }
-            Application.Restart();
-        }
-
-        /// <summary>
         /// Data › Data Workspaces… (Ctrl+Shift+W): create a data prefix or switch to another one. Either way the settings of
         /// this workspace are saved, the next start is pointed at the chosen prefix and the app restarts, so every window
         /// reads that workspace's data (a new prefix starts empty and opens Import Students).
@@ -4382,39 +4347,6 @@ namespace NPIC_CARD_APP
             Application.Restart();
         }
 
-        /// <summary>
-        /// Settings &amp; Help page: Dark / Light Mode, Theme Color, Folders, All Settings, Epson Driver Setup, System Info,
-        /// Updates, License, Help &amp; About.
-        /// Runs the command picked there.
-        /// </summary>
-        private void ShowSettingsHub()
-        {
-            SettingsHubChoice choice;
-            using (var form = new SettingsHubForm(_settings.AccentColor, _settings.DimBehindPopups, SetDimBehindPopups,
-                       _settings.AutoLoadOnStartup, SetAutoLoadOnStartup, _settings.PhoneScanGlobalSearch, SetPhoneScanGlobalSearch,
-                       TelegramHubStatus()))
-            {
-                if (form.ShowDialog(this) != DialogResult.OK) return;
-                choice = form.Choice;
-            }
-
-            switch (choice)
-            {
-                case SettingsHubChoice.DarkMode: ToggleDarkMode(); break;
-                case SettingsHubChoice.Language: SwitchLanguage(!Lang.Khmer); break;
-                case SettingsHubChoice.ThemeColor: ChangeThemeColor(); break;
-                case SettingsHubChoice.Folders: ShowFolders(); break;
-                case SettingsHubChoice.Backup: ShowBackup(); break;
-                case SettingsHubChoice.AllSettings: ShowAllSettings(); break;
-                case SettingsHubChoice.DriverSetup: DriverSetup(); break;
-                case SettingsHubChoice.SystemInfo: ShowHelp(HelpForm.Page.SystemInfo); break;
-                case SettingsHubChoice.Updates: ShowUpdates(); break;
-                case SettingsHubChoice.HelpAbout: ShowHelp(HelpForm.Page.Overview); break;
-                case SettingsHubChoice.License: ShowLicense(); break;
-                case SettingsHubChoice.TelegramBot: ShowTelegramBotSettings(); break;
-            }
-        }
-
         /// <summary>Settings &amp; Help → Dim Behind Popups switch: applies at once (also to the open popups) and saves.</summary>
         private void SetDimBehindPopups(bool on)
         {
@@ -4425,19 +4357,26 @@ namespace NPIC_CARD_APP
 
         // ===================== Updates =====================
 
-        /// <summary>Check for Updates page (Ctrl+U). Closes the app when the user starts the update's setup.</summary>
+        /// <summary>
+        /// Check for Updates as a popup: a new version found at start-up, or asked for by the administrator. (Ctrl+U opens it as
+        /// a page of the Settings view.)
+        /// </summary>
         private void ShowUpdates(UpdateInfo found = null)
         {
-            bool setupStarted;
             using (var form = new UpdateForm(_settings, found))
             {
                 form.ShowDialog(this);
-                setupStarted = form.SetupStarted;
+                AfterUpdates(form);
             }
+        }
+
+        /// <summary>Closes the app when the user started the update's setup.</summary>
+        private void AfterUpdates(UpdateForm form)
+        {
             SaveSettings(false);   // update address, startup option, last check, skipped version
             UpdateTitle();         // a check on the page may have found (or ruled out) a new version
 
-            if (setupStarted) Close();   // the setup waits for this window to close, then updates and can restart the app
+            if (form.SetupStarted) BeginInvoke((Action)Close);   // the setup waits for this window to close, then updates and can restart the app
         }
 
         /// <summary>
@@ -4471,15 +4410,6 @@ namespace NPIC_CARD_APP
                       "): ask your administrator for a new serial, then enter it in Settings & Help → License….");
         }
 
-        /// <summary>License page (Settings &amp; Help → License…): expiry date, and a new serial to renew it.</summary>
-        private void ShowLicense()
-        {
-            if (!Allow(Permission.ManageSettings)) return;   // MainForm.Roles.cs
-            if (!ActivationForm.ShowRenew(this)) return;
-            UpdateTitle();
-            SetStatus("License: " + LicenseService.Check().Describe() + ".");
-        }
-
         /// <summary>
         /// Startup check (at most once a day, when switched on and an update address is known). Silent unless a new version
         /// that was not skipped is found; then the Check for Updates page opens if the main window is free, otherwise only
@@ -4508,42 +4438,10 @@ namespace NPIC_CARD_APP
                 return;
 
             SetStatus("Update available: Card Studio " + info.VersionText + " — press Ctrl+U to install it.");
-            if (ActiveForm == this && OwnedForms.Length == 0) ShowUpdates(info);
+            if (ActiveForm == this && OwnedForms.Length == 0 && !SettingsBusy) ShowUpdates(info);
         }
 
-        private void ShowAllSettings()
-        {
-            if (!Allow(Permission.ManageSettings)) return;   // MainForm.Roles.cs
-            ReadUiToSettings();
-            bool imported;
-            List<Student> sqlStudents;
-            string sqlSource;
-            using (var form = new SettingsOverviewForm(_settings))
-            {
-                form.ShowDialog(this);
-                imported = form.SettingsImported;
-                sqlStudents = form.SqlStudents;
-                sqlSource = form.SqlSource;
-            }
-
-            if (imported)
-            {
-                // Import… replaced _settings: refresh every control, or closing the app would save the old tray values back.
-                LoadPrinters();          // falls back to an installed card printer if the imported one is not on this PC
-                ApplySettingsToUi();
-                SaveSettings(false);
-                ModalBackdrop.Enabled = _settings.DimBehindPopups;
-                UpdatePageInfo();
-                UpdatePreview();
-                UpdateSlotHint();
-                SetStatus("Settings imported.");
-            }
-
-            if (sqlStudents != null) ShowSqlStudents(sqlStudents, sqlSource);   // loaded with SQL Server… in the overview
-            UpdateRfidPanel();   // an imported settings file may use another RFID file
-        }
-
-        /// <summary>About &amp; User Guide page: what the system does, how to use it, shortcuts, troubleshooting, system info.</summary>
+        /// <summary>About &amp; User Guide popup (F1, beside the work at hand; also a page of the Settings view): what the system does, how to use it, shortcuts, troubleshooting, system info.</summary>
         private void ShowHelp(HelpForm.Page topic)
         {
             ReadUiToSettings();   // System info shows the current printer and folders
@@ -4553,47 +4451,6 @@ namespace NPIC_CARD_APP
                 form.ShowDialog(this);
             }
             if (_settings.HelpKhmer != khmer) SaveSettings(false);   // remember the guide's language (English / Khmer)
-        }
-
-        /// <summary>Folders page: every folder the app uses. A new Photo Folder chosen there is saved and shown here.</summary>
-        private void ShowFolders()
-        {
-            if (!Allow(Permission.ManageSettings)) return;   // MainForm.Roles.cs
-            bool photoFolderChanged, settingsChanged;
-            using (var form = new FolderManagerForm(_settings))
-            {
-                form.ShowDialog(this);
-                photoFolderChanged = form.PhotoFolderChanged;
-                settingsChanged = form.SettingsChanged;
-            }
-            if (settingsChanged) SaveSettings(false);
-            if (!photoFolderChanged) return;
-            UpdatePreview();
-            SetStatus("Photo folder: " + _settings.PhotoFolder);
-        }
-
-        /// <summary>
-        /// Backup &amp; Restore page (Ctrl+Shift+B). After a restore the app restarts without saving: the restored settings,
-        /// history and card files on disk must not be overwritten by the ones this window still holds.
-        /// </summary>
-        private void ShowBackup()
-        {
-            if (!Allow(Permission.ManageSettings)) return;   // MainForm.Roles.cs
-            ReadUiToSettings();   // a backup saves the settings as they are now, tray values included
-            bool restored, changed;
-            using (var form = new BackupForm(_settings))
-            {
-                form.ShowDialog(this);
-                restored = form.Restored;
-                changed = form.SettingsChanged;
-            }
-            if (restored)
-            {
-                _settingsReplaced = true;
-                Application.Restart();
-                return;
-            }
-            if (changed) SaveSettings(false);
         }
 
         /// <summary>
@@ -4699,8 +4556,8 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>
-        /// Shows the card preview with the student and print setup, the student list, the Student Dashboard or the Telegram
-        /// Group Message Reader under the greeting. The list and the dashboard read the students, photos and print history
+        /// Shows the card preview with the student and print setup, the student list, the Student Dashboard, the Telegram
+        /// Group Message Reader, the card checks or the settings under the greeting. The list and the dashboard read the students, photos and print history
         /// again each time they are shown; the reader shows its messages live.
         /// </summary>
         private void ShowView(MainView view)
@@ -4735,6 +4592,11 @@ namespace NPIC_CARD_APP
                 _checkView.MobileAppClicked += (s, e) => ShowMobileLink();
                 _bodyHost.Controls.Add(_checkView);
             }
+            if (view == MainView.Settings && _settingsView == null)
+            {
+                _settingsView = BuildSettingsView();   // MainForm.Settings.cs
+                _bodyHost.Controls.Add(_settingsView);
+            }
             _bodyHost.SuspendLayout();
             // The new view first, then the others hidden, so the space under the greeting never flashes empty.
             if (view == MainView.Cards) _cardsBody.Visible = true;
@@ -4742,11 +4604,17 @@ namespace NPIC_CARD_APP
             if (view == MainView.Dashboard) _dashView.Visible = true;
             if (view == MainView.Telegram) _telegramView.Visible = true;
             if (view == MainView.CardCheck) _checkView.Visible = true;
+            if (view == MainView.Settings) { _settingsView.RefreshState(); _settingsView.Visible = true; }
             if (view != MainView.Cards) _cardsBody.Visible = false;
             if (view != MainView.Students && _listView != null) _listView.Visible = false;
             if (view != MainView.Dashboard && _dashView != null) _dashView.Visible = false;
             if (view != MainView.Telegram && _telegramView != null) _telegramView.Visible = false;
             if (view != MainView.CardCheck && _checkView != null) _checkView.Visible = false;
+            if (view != MainView.Settings && _settingsView != null)
+            {
+                _settingsView.ClosePage();   // saves what was changed on it
+                _settingsView.Visible = false;
+            }
             if (view == MainView.Students) _listView.ShowStudents(_students);
             if (view == MainView.Dashboard) _dashView.ShowStudents(_students);
             if (view == MainView.CardCheck) { _checkView.Reload(); UpdatePhoneLabel(); }
@@ -5274,22 +5142,22 @@ namespace NPIC_CARD_APP
             if (text.StartsWith("SQL data filter error")) { title = "SQL data filter error"; action = EditDataFilter; return NoticeKind.Warning; }
 
             // ---- warnings ----
-            if (text.StartsWith("Missing in ")) { title = "Card files missing"; action = ShowFolders; return NoticeKind.Warning; }
+            if (text.StartsWith("Missing in ")) { title = "Card files missing"; action = () => ShowSettings(SettingsPage.Folders); return NoticeKind.Warning; }
             if (text.StartsWith("Missing history")) { title = "Print history not saved"; action = ShowPrintHistory; return NoticeKind.Warning; }
             if (text.StartsWith("Missing data")) { title = "No students found"; action = ShowImportPage; return NoticeKind.Warning; }
             if (text.StartsWith("Missing")) { title = "Something is missing"; return NoticeKind.Warning; }
             if (text.StartsWith("No card printer")) { title = "No card printer found"; action = CheckPrinter; return NoticeKind.Warning; }
             if (text.StartsWith("Auto slots")) { title = "Tray slots"; return NoticeKind.Warning; }
             if (text.StartsWith("Printing cancelled")) { title = "Printing stopped"; return NoticeKind.Warning; }
-            if (text.StartsWith("License expires")) { title = "License expiring soon"; action = ShowLicense; return NoticeKind.Warning; }
+            if (text.StartsWith("License expires")) { title = "License expiring soon"; action = () => ShowSettings(SettingsPage.License); return NoticeKind.Warning; }
             if (text.StartsWith("Could not")) { title = "Something went wrong"; return NoticeKind.Warning; }
             if (text.StartsWith("Not added")) return NoticeKind.Warning;   // a 3rd student picked: orange dot, no notification
 
             // ---- finished jobs and news ----
-            if (text.StartsWith("Update available")) { title = "Update available"; action = () => ShowUpdates(); return NoticeKind.Info; }
+            if (text.StartsWith("Update available")) { title = "Update available"; action = () => ShowSettings(SettingsPage.Updates); return NoticeKind.Info; }
             if (text.StartsWith("Message from the administrator")) { title = "Message from the administrator"; return NoticeKind.Info; }
-            if (text.StartsWith("Update requested by the administrator")) { title = "Update requested"; action = () => ShowUpdates(); return NoticeKind.Info; }
-            if (text.StartsWith("License renewed")) { title = "License renewed"; action = ShowLicense; return NoticeKind.Success; }
+            if (text.StartsWith("Update requested by the administrator")) { title = "Update requested"; action = () => ShowSettings(SettingsPage.Updates); return NoticeKind.Info; }
+            if (text.StartsWith("License renewed")) { title = "License renewed"; action = () => ShowSettings(SettingsPage.License); return NoticeKind.Success; }
             if (text.StartsWith("Phones disconnected by the administrator")) { title = "Phones must pair again"; action = ShowMobileLink; return NoticeKind.Warning; }
             if (text.StartsWith("Done: ")) { title = "Printing finished"; action = ShowPrintHistory; return NoticeKind.Success; }
             if (text.StartsWith("Loaded ")) { title = "Students loaded"; action = ShowGallery; return NoticeKind.Success; }

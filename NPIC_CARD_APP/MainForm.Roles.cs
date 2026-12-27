@@ -177,6 +177,13 @@ namespace NPIC_CARD_APP
 
             UpdateUserChip();
 
+            if (_settingsView != null)
+            {
+                Permission? page = PagePermission(_settingsView.Page);
+                if (page != null && !Session.Can(page.Value)) _settingsView.ClosePage();
+                _settingsView.RefreshState();   // the name in its top row
+            }
+
             Permission? needed = ViewPermission(CurrentView);
             if (needed != null && !Session.Can(needed.Value)) _viewTabs.SelectedIndex = (int)MainView.Cards;
         }
@@ -303,11 +310,12 @@ namespace NPIC_CARD_APP
                 if (DashboardShown) return MainView.Dashboard;
                 if (TelegramShown) return MainView.Telegram;
                 if (CheckShown) return MainView.CardCheck;
+                if (SettingsShown) return MainView.Settings;
                 return MainView.Cards;
             }
         }
 
-        /// <summary>The permission a view of the main window needs; null for Cards, which everyone may see.</summary>
+        /// <summary>The permission a view of the main window needs; null for Cards and Settings, which everyone may see (its pages: PagePermission).</summary>
         private static Permission? ViewPermission(MainView view)
         {
             switch (view)

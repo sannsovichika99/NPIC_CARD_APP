@@ -18,6 +18,8 @@ namespace NPIC_CARD_APP
     ///     Windows 11 rounded corners keep working;
     ///   - a dimmed backdrop over the popup's screen while it is open with ShowDialog (see ModalBackdrop).
     /// Derived forms add their controls as usual: docking starts below the header (see DisplayRectangle).
+    /// A popup can also be shown as a page inside another window (<see cref="EmbedIn"/>): the pages of the main window's
+    /// Settings view.
     /// </summary>
     public class ModalForm : Form
     {
@@ -33,6 +35,7 @@ namespace NPIC_CARD_APP
         private bool _resizable = true, _showClose = true;
         private int _captionLeft;
         private ModalBackdrop _backdrop;
+        private static readonly Font PageTitle = Theme.UiFont(12.5f, false, FontStyle.Bold);
 
         public ModalForm()
         {
@@ -55,6 +58,75 @@ namespace NPIC_CARD_APP
                 WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
             Controls.Add(_btnClose);
             Controls.Add(_btnMax);
+        }
+
+        // ===================== Page inside another window =====================
+
+        /// <summary>True when this form is a page inside another window (<see cref="EmbedIn"/>) and not a popup.</summary>
+        public bool Embedded { get; private set; }
+
+        /// <summary>
+        /// Shows this form as a page that fills <paramref name="host"/>: no window frame, no caption buttons, a plain title in
+        /// place of the popup header, and no Close button (the window around it decides when to leave the page). It closes with
+        /// <see cref="Form.Close"/> as usual, so <see cref="Form.FormClosed"/> tells when its results can be read. Call it
+        /// instead of Show or ShowDialog.
+        /// </summary>
+        internal void EmbedIn(Control host)
+        {
+            Embedded = true;
+            DimOwner = false;
+            _showClose = false;
+            MaximizeBox = false;
+            MinimumSize = Size.Empty;
+            StartPosition = FormStartPosition.Manual;
+            FormBorderStyle = FormBorderStyle.None;
+            TopLevel = false;
+            Dock = DockStyle.Fill;
+            var close = CancelButton as Control;
+            if (close != null) close.Visible = false;
+
+            // A page inside a window is never activated itself: it follows the window (lists read again after Explorer).
+            Form window = host.FindForm();
+            if (window != null)
+            {
+                EventHandler activated = (s, e) => { if (!IsDisposed) OnActivated(e); };
+                window.Activated += activated;
+                Disposed += (s, e) => window.Activated -= activated;
+            }
+            host.Controls.Add(this);
+            Show();
+        }
+
+        /// <summary>
+        /// True while the page does work that nothing else in the app may disturb (a restore, an update download): the window
+        /// around an <see cref="Embedded"/> page is locked meanwhile, as it is behind a popup.
+        /// </summary>
+        internal virtual bool Busy { get { return false; } }
+
+        /// <summary><see cref="Busy"/> may have changed.</summary>
+        internal event EventHandler BusyChanged;
+
+        protected void NotifyBusyChanged()
+        {
+            if (BusyChanged != null) BusyChanged(this, EventArgs.Empty);
+        }
+
+        /// <summary>Setting a result closes a popup shown with ShowDialog; it closes an <see cref="Embedded"/> page too.</summary>
+        public new DialogResult DialogResult
+        {
+            get { return base.DialogResult; }
+            set
+            {
+                base.DialogResult = value;
+                if (Embedded && value != DialogResult.None && !IsDisposed) Close();
+            }
+        }
+
+        /// <summary>Esc leaves an <see cref="Embedded"/> page, whose Cancel / Close button is hidden.</summary>
+        protected override bool ProcessDialogKey(Keys keyData)
+        {
+            if (Embedded && keyData == Keys.Escape && CancelButton != null) { Close(); return true; }
+            return base.ProcessDialogKey(keyData);
         }
 
         // ===================== Public look =====================
@@ -185,6 +257,15 @@ namespace NPIC_CARD_APP
 
             Graphics g = e.Graphics;
             Theme.HighQuality(g);
+            if (Embedded)
+            {
+                // Page title: bold, with the subtitle under it, on the page's own background.
+                using (var back = new SolidBrush(Theme.Surface)) g.FillRectangle(back, HeaderBounds);
+                bool two = !string.IsNullOrEmpty(_subtitle);
+                Theme.DrawText(g, Text, PageTitle, Theme.TextMain, new RectangleF(14, two ? 6 : 0, w - 28, two ? 26 : HeaderHeight));
+                if (two) Theme.DrawText(g, _subtitle, Theme.Small, Theme.TextSoft, new RectangleF(15, 32, w - 30, 18));
+                return;
+            }
 
             using (var strip = new LinearGradientBrush(new Rectangle(0, 0, w, StripHeight), Theme.VioletA, Theme.VioletB, 0f))
                 g.FillRectangle(strip, 0, 0, w, StripHeight);
@@ -270,6 +351,7 @@ namespace NPIC_CARD_APP
             {
                 // Keep the sizing frame (resize, snap, shadow, rounded corners) but drop the Windows title bar.
                 CreateParams cp = base.CreateParams;
+                if (Embedded) return cp;   // a plain child window
                 cp.Style &= ~Native.WS_CAPTION;
                 cp.Style |= Native.WS_THICKFRAME;
                 return cp;
@@ -279,7 +361,7 @@ namespace NPIC_CARD_APP
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            Native.SetCorners(Handle, true);
+            if (!Embedded) Native.SetCorners(Handle, true);
             Lang.Apply(this);          // Khmer only: every label, button, column and menu, also the ones added later
             DarkControls.Apply(this);   // before the child handles exist, so restyling recreates nothing
             SlimScroll.Apply(this);
@@ -292,12 +374,14 @@ namespace NPIC_CARD_APP
         /// <summary>Setting ClientSize sizes the window from the standard frame: add the 1 px top border kept for Windows.</summary>
         protected override void SetClientSizeCore(int x, int y)
         {
+            if (Embedded) { base.SetClientSizeCore(x, y); return; }
             base.SetClientSizeCore(x, IsHandleCreated && WindowState == FormWindowState.Normal ? y + TopBorder : y);
         }
 
         /// <summary>The top frame is client area (see WM_NCCALCSIZE), so ClientSize needs only the side and bottom frames.</summary>
         protected override Size SizeFromClientSize(Size clientSize)
         {
+            if (Embedded) return base.SizeFromClientSize(clientSize);
             if (IsHandleCreated && WindowState == FormWindowState.Normal)
             {
                 // Measure the real frame: AdjustWindowRectEx does not know about the custom WM_NCCALCSIZE.
@@ -312,6 +396,8 @@ namespace NPIC_CARD_APP
 
         protected override void WndProc(ref Message m)
         {
+            if (Embedded) { base.WndProc(ref m); return; }   // no frame to replace
+
             if (m.Msg == Native.WM_NCCALCSIZE && m.WParam != IntPtr.Zero)
             {
                 var before = (Native.NCCALCSIZE_PARAMS)Marshal.PtrToStructure(m.LParam, typeof(Native.NCCALCSIZE_PARAMS));

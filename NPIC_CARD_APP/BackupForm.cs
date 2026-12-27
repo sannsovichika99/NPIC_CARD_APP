@@ -518,6 +518,9 @@ namespace NPIC_CARD_APP
             }
         }
 
+        /// <summary>A backup or a restore is running: nothing else may change the data meanwhile.</summary>
+        internal override bool Busy { get { return _cts != null; } }
+
         private bool BeginWork()
         {
             if (BackupService.IsBusy)
@@ -528,6 +531,7 @@ namespace NPIC_CARD_APP
             _cts = new CancellationTokenSource();
             UseWaitCursor = true;
             UpdateButtons();
+            NotifyBusyChanged();
             return true;
         }
 
@@ -537,6 +541,7 @@ namespace NPIC_CARD_APP
             _cts = null;
             UseWaitCursor = false;
             UpdateButtons();
+            NotifyBusyChanged();
         }
 
         private static CheckBox Check(string text, bool isChecked)

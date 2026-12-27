@@ -765,22 +765,49 @@ namespace NPIC_CARD_APP
         private static void Hub()
         {
             A("Settings & Help", "ការកំណត់ និងជំនួយ");
-            A("Appearance, language, folders, settings, printer driver, system info, updates and the user guide",
-                "រូបរាង ភាសា ថត ការកំណត់ driver ម៉ាស៊ីនបោះពុម្ព ព័ត៌មានប្រព័ន្ធ កំណែថ្មី និងការណែនាំប្រើប្រាស់");
+            // ---- Settings view (SettingsView.cs, MainForm.Settings.cs) ----
+            A("Preferences", "ចំណូលចិត្ត");
+            A("General", "ទូទៅ");
+            A("Files", "ឯកសារ");
+            A("Connections", "ការភ្ជាប់");
+            A("Help & system", "ជំនួយ និងប្រព័ន្ធ");
+            A("Backup & Restore", "បម្រុងទុក និងស្ដារឡើងវិញ");
+            A("Edit Details", "កែព័ត៌មានលម្អិត");
+            A("Edit details", "កែព័ត៌មានលម្អិត");
+            A("More", "ច្រើនទៀត");
+            A("Settings last saved {0}", "ការកំណត់រក្សាទុកចុងក្រោយ {0}");
+            A("Switches and check boxes are saved at once. To search every setting of the app and this PC, open",
+                "ប៊ូតុងបិទបើក និងប្រអប់ធីកត្រូវបានរក្សាទុកភ្លាមៗ។ ដើម្បីស្វែងរកការកំណត់ទាំងអស់របស់កម្មវិធី និងកុំព្យូទ័រនេះ សូមបើក");
+            A("WHEN CARD STUDIO STARTS", "ពេលបើក CARD STUDIO");
+            A("Daily Backup", "បម្រុងទុកប្រចាំថ្ងៃ");
+            A("Save the settings, history and card files to a backup once a day. Photos are not included.",
+                "បម្រុងទុកការកំណត់ ប្រវត្តិ និងឯកសារកាតម្ដងក្នុងមួយថ្ងៃ។ មិនរួមបញ្ចូលរូបថតទេ។");
+            A("Check for Updates on Start", "ពិនិត្យរកកំណែថ្មីពេលបើក");
+            A("Look for a newer version of Card Studio at most once a day.",
+                "ស្វែងរកកំណែថ្មីរបស់ Card Studio យ៉ាងច្រើនម្ដងក្នុងមួយថ្ងៃ។");
+            A("WHILE YOU WORK", "ពេលកំពុងធ្វើការ");
+            A("INCLUDE IN A BACKUP", "រួមបញ្ចូលក្នុងការបម្រុងទុក");
+            A("Student photos", "រូបថតនិស្សិត");
+            A("Student CSV and Excel files", "ឯកសារ CSV និង Excel របស់និស្សិត");
+            A("PRINTING", "ការបោះពុម្ព");
+            A("List every installed printer", "បង្ហាញម៉ាស៊ីនបោះពុម្ពទាំងអស់");
+            A("Print backs without messages", "បោះពុម្ពខាងក្រោយដោយមិនបង្ហាញសារ");
+            A("How Card Studio looks, and where it finds the student photos. Nothing changes until you click Save Changes.",
+                "រូបរាងរបស់ Card Studio និងកន្លែងរករូបថតនិស្សិត។ គ្មានអ្វីផ្លាស់ប្ដូរទេ រហូតដល់អ្នកចុច រក្សាទុកការកែ។");
+            A("Chosen on the Cards page: Print setup → Printer.", "ជ្រើសនៅទំព័រកាត៖ ការកំណត់បោះពុម្ព → ម៉ាស៊ីនបោះពុម្ព។");
+            A("No photo folder is set yet.", "មិនទាន់កំណត់ថតរូបថតទេ។");
+            A("Choose Folder", "ជ្រើសថត");
+            A("No folder chosen", "មិនទាន់ជ្រើសថត");
+            A("Card Studio restarts to apply a new theme, colour or language. Printed cards are not affected.",
+                "Card Studio នឹងបើកឡើងវិញ ដើម្បីអនុវត្តស្បែក ពណ៌ ឬភាសាថ្មី។ កាតដែលបោះពុម្ពមិនប៉ះពាល់ទេ។");
+            A("Save and restart Card Studio?", "រក្សាទុក ហើយបើក Card Studio ឡើងវិញ?");
             A("Light Mode", "របៀបភ្លឺ");
             A("Dark Mode", "របៀបងងឹត");
-            A("Switch back to the light colours. The app restarts to apply it; printed cards are not affected.",
-                "ត្រឡប់ទៅពណ៌ភ្លឺវិញ។ កម្មវិធីនឹងបើកឡើងវិញ កាតដែលបោះពុម្ពមិនប៉ះពាល់ទេ។");
-            A("Dark colours, easier on the eyes in a dim room. The app restarts to apply it; printed cards are not affected.",
-                "ពណ៌ងងឹត ស្រួលភ្នែកក្នុងបន្ទប់ស្រអាប់។ កម្មវិធីនឹងបើកឡើងវិញ កាតដែលបោះពុម្ពមិនប៉ះពាល់ទេ។");
-            A("Theme Color…", "ពណ៌ចម្បង…");
             A("Dim Behind Popups", "ធ្វើឲ្យស្រអាប់ពីក្រោយផ្ទាំង");
             A("Darken the screen behind a popup window while it is open. Turn it off to keep the windows behind fully " +
               "visible. Applies right away.",
                 "ធ្វើឲ្យអេក្រង់ពីក្រោយផ្ទាំងលេចឡើងស្រអាប់ ពេលផ្ទាំងនោះបើក។ បិទវា ដើម្បីឲ្យបង្អួចខាងក្រោយមើលឃើញច្បាស់។ " +
                 "មានប្រសិទ្ធភាពភ្លាមៗ។");
-            A("Primary colour of buttons, tabs and highlights, now {0}. Pick a preset or any colour, with a live preview.",
-                "ពណ៌ប៊ូតុង ផ្ទាំង និងការរំលេច ឥឡូវជា {0}។ ជ្រើសពណ៌ណាមួយ ដោយមើលផ្ទាល់។");
             A("Auto Load Data on Start", "ផ្ទុកទិន្នន័យដោយស្វ័យប្រវត្តិពេលបើក");
             A("Load the student list used last again when Card Studio opens: the same CSV or Excel file(s), web API, " +
               "SQL Server or Google Sheet. Turn it off to start with an empty list.",
@@ -824,29 +851,9 @@ namespace NPIC_CARD_APP
             A("Refreshed the photos, print history and tags", "បានផ្ទុករូបថត ប្រវត្តិបោះពុម្ព និងស្លាកឡើងវិញ");
             A("Refreshed the photos, print history and tags. There is no student list to load again: use Import Students… (Ctrl+L)",
                 "បានផ្ទុករូបថត ប្រវត្តិបោះពុម្ព និងស្លាកឡើងវិញ។ គ្មានបញ្ជីនិស្សិតដើម្បីផ្ទុកម្ដងទៀតទេ៖ សូមប្រើ នាំចូលនិស្សិត… (Ctrl+L)");
-            A("All Settings…", "ការកំណត់ទាំងអស់…");
-            A("Every setting of the app and this PC: printer, tray, files, API, card text, fonts. Export, import or back them up.",
-                "រាល់ការកំណត់៖ ម៉ាស៊ីនបោះពុម្ព ថាស ឯកសារ API អត្ថបទកាត។ នាំចេញ នាំចូល ឬបម្រុងទុក។");
-            A("Folders…", "ថត…");
-            A("Every folder the app uses: photos, backups, app data, card images. Open, change or create them.",
-                "រាល់ថតដែលកម្មវិធីប្រើ៖ រូបថត ការបម្រុងទុក ទិន្នន័យ។ បើក ប្ដូរ ឬបង្កើតវា។");
-            A("Epson Driver Setup…", "Driver Epson…");
-            A("Choose the Epson card printer and save its paper source, paper type and quality.",
-                "ជ្រើសម៉ាស៊ីនបោះពុម្ព Epson ហើយរក្សាទុកប្រភពក្រដាស ប្រភេទក្រដាស និងគុណភាព។");
             A("System Info", "ព័ត៌មានប្រព័ន្ធ");
-            A("Version, students loaded, cards printed, RFID cards, data files, printer, fonts and card images of this PC.",
-                "កំណែ និស្សិត កាតបានបោះពុម្ព RFID ឯកសារ ម៉ាស៊ីនបោះពុម្ព និងពុម្ពអក្សររបស់កុំព្យូទ័រនេះ។");
             A("Help & About", "ជំនួយ និងអំពី");
-            A("What Card Studio does, step-by-step guide, shortcuts and troubleshooting, in English or Khmer · ជាភាសាខ្មែរ.",
-                "ការណែនាំមួយជំហានម្ដងៗ ផ្លូវកាត់ និងការដោះស្រាយបញ្ហា ជាភាសាខ្មែរ ឬអង់គ្លេស។");
             A("Check for Updates", "ពិនិត្យរកកំណែថ្មី");
-            A("Version {0} is installed. Look for a newer version and install it; settings, print history and card images are kept.",
-                "បានដំឡើងកំណែ {0}។ ស្វែងរក និងដំឡើងកំណែថ្មី ដោយរក្សាការកំណត់ និងប្រវត្តិ។");
-            A("License…", "អាជ្ញាប័ណ្ណ…");
-            A(". Enter a new serial number from your administrator to renew it.",
-                "។ បញ្ចូលលេខសៀរៀលថ្មី ដើម្បីបន្តសុពលភាព។");
-            A("Show Card Studio in English. The app restarts to apply it; printed cards are not affected.",
-                "បង្ហាញ Card Studio ជាភាសាអង់គ្លេស។ កម្មវិធីនឹងបើកឡើងវិញ កាតដែលបោះពុម្ពមិនប៉ះពាល់ទេ។");
         }
     }
 }

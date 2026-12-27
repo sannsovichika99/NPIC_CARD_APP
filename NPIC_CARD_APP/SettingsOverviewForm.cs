@@ -25,7 +25,7 @@ namespace NPIC_CARD_APP
     /// SQL Server… opens the connection page; students loaded there are handed to the main window through
     /// <see cref="SqlStudents"/>.
     /// Export… / Import… save the settings to a file and load them back (backup, or set up another PC);
-    /// after an import <see cref="SettingsImported"/> tells the main window to reload its controls.
+    /// after an import <see cref="Imported"/> tells the main window to reload its controls.
     /// </summary>
     public class SettingsOverviewForm : ModalForm
     {
@@ -61,8 +61,8 @@ namespace NPIC_CARD_APP
         private bool _attentionOnly;          // "Needs attention" picked: only the orange rows
         private ContextMenuStrip _rowMenu;
 
-        /// <summary>True after Import… replaced the settings: the main window must reload its controls.</summary>
-        public bool SettingsImported { get; private set; }
+        /// <summary>Import… replaced the settings: the main window must reload its controls.</summary>
+        public event EventHandler Imported;
 
         /// <summary>Students loaded with SQL Server… (null when none were loaded); the main window shows them.</summary>
         public List<Student> SqlStudents { get; private set; }
@@ -424,7 +424,7 @@ namespace NPIC_CARD_APP
                 return;
             }
 
-            SettingsImported = true;
+            if (Imported != null) Imported(this, EventArgs.Empty);
             Reload();
             string counts = _lblSummary.Text.Split(new[] { Environment.NewLine }, StringSplitOptions.None)[0];
             _lblSummary.Text = counts + Environment.NewLine + "Imported from " + path +
@@ -528,9 +528,9 @@ namespace NPIC_CARD_APP
 
             // ---- Appearance ----
             add("Appearance", "Colour theme", s.DarkMode ? "Dark" : "Light", false,
-                "Switch with Settings & Help… → Dark Mode / Light Mode in the sidebar (restarts the app). Printed cards are not affected.", null);
+                "Switch with Settings → Preferences → Edit details (restarts the app). Printed cards are not affected.", null);
             add("Appearance", "Primary colour", AccentPalette.Describe(s.AccentColor), false,
-                "Change it with Settings & Help… → Theme Color… in the sidebar (restarts the app). Printed cards are not affected.", null);
+                "Change it in Settings → Preferences → Edit details (restarts the app). Printed cards are not affected.", null);
             add("Appearance", "Language", Lang.IsKhmerCode(s.UiLanguage) ? "Khmer" : "English", false,
                 "Switch with the language menu in the top bar, Settings & Help… → Language or Ctrl+Shift+L (restarts the app). " +
                 "Printed cards are not affected.", null);

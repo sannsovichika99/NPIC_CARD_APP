@@ -54,10 +54,12 @@ namespace NPIC_CARD_APP
                 "បង្ហាញកាតដែលបានពិនិត្យដោយកម្មវិធីទូរស័ព្ទ (កូដ QR, RFID ឬអត្តលេខ) ភ្លាមៗពេលស្កេន៖ នៅមានសុពលភាព ផុតកំណត់ បាត់ ឬមិនស្គាល់ (Ctrl+Shift+7)");
             A("Cards: the card preview, the student and the print setup  ·  Students: every loaded student as a list  ·  " +
               "Dashboard: charts of the students (Ctrl+Shift+6)  ·  Telegram: the group messages read by your bot (Ctrl+Shift+Y)  ·  " +
-              "Card Check: the cards checked with the phone app (Ctrl+Shift+7)",
+              "Card Check: the cards checked with the phone app (Ctrl+Shift+7)  ·  " +
+              "Settings: preferences, folders, backup, printer driver, updates and help (Ctrl+,)",
                 "កាត៖ មើលកាតជាមុន និស្សិត និងការកំណត់បោះពុម្ព  ·  និស្សិត៖ បញ្ជីនិស្សិតដែលបានផ្ទុកទាំងអស់  ·  " +
                 "ផ្ទាំងវិភាគ៖ ក្រាហ្វិកនិស្សិត (Ctrl+Shift+6)  ·  Telegram៖ សារក្រុមដែល bot របស់អ្នកបានអាន (Ctrl+Shift+Y)  ·  " +
-                "ពិនិត្យកាត៖ កាតដែលបានពិនិត្យដោយកម្មវិធីទូរស័ព្ទ (Ctrl+Shift+7)");
+                "ពិនិត្យកាត៖ កាតដែលបានពិនិត្យដោយកម្មវិធីទូរស័ព្ទ (Ctrl+Shift+7)  ·  " +
+                "ការកំណត់៖ ចំណូលចិត្ត ថត ការបម្រុងទុក driver ម៉ាស៊ីនបោះពុម្ព កំណែថ្មី និងជំនួយ (Ctrl+,)");
             A("Cards checked", "កាតបានពិនិត្យ");
             A("Need attention", "ត្រូវពិនិត្យមើល");
             A("Expired, reported lost, replaced by another card, to check by RFID, or not in the loaded student list",

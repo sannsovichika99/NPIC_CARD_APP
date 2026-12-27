@@ -77,16 +77,21 @@ namespace NPIC_CARD_APP
             _viewTabs.SelectedIndex = (int)(TelegramShown ? MainView.Cards : MainView.Telegram);
         }
 
-        /// <summary>Settings &amp; Help → Telegram Bot…, Telegram → Bot Settings…: the bot token, auto-connect and messages file.</summary>
+        /// <summary>Telegram → Bot Settings… (a popup; also the Telegram Bot page of the Settings view): the bot token, auto-connect and messages file.</summary>
         private void ShowTelegramBotSettings()
         {
             if (!Allow(Permission.Telegram)) return;   // MainForm.Roles.cs
             using (var form = new TelegramBotSettingsForm(Telegram, _settings, () => SaveSettings(false))) form.ShowDialog(this);
+            AfterTelegramBotSettings();
+        }
+
+        private void AfterTelegramBotSettings()
+        {
             // The Name after phrases may have changed there: the reader finds the names of its messages again.
             if (_telegramView != null) _telegramView.ReloadMessages();
         }
 
-        /// <summary>The reader's state for the Settings &amp; Help page; null when no bot token is saved yet.</summary>
+        /// <summary>The reader's state for the Settings view; null when no bot token is saved yet.</summary>
         private ReaderStatus? TelegramHubStatus()
         {
             if (_telegram != null && _telegram.Status != ReaderStatus.Disconnected) return _telegram.Status;

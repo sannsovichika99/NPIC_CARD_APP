@@ -9,7 +9,7 @@ namespace NPIC_CARD_APP
 {
     /// <summary>
     /// "Activate Card Studio": shown before the main window until a serial number valid for this PC, and not expired,
-    /// is entered (see <see cref="LicenseService"/>). Also the "License" page (<see cref="ShowRenew"/>) to renew a serial. Shows the Machine ID to send to the administrator, takes the serial they send back.
+    /// is entered (see <see cref="LicenseService"/>). Also the "License" page (<see cref="CreateRenew"/>) to renew a serial. Shows the Machine ID to send to the administrator, takes the serial they send back.
     /// Exit (or the X) closes the app.
     /// </summary>
     public sealed class ActivationForm : ModalForm
@@ -38,18 +38,12 @@ namespace NPIC_CARD_APP
         }
 
         /// <summary>
-        /// "License" page (Settings &amp; Help → License…): shows the expiry date and takes a new serial to renew it.
-        /// True when a new serial was saved.
+        /// "License" page of the Settings view: shows the expiry date and takes a new serial to renew it.
+        /// Its DialogResult is OK once a new serial is saved.
         /// </summary>
-        public static bool ShowRenew(IWin32Window owner)
+        public static ActivationForm CreateRenew()
         {
-            using (var form = new ActivationForm(LicenseService.Check(), true))
-                if (form.ShowDialog(owner) != DialogResult.OK) return false;
-
-            LicenseStatus now = LicenseService.Check();
-            AppDialog.Show(owner, "The new serial number is saved.\n\n" + now.Describe() + ".", "License",
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return true;
+            return new ActivationForm(LicenseService.Check(), true);
         }
 
         private ActivationForm(LicenseStatus status, bool renew)
@@ -225,6 +219,7 @@ namespace NPIC_CARD_APP
         /// <summary>Grows / shrinks the window so the error line always fits.</summary>
         private void FitHeight()
         {
+            if (Embedded) return;   // fills the Settings view
             Control body = _txtSerial.Parent;
             Size pref = body.GetPreferredSize(new Size(ClientSize.Width, 0));
             ClientSize = new Size(ClientSize.Width, HeaderHeight + pref.Height + 8 + ModalUi.FooterHeight);
@@ -247,7 +242,7 @@ namespace NPIC_CARD_APP
 
         protected override void OnLoad(EventArgs e)
         {
-            ClientSize = _clientSize;   // again now that the real frame is known; before base.OnLoad centres the window
+            if (!Embedded) ClientSize = _clientSize;   // again now that the real frame is known; before base.OnLoad centres the window
             base.OnLoad(e);
             if (_lblError.Visible) FitHeight();
             ActiveControl = _txtSerial;

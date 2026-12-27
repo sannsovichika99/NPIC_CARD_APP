@@ -128,6 +128,7 @@ namespace NPIC_CARD_APP
         /// </summary>
         private PhotoDropPlan PlanPhotoDrop(IDataObject data, int keyState)
         {
+            if (SettingsBusy) return null;   // a backup or restore is running
             string[] files = ReadFileDrop(data);
             string[] key = files;   // what the cached plan is for
             string dataName = null;

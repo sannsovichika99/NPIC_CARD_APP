@@ -192,7 +192,7 @@ namespace NPIC_CARD_APP
 
         private bool AnyModalOpen()
         {
-            return Application.OpenForms.Cast<Form>().Any(f => f != this && f.Visible && f.Modal);
+            return SettingsBusy || Application.OpenForms.Cast<Form>().Any(f => f != this && f.Visible && f.Modal);
         }
 
         /// <summary>

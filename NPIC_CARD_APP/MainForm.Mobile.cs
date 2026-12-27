@@ -185,7 +185,7 @@ namespace NPIC_CARD_APP
             // Changing the selection under an open window (designer, settings, a print question…) would be confusing:
             // only the Mobile App page may stay open, as it is often left showing its QR code.
             bool busy = Application.OpenForms.Cast<Form>().Any(f => f != this && f != mayBeOpen && f.Visible && f.Modal && !(f is MobileLinkForm));
-            return busy ? "Card Studio is busy: a window is open on the PC. Close it there, then try again." : null;
+            return busy || SettingsBusy ? "Card Studio is busy: a window is open on the PC. Close it there, then try again." : null;
         }
 
         string IMobileLinkHost.RequestPrint(Student s, bool front, string device)
@@ -257,7 +257,7 @@ namespace NPIC_CARD_APP
                     return new PcFindResult { Problem = "The user signed in to Card Studio on the PC may not open the Student Dashboard." };
                 // Switching the view under an open window (a print question, settings…) would go unseen: as for prints.
                 bool busy = Application.OpenForms.Cast<Form>().Any(f => f != this && f.Visible && f.Modal && !(f is MobileLinkForm));
-                if (busy) return new PcFindResult { Problem = "Card Studio is busy: a window is open on the PC. Close it there, then try again." };
+                if (busy || SettingsBusy) return new PcFindResult { Problem = "Card Studio is busy: a window is open on the PC. Close it there, then try again." };
 
                 if (!DashboardShown) _viewTabs.SelectedIndex = (int)MainView.Dashboard;   // through the tabs, like every way to a view
                 if (!DashboardShown) return new PcFindResult { Problem = "The Student Dashboard could not be opened on the PC." };

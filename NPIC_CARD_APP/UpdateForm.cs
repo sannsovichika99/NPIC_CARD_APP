@@ -158,9 +158,14 @@ namespace NPIC_CARD_APP
             if (e.KeyCode == Keys.F5) { BeginCheck(); e.Handled = true; }
         }
 
+        /// <summary>The new version is being downloaded; the setup starts, and closes the app, right after it.</summary>
+        internal override bool Busy { get { return _cts != null && _state == State.Downloading; } }
+
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
-            if (_cts != null && !SetupStarted)
+            // Only checking while the whole app closes or restarts: nothing to wait for.
+            bool appExit = e.CloseReason == CloseReason.ApplicationExitCall && !Busy;
+            if (_cts != null && !SetupStarted && !appExit)
             {
                 // Closed (X / Alt+F4) while checking or downloading: cancel first, then close when it has stopped.
                 e.Cancel = true;
@@ -352,6 +357,8 @@ namespace NPIC_CARD_APP
             _btnInstall.Visible = _btnSkip.Visible = _found != null;
             _btnInstall.Enabled = _btnSkip.Enabled = !busy && _found != null;
             _btnClose.Text = busy ? "Cancel" : "Close";
+            if (Embedded) _btnClose.Visible = busy;   // as a page of the Settings view there is only something to cancel
+            NotifyBusyChanged();
         }
 
         private void ShowStatus(string text, Color color)

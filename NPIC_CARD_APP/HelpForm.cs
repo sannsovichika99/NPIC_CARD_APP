@@ -1033,12 +1033,16 @@ namespace NPIC_CARD_APP
                        "**Import…** ជំនួសការកំណត់ទាំងអស់ដោយឯកសារដែលបាន export។ ការកំណត់បច្ចុប្បន្នត្រូវបានបម្រុងទុកជាមុន (settings.backup.xml)។"));
 
             w.Heading(T("Other", "ផ្សេងៗ"));
-            w.Bullet(T("**Settings & Help…** — one page with **Dark Mode / Light Mode**, **Theme Color…**, **Language**, **Folders…**, " +
-                       "**All Settings…**, **System Info**, **Check for Updates** and **Help & About**. " +
-                       "Their shortcuts (Ctrl+Shift+L, Ctrl+Shift+F, Ctrl+,, Ctrl+Shift+I, Ctrl+U, F1) still open each one directly.",
-                       "**Settings & Help…** — ទំព័រតែមួយដែលមាន **Dark Mode / Light Mode** **Theme Color…** **Language** **Folders…** " +
-                       "**All Settings…** **System Info** **Check for Updates** និង **Help & About**។ " +
-                       "ផ្លូវកាត់ (Ctrl+Shift+L, Ctrl+Shift+F, Ctrl+,, Ctrl+Shift+I, Ctrl+U, F1) នៅតែបើកនីមួយៗដោយផ្ទាល់។"));
+            w.Bullet(T("**Settings** — the last tab of the main window (also **App → Settings & Help…**). **Preferences** has the switches, saved at once, " +
+                       "and **Edit details**: theme, main colour, language and photo folder, saved with **Save Changes**. The list at the left opens " +
+                       "**All Settings**, **Folders**, **Backup & Restore**, **Telegram Bot**, **Epson Driver Setup**, **System Info**, " +
+                       "**Check for Updates** and **License** in the same place. " +
+                       "Their shortcuts (Ctrl+, Ctrl+Shift+F, Ctrl+Shift+B, Ctrl+Shift+E, Ctrl+Shift+I, Ctrl+U) open each one directly; Esc goes back.",
+                       "**Settings** — ផ្ទាំងចុងក្រោយនៃបង្អួចមេ (ឬ **App → Settings & Help…**)។ **Preferences** មានប៊ូតុងបិទបើកដែលរក្សាទុកភ្លាមៗ " +
+                       "និង **Edit details**៖ ស្បែក ពណ៌ចម្បង ភាសា និងថតរូបថត ដែលរក្សាទុកដោយ **Save Changes**។ បញ្ជីខាងឆ្វេងបើក " +
+                       "**All Settings** **Folders** **Backup & Restore** **Telegram Bot** **Epson Driver Setup** **System Info** " +
+                       "**Check for Updates** និង **License** នៅកន្លែងតែមួយ។ " +
+                       "ផ្លូវកាត់ (Ctrl+, Ctrl+Shift+F, Ctrl+Shift+B, Ctrl+Shift+E, Ctrl+Shift+I, Ctrl+U) បើកនីមួយៗដោយផ្ទាល់ ហើយ Esc ត្រឡប់ក្រោយ។"));
             w.Bullet(T("**Check for Updates** (Ctrl+U) — looks for a newer version in Card Studio's GitHub releases (needs the " +
                        "internet) and installs it. Card Studio closes, Windows asks for " +
                        "administrator approval, and your settings, print history, RFID file and card images are kept. " +
@@ -1049,16 +1053,16 @@ namespace NPIC_CARD_APP
                        "កម្មវិធីក៏ពិនិត្យដោយខ្លួនឯងម្តងក្នុងមួយថ្ងៃពេលបើកដែរ — ដោះធីកជម្រើសនៅលើទំព័រនោះ ដើម្បីបញ្ឈប់។"));
             w.Bullet(T("**Folders…** (Ctrl+Shift+F) — every folder the app uses: open, change or create them.",
                        "**Folders…** (Ctrl+Shift+F) — ថតទាំងអស់ដែលកម្មវិធីប្រើ៖ បើក ប្តូរ ឬបង្កើតថត។"));
-            w.Bullet(T("**Dark Mode / Light Mode** — changes the app's colours and restarts it. Printed cards are not affected.",
-                       "**Dark Mode / Light Mode** — ប្តូរពណ៌កម្មវិធី ហើយចាប់ផ្តើមកម្មវិធីឡើងវិញ។ កាតដែលបោះពុម្ពមិនរងផលប៉ះពាល់ទេ។"));
-            w.Bullet(T("**Theme Color…** — choose the main colour of buttons, tabs and highlights (10 colours or any custom colour), " +
+            w.Bullet(T("**Colour theme** (Light / Dark) — changes the app's colours and restarts it. Printed cards are not affected.",
+                       "**Colour theme** (Light / Dark) — ប្តូរពណ៌កម្មវិធី ហើយចាប់ផ្តើមកម្មវិធីឡើងវិញ។ កាតដែលបោះពុម្ពមិនរងផលប៉ះពាល់ទេ។"));
+            w.Bullet(T("**Primary colour** — choose the main colour of buttons, tabs and highlights (10 colours or any custom colour), " +
                        "with a live preview. The app restarts to apply it. Printed cards are not affected.",
-                       "**Theme Color…** — ជ្រើសរើសពណ៌ចម្បងរបស់ប៊ូតុង ផ្ទាំង និងការរំលេច (ពណ៌ ១០ ឬពណ៌ផ្ទាល់ខ្លួន) " +
+                       "**Primary colour** — ជ្រើសរើសពណ៌ចម្បងរបស់ប៊ូតុង ផ្ទាំង និងការរំលេច (ពណ៌ ១០ ឬពណ៌ផ្ទាល់ខ្លួន) " +
                        "ដោយមានការមើលជាមុនភ្លាមៗ។ កម្មវិធីនឹងចាប់ផ្តើមឡើងវិញដើម្បីអនុវត្ត។ កាតដែលបោះពុម្ពមិនរងផលប៉ះពាល់ទេ។"));
-            w.Bullet(T("**Language** — the flag menu (**EN ▾ / KH ▾**) in the top bar (or **Settings & Help… → Language**, Ctrl+Shift+L) shows " +
+            w.Bullet(T("**Language** — the flag menu (**EN ▾ / KH ▾**) in the top bar (or **Settings → Preferences**, Ctrl+Shift+L) shows " +
                        "every window of the app in English or Khmer. The app restarts to apply it, and this guide switches with it. " +
                        "Printed cards are not affected: their text comes from **Card Text…** and the card design.",
-                       "**Language** — ម៉ឺនុយទង់ជាតិ (**EN ▾ / KH ▾**) នៅរបារខាងលើ (ឬ **Settings & Help… → Language**, Ctrl+Shift+L) បង្ហាញ" +
+                       "**Language** — ម៉ឺនុយទង់ជាតិ (**EN ▾ / KH ▾**) នៅរបារខាងលើ (ឬ **Settings → Preferences**, Ctrl+Shift+L) បង្ហាញ" +
                        "គ្រប់ផ្ទាំងរបស់កម្មវិធីជាភាសាអង់គ្លេស ឬភាសាខ្មែរ។ កម្មវិធីនឹងចាប់ផ្តើមឡើងវិញដើម្បីអនុវត្ត ហើយការណែនាំនេះប្តូរតាម។ " +
                        "កាតដែលបោះពុម្ពមិនរងផលប៉ះពាល់ទេ៖ អត្ថបទរបស់វាមកពី **Card Text…** និងការរចនាកាត។"));
             w.Bullet(T("**Card images** (logos, stamp, QR and social icons) live in the **Assets** folder next to the app.",

@@ -13,7 +13,6 @@ namespace NPIC_CARD_APP
             A("Custom…", "ផ្ទាល់ខ្លួន…");
             A("Choose any colour", "ជ្រើសពណ៌ណាមួយ");
             A("PREVIEW", "មើលជាមុន");
-            A("Apply & Restart", "អនុវត្ត និងបើកឡើងវិញ");
             A("Custom colour", "ពណ៌ផ្ទាល់ខ្លួន");
             A("  ·  white text on buttons {0}:1", "  ·  អក្សរសលើប៊ូតុង {0}:1");
             A("  ·  darkened to {0} so button text stays readable", "  ·  ធ្វើឱ្យងងឹតទៅ {0} ដើម្បីឱ្យអក្សរលើប៊ូតុងនៅតែអានបាន");
@@ -182,11 +181,11 @@ namespace NPIC_CARD_APP
                 "នឹងត្រូវផ្ទុកម្ដងទៀតពេលកម្មវិធីចាប់ផ្ដើម។");
             A("Dark", "ងងឹត");
             A("Light", "ភ្លឺ");
-            A("Switch with Settings & Help… → Dark Mode / Light Mode in the sidebar (restarts the app). Printed cards are not affected.",
-                "ប្ដូរដោយ ការកំណត់ និងជំនួយ… → របៀបងងឹត / របៀបភ្លឺ នៅរបារចំហៀង (កម្មវិធីបើកឡើងវិញ)។ កាតដែលបានបោះពុម្ពមិនមានការប៉ះពាល់ទេ។");
+            A("Switch with Settings → Preferences → Edit details (restarts the app). Printed cards are not affected.",
+                "ប្ដូរនៅ ការកំណត់ → ចំណូលចិត្ត → កែព័ត៌មានលម្អិត (កម្មវិធីបើកឡើងវិញ)។ កាតដែលបានបោះពុម្ពមិនមានការប៉ះពាល់ទេ។");
             A("Primary colour", "ពណ៌ចម្បង");
-            A("Change it with Settings & Help… → Theme Color… in the sidebar (restarts the app). Printed cards are not affected.",
-                "ប្ដូរវាដោយ ការកំណត់ និងជំនួយ… → ពណ៌ចម្បង… នៅរបារចំហៀង (កម្មវិធីបើកឡើងវិញ)។ កាតដែលបានបោះពុម្ពមិនមានការប៉ះពាល់ទេ។");
+            A("Change it in Settings → Preferences → Edit details (restarts the app). Printed cards are not affected.",
+                "ប្ដូរវានៅ ការកំណត់ → ចំណូលចិត្ត → កែព័ត៌មានលម្អិត (កម្មវិធីបើកឡើងវិញ)។ កាតដែលបានបោះពុម្ពមិនមានការប៉ះពាល់ទេ។");
             A("Language", "ភាសា");
             A("English", "អង់គ្លេស");
             A("Khmer", "ខ្មែរ");
