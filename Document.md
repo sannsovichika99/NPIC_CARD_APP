@@ -1,6 +1,86 @@
-### v1.0.2.0
+### v1.0.2.1
 
 Release date: not released yet
+
+This version adds Team: PCs on the same network share their print history, student tags and RFID cards. Lost RFID cards are now blocked, and every replaced or deleted card is kept in a card history. The phone app reads RFID cards and checks whether a card is valid, and the PC shows each check in the new Card Check tab. In Telegram, students can see their card with /check or /video, write to the administrator with /message and send a new photo with /photo. Settings is now a tab of the main window.
+
+## Feature
+* App › Team…: PCs on the same network share their print history, student tags and RFID cards. One PC creates the team and is its host; the others choose it in the list (or type its address) and join with the team code. New prints, tags and cards show on the other PCs within a few seconds
+* Team: before Print Selected, a warning names the students whose card (the same side) another PC of the team has already printed, with the PC and the time
+* Team: every PC keeps its own files and goes on working while the host PC is off or Card Studio is closed there. What changed meanwhile is synced when the host is back. When two PCs changed the same thing, the newest change is kept
+* Team: a card reported lost on one PC is blocked on every PC. When two PCs save the same RFID card for two students, it stays with the student it was saved for last, and the team's activity list and the card history say so
+* Team: print history deleted on one PC stays on the others. Student lists, photos, card designs, settings and users are not shared
+* Team: the window shows the PCs in the team, who works on them, which are online, and what was synced. The host can remove a PC, make a new team code, and allow the team in Windows Firewall (TCP and UDP port 8767). The status bar shows how many PCs are online
+* Team: what the PCs send each other is encrypted with the team code. The team belongs to the data workspace in use
+* New permission Team (Administration): create, join or leave a team. Members do not have it unless the administrator ticks it
+* Replace RFID Card: saving a new card for a student who already has one asks why: Lost, Damaged, Reprinted, Correction or Other, with a note such as a receipt number. The old card number is kept in the card history
+* Lost cards are blocked: a card replaced or deleted with the reason Lost cannot be saved for any student again. Only an administrator can save it anyway, when it was marked lost by mistake
+* RFID Card History (History… on the RFID tab, Card History… in RFID Cards): the cards a student had before, or the changes of every student: when, the old and new card, the reason, the note, and who did it on which PC. Cards still blocked are in red. Kept in a file beside the RFID file, named after it with -history
+* Lost cards for the gate (.xlsx / .csv)… in the export menu of Student List and Student Dashboard, and Export Lost Cards… in RFID Cards: the blocked card numbers with the student, the date and the new card, to import into the gate or attendance system
+* Backup & Restore includes the card history, and changing the place of the RFID file copies the history with it
+* Card Check, a new tab of the main window (also Report › Card Check, Ctrl+Shift+7): the cards checked with the phone app show on the PC as they are scanned, with the photo, the student and the result: Valid card, Check the RFID card, Card expired, Lost card (blocked), Old card (replaced), Not in the student list or Unknown card. Needs the Student Dashboard permission
+* Card Check: totals and a list for today, the last 7 days or the last 30 days, with a filter by result and a search. Double-click a row to open the student. Every check is kept in card-checks.csv in the data folder
+* Phone app › Check card reads RFID cards too: hold the card to the back of the phone (NFC). It now says when a card is reported lost, replaced or expired
+* Phone app › Find on PC: scan the card's QR code, hold the RFID card to the phone or type the NPIC-ID, and the PC opens the Student Dashboard with that student found
+* Phone app › Check card and Find on PC scan the next card by themselves: change the card in front of the camera, or hold another RFID card to the phone (Android), without tapping Scan next card. The card already shown is not scanned again
+* Filter by phone scan (off by default; a tick in Data › SQL Data Filter… and on the filter bar above the cards): a card scanned with Find on PC shows only that student in the whole app. The next scan shows the next student, and Show all brings every student back
+* Settings & Help › Global Search by Phone Scan (off by default): a card scanned in the phone app, with Check card or Find on PC, opens Find Student on the PC with that student chosen. Enter shows the card, and the next scan goes to the same popup. Turning it on turns off Filter by phone scan, and the other way round. A card reported lost or replaced does not open it
+* Print setup › RFID › Select by phone scan (off by default): a card scanned in the phone app, with Check card or Find on PC, selects its student on the PC, opens the RFID tab and puts the cursor in the RFID box. Tap the same card on the USB reader and it is saved; then scan the next card. The register row is copied to the clipboard without opening a window, and no next student is selected until the next scan. Turning it on turns off Filter by phone scan and Global Search by Phone Scan, and the other way round
+* Settings is now a tab of the main window, next to Card Check, and no longer a popup. App › Settings & Help… opens it too
+* The tabs of the main window (Cards, Students, Dashboard, Telegram, Card Check, Settings) have an icon beside their name
+* Customize Tabs, the button beside the tabs of the main window: choose which of Students, Dashboard, Telegram, Card Check and Settings show. Cards always shows. A hidden view still opens from its menu or shortcut, and Show All Tabs brings every tab back
+* Settings › Preferences: switches and check boxes for start-up, phone scan, popups, backups and printing, saved at once. Edit details has the colour theme, primary colour, language and photo folder; Save Changes saves them together and restarts Card Studio only when the look or language changed
+* Settings: All Settings, Folders, Backup & Restore, Telegram Bot, Epson Driver Setup, Help & About, System Info, Check for Updates and License open as pages inside the tab. Their shortcuts open the page, and Esc goes back. While a backup, restore or update download runs, the rest of the window is locked
+* Default tags: every workspace now has the tags rfid, success, printed and today after your own tags, and Card Studio adds them by itself. Untick Active in Student Tags › Tag List… to stop one from being added
+* Tag rfid: added when a student's RFID card is scanned and saved, and at start or Refresh All Data to every student who already has a card. Removed when the card is deleted in RFID Cards
+* Tag printed: added when a side of the card is sent to the printer. Tag success: added when that print job finishes in the Windows print queue, not when it is cancelled or ends in an error. Card Studio must stay open until the job finishes
+* Tag today: added to the cards printed today and removed when the day is over, also while Card Studio stays open or at the next start
+* Copy Card with Message… (Card menu, right-click a card, Ctrl+Alt+M): copies the card picture with a message you write once, filled in for each student with name, NPIC-ID, phone, faculty, degree or valid until. Copy Image with Text makes one picture that pastes in any app; Copy Card + Message keeps the message as text, for Word and Outlook; Copy Message copies the text alone
+* Paste Photo, under each card and in its right-click menu: uses the copied picture or photo file as that student's photo. A photo it replaces is kept in _replaced
+* Telegram bot, /check: a student types their NPIC-ID, phone number or full name (Khmer or Latin) in a private chat with the bot and gets the picture of their card (front) with their information, a button to correct what is wrong (/update with the NPIC-ID filled in) and one to check again. Open it with /check, with "/check NPIC-0012", or with the 🔍 button under the /update menu. In a group, /check only answers with a button that opens the bot in a private chat
+* /check finds only a whole NPIC-ID, phone or name. When several students have the same name or phone, the bot asks for the NPIC-ID. One chat can check 10 times an hour
+* Telegram bot, /video: like /check, but the bot sends a 6-second video of the student's card turning, front and back, with their information. Open it with /video, with "/video NPIC-0012", or with the 🎬 button under the card picture of /check. A video counts as one of the 10 checks an hour
+* Telegram bot, /message: a student writes to the administrator in a private chat with the bot. Open it with /message, with "/message text" (sent at once), or with the ✉️ button under the /update menu. Everything the student writes next is sent too, until they press ✔️ End, use /update or /check, or write nothing for 24 hours. In a group, /message only answers with a button that opens the bot in a private chat
+* Telegram › Student Messages…: the messages of /message, one chat per student, with the number not read yet. Type an answer and press Send Answer (Ctrl+Enter): the bot sends it to the student, who can answer back. An alert, the bell and the Telegram menu show new messages. It needs the Telegram Bot & Corrections permission. Kept in student-messages.json next to messages.json
+* Telegram bot, /photo: a student sends a new photo for their card in a private chat with the bot. Open it with /photo, with "/photo NPIC-0012" (also as the caption of the photo), or with the 📷 button under the card of /check. In a group the bot only answers with a button that opens the private chat
+* Telegram › Student Photos…: the photos of /photo, each beside the photo on the card now. Use This Photo saves it in the photo folder like Upload Photos (the old one is kept in _replaced; it needs the right to edit photos), Reject deletes it. The bot tells the student the result, with your reason when you reject it
+* Group Message Reader: Confirmed box on each message (a click, or Ctrl+Space): the information in the message was checked. The Confirmed switch shows only those messages, or the others. Kept in confirmed.tsv next to messages.json
+* Group Message Reader: Success box on each message (a click, or Shift+Space): the student took the card. The Success switch shows those messages, or the cards not taken yet. Kept in success.tsv next to messages.json
+* Group Message Reader: Copy Telegram User copies the @username of the senders of the selected messages, or their Telegram name when they have none
+* Group Message Reader: Copy SQL Script copies a script that chooses the students named in the messages of the list, in the same order, to run in Data › SQL Scripts. Right-click has it for the selected messages. A name that no student has, or several have, is left out and written in a comment of the script
+* SQL filters: new RFID and HasRfid columns in Data › SQL Data Filter…, SQL Scripts and the PDF Designer's SQL filter, as in the Student list with RFID filter. RFID is the card number in the RFID file: RFID IS NULL keeps the students without a card, RFID IS NOT NULL the ones with a card, RFID = '0012345678' one card
+* SQL Scripts: four new sample scripts, added at the first start: RFID – No card saved, RFID – Card saved, RFID – Printed but no card saved and RFID – Chosen cards. Sample scripts deleted before do not come back
+* Khmer translations for all of the above
+
+## Change
+* RFID Cards: Delete asks for the reason and keeps the card number in the card history
+* Student corrections: the NPIC-ID can no longer be corrected with /update, it only says who the student is. Once it is a student of the loaded list it is locked (🔒), and Cancel starts again with another one
+* Print History: Delete Selected and Clear History… delete only the entries shown in the window; a card printed meanwhile is kept
+* Phone app: new look with the Kantumruy Pro font, and a bottom menu with fewer tabs. Print Back opens from Home or Print, and This PC from the PC button at the top of Home. Printed can show one day only
+
+## Known issue
+* The card history starts with this version: cards replaced or deleted before it are not in it
+* Close the card history file in Excel before replacing or deleting a card: while it is open there, nothing is changed
+* The QR code is the same on a student's lost and new card. Check card then says Check the RFID card: only the RFID card tells which one it is
+* Phones read 13.56 MHz RFID cards only, not 125 kHz cards, and iPhones do not read MIFARE Classic. On an iPhone, tap Read RFID card for each card
+* Reading RFID cards on the phone and Find on PC need the new phone app and this version on the PC
+* /check does not verify who is asking: anyone who knows a student's NPIC-ID, phone or full name can see that student's card
+* /video shows the same information as /check, to anyone who knows the student's NPIC-ID, phone or full name
+* /video needs Windows Media Foundation (on Windows N / KN editions, the Media Feature Pack): without it the bot sends the information as text. Making a video takes some seconds, and the bot answers other students after it
+* /check works while Card Studio is open and connected, for the students of the loaded list. The phone is found only when the list has a phone column (Phone, Tel, Mobile…)
+* /message sends text only: the bot tells the student that a picture, voice message or file was not sent. One student can send 30 messages an hour
+* /message is read while Card Studio is open and connected. Telegram keeps what students write meanwhile for at most 24 hours
+* /photo: the bot cannot know who is writing, so anyone who knows a student's NPIC-ID can send a photo for them. Compare the two photos before you use one
+* /photo takes .jpg and .png, at least 300 pixels on the shorter side and at most 15 MB. One chat can send 5 photos an hour, and a newer photo for the same student from the same chat replaces the one waiting
+* /photo is read while Card Studio is open and connected. Telegram keeps what students send meanwhile for at most 24 hours
+* Student Messages shows the Telegram name of who wrote, and the NPIC-ID of their last /update when there is one. It does not verify who the student is
+* The user guide (F1) does not explain Team, the card history or the new Telegram commands yet
+
+---
+
+### v1.0.2.0
+
+Release date: 2026-12-21
 
 This version adds user accounts: everyone signs in to Card Studio as an Admin, who can do everything, or a Member, who can do only what the administrator allows. Users, roles and permissions are managed from Card Studio Admin. The Group Message Reader can now find a student named in a message, tick the students already contacted, post the printed students in a forum topic and import a group's history from Telegram Desktop. Students can send corrections to their names, gender or date of birth to the bot with /update, and staff check and apply them in Student Corrections.
 
@@ -16,18 +96,6 @@ This version adds user accounts: everyone signs in to Card Studio as an Admin, w
 * Changes made in Card Studio Admin apply straight away: a user made Admin or Member sees the menus of the new role, and a user who is disabled or deleted is signed out (once no window is open and no card is printing)
 * Users and Member permissions are kept in users.xml in %AppData%\NPIC_CARD_APP, shared by every data workspace of this Windows user. Passwords are kept only as salted hashes
 * Under each card on the main window: Copy RFID copies the student's RFID card number (its tip shows the number), or a red "No RFID card" says none is saved. Remove BG opens Remove Background for that student's photo. The card's right-click menu has Copy RFID too
-* Settings is now a tab of the main window, next to Card Check, and no longer a popup. App › Settings & Help… opens it too
-* The tabs of the main window (Cards, Students, Dashboard, Telegram, Card Check, Settings) have an icon beside their name
-* Customize Tabs, the button beside the tabs of the main window: choose which of Students, Dashboard, Telegram, Card Check and Settings show. Cards always shows. A hidden view still opens from its menu or shortcut, and Show All Tabs brings every tab back
-* Settings › Preferences: switches and check boxes for start-up, phone scan, popups, backups and printing, saved at once. Edit details has the colour theme, primary colour, language and photo folder; Save Changes saves them together and restarts Card Studio only when the look or language changed
-* Settings: All Settings, Folders, Backup & Restore, Telegram Bot, Epson Driver Setup, Help & About, System Info, Check for Updates and License open as pages inside the tab. Their shortcuts open the page, and Esc goes back. While a backup, restore or update download runs, the rest of the window is locked
-* Settings & Help › Global Search by Phone Scan (off by default): a card scanned in the phone app, with Check card or Find on PC, opens Find Student on the PC with that student chosen. Enter shows the card, and the next scan goes to the same popup. Turning it on turns off Filter by phone scan, and the other way round. A card reported lost or replaced does not open it
-* Print setup › RFID › Select by phone scan (off by default): a card scanned in the phone app, with Check card or Find on PC, selects its student on the PC, opens the RFID tab and puts the cursor in the RFID box. Tap the same card on the USB reader and it is saved; then scan the next card. The register row is copied to the clipboard without opening a window, and no next student is selected until the next scan. Turning it on turns off Filter by phone scan and Global Search by Phone Scan, and the other way round
-* Phone app › Check card and Find on PC scan the next card by themselves: change the card in front of the camera, or hold another RFID card to the phone (Android), without tapping Scan next card. The card already shown is not scanned again
-* Default tags: every workspace now has the tags rfid, success, printed and today after your own tags, and Card Studio adds them by itself. Untick Active in Student Tags › Tag List… to stop one from being added
-* Tag rfid: added when a student's RFID card is scanned and saved, and at start or Refresh All Data to every student who already has a card. Removed when the card is deleted in RFID Cards
-* Tag printed: added when a side of the card is sent to the printer. Tag success: added when that print job finishes in the Windows print queue, not when it is cancelled or ends in an error. Card Studio must stay open until the job finishes
-* Tag today: added to the cards printed today and removed when the day is over, also while Card Studio stays open or at the next start
 * Telegram › Bot Settings… (also Settings & Help › Telegram Bot…, and Bot Settings… on the reader): the bot token, Connect / Disconnect, the bot's @username and status, where messages.json is saved, Connect when Card Studio starts, the Name after phrases, and how to add the bot to a group
 * Group Message Reader: a Groups & topics sidebar with the number of messages of each: every message, one group, or one forum topic. Only the groups of the bot in use are listed
 * Group Message Reader: each message that names a student shows "Find Student ›". A click, the Find Student button or Enter opens Find Student with that name. When the student's card is printed already it shows "✓ Printed date ›" in orange, with how many times and when in the tip
@@ -40,30 +108,13 @@ This version adds user accounts: everyone signs in to Card Studio as an Admin, w
 * Sent History… (on the reader): the students posted with Create Topic…, newest first, with when, the group and the topic. Search with Ctrl+F, copy, and delete rows. Deleting a row does not remove the message from Telegram, and the student can then be posted again. Kept in posted-students.tsv next to messages.json
 * Telegram › Import Chat Export…: adds the messages of a group's history exported by Telegram Desktop (messages.html or result.json), also those sent before the bot was in the group. It shows the group, messages, dates and topics; choose the group to save them under, and a From / To date and search to import only some. Messages saved already are kept as they are, so a chat can be imported again
 * Import Chat Export: corrections students wrote in the group (wrong names, gender, date of birth…) can be added to Student Corrections at the same time
-* Student corrections: students send /update to the bot to correct their Khmer name, Latin name, gender, date of birth, phone or note. The NPIC-ID only says who they are and cannot be corrected: once it is a student of the loaded list it is locked (🔒), and Cancel starts again with another one. In a private chat with the bot, /update (or any message) shows one button per field, then Send and Cancel. In a group, /update alone answers with the form to fill in and a button that opens the bot in a private chat. The bot answers in Khmer, and /update and /start are added to the bot's command menu
+* Student corrections: students send /update to the bot to correct their NPIC-ID, Khmer name, Latin name, gender, date of birth, phone or note. In a private chat with the bot, /update (or any message) shows one button per field, then Send and Cancel. In a group, /update alone answers with the form to fill in and a button that opens the bot in a private chat. The bot answers in Khmer, and /update and /start are added to the bot's command menu
 * Student corrections: a correction a student writes in a group in their own words (e.g. "លេខរៀងទី 14 ខុសថ្ងៃខែកំណើត…") is saved too, about the one student of the loaded list whose name it gives. The new values are read only when the message makes them clear; otherwise type them on Student Corrections
 * Student corrections: an alert in the bottom-right corner of the screen says who sent a correction and what to change. Click it to check it
 * Telegram › Student Corrections…: the corrections waiting, with the student's values now and the new ones. Tick the fields to change, edit the new value if needed, then Update Student writes name_kh, name_en, gender and dob into the Excel file the list was loaded from. Reject… marks it rejected and changes nothing. With Tell the student on Telegram ticked (the default), the bot answers their message with the result. Show updated and rejected lists the requests done already
 * Student Corrections: a request with no NPIC-ID (from a group or a chat export) asks for it: type it, then press Enter
 * Telegram › Student Corrections (Excel) opens student-corrections.xlsx, every request with the values now and the new ones. Telegram › Copy /update Form for Students copies the instructions and the form to post in your Telegram group
-* Telegram bot, /check: a student types their NPIC-ID, phone number or full name (Khmer or Latin) in a private chat with the bot and gets the picture of their card (front) with their information, a button to correct what is wrong (/update with the NPIC-ID filled in) and one to check again. Open it with /check, with "/check NPIC-0012", or with the 🔍 button under the /update menu. In a group, /check only answers with a button that opens the bot in a private chat
-* /check finds only a whole NPIC-ID, phone or name. When several students have the same name or phone, the bot asks for the NPIC-ID. One chat can check 10 times an hour
-* Telegram bot, /video: like /check, but the bot sends a 6-second video of the student's card turning, front and back, with their information. Open it with /video, with "/video NPIC-0012", or with the 🎬 button under the card picture of /check. A video counts as one of the 10 checks an hour
-* Telegram bot, /message: a student writes to the administrator in a private chat with the bot. Open it with /message, with "/message text" (sent at once), or with the ✉️ button under the /update menu. Everything the student writes next is sent too, until they press ✔️ End, use /update or /check, or write nothing for 24 hours. In a group, /message only answers with a button that opens the bot in a private chat
-* Telegram › Student Messages…: the messages of /message, one chat per student, with the number not read yet. Type an answer and press Send Answer (Ctrl+Enter): the bot sends it to the student, who can answer back. An alert, the bell and the Telegram menu show new messages. It needs the Telegram Bot & Corrections permission. Kept in student-messages.json next to messages.json
-* Telegram bot, /photo: a student sends a new photo for their card in a private chat with the bot. Open it with /photo, with "/photo NPIC-0012" (also as the caption of the photo), or with the 📷 button under the card of /check. In a group the bot only answers with a button that opens the private chat
-* Telegram › Student Photos…: the photos of /photo, each beside the photo on the card now. Use This Photo saves it in the photo folder like Upload Photos (the old one is kept in _replaced; it needs the right to edit photos), Reject deletes it. The bot tells the student the result, with your reason when you reject it
 * Telegram messages: Khmer text is put in one Unicode order when it is saved and sent, so a name typed on a phone (e.g. ស + ី + ុ) matches the same name in the student list (ស + ៊ + ី). Accents typed as separate marks and Thai / Lao vowels are joined the same way
-* SQL filters: new RFID and HasRfid columns in Data › SQL Data Filter…, SQL Scripts and the PDF Designer's SQL filter, as in the Student list with RFID filter. RFID is the card number in the RFID file: RFID IS NULL keeps the students without a card, RFID IS NOT NULL the ones with a card, RFID = '0012345678' one card
-* SQL Scripts: four new sample scripts, added at the first start: RFID – No card saved, RFID – Card saved, RFID – Printed but no card saved and RFID – Chosen cards. Sample scripts deleted before do not come back
-* App › Team…: PCs on the same network share their print history, student tags and RFID cards. One PC creates the team and is its host; the others choose it in the list (or type its address) and join with the team code. New prints, tags and cards show on the other PCs within a few seconds
-* Team: before Print Selected, a warning names the students whose card (the same side) another PC of the team has already printed, with the PC and the time
-* Team: every PC keeps its own files and goes on working while the host PC is off or Card Studio is closed there. What changed meanwhile is synced when the host is back. When two PCs changed the same thing, the newest change is kept
-* Team: a card reported lost on one PC is blocked on every PC. When two PCs save the same RFID card for two students, it stays with the student it was saved for last, and the team's activity list and the card history say so
-* Team: print history deleted on one PC stays on the others. Student lists, photos, card designs, settings and users are not shared
-* Team: the window shows the PCs in the team, who works on them, which are online, and what was synced. The host can remove a PC, make a new team code, and allow the team in Windows Firewall (TCP and UDP port 8767). The status bar shows how many PCs are online
-* Team: what the PCs send each other is encrypted with the team code. The team belongs to the data workspace in use
-* New permission Team (Administration): create, join or leave a team. Members do not have it unless the administrator ticks it
 * Khmer translations for all of the above
 
 ## Admin tool
@@ -75,7 +126,6 @@ This version adds user accounts: everyone signs in to Card Studio as an Admin, w
 * The password is never sent to the PC, only its salted hash
 
 ## Change
-* Print History: Delete Selected and Clear History… delete only the entries shown in the window; a card printed meanwhile is kept
 * Ctrl+P prints the front of the selected students (the tip and the user guide now say so). Ctrl+Shift+P still prints card backs
 * The language button is removed from the header. Use Settings & Help › Language or Ctrl+Shift+L
 * Group Message Reader: the bot token and the Name after phrases are set in Bot Settings… instead of on the reader page
@@ -91,16 +141,6 @@ This version adds user accounts: everyone signs in to Card Studio as an Admin, w
 * Update Student can change only a list loaded from Excel. For a list from CSV, the web API, Google Sheets or SQL Server it asks to change the student in Card Studio only, until the list is loaded again
 * student-corrections.xlsx cannot be written while it is open in Excel. The request is kept and is in the workbook next time
 * What a student entered with the /update buttons is kept for 24 hours, and only while Card Studio is open. After that they must send /update again
-* /check does not verify who is asking: anyone who knows a student's NPIC-ID, phone or full name can see that student's card
-* /video shows the same information as /check, to anyone who knows the student's NPIC-ID, phone or full name
-* /video needs Windows Media Foundation (on Windows N / KN editions, the Media Feature Pack): without it the bot sends the information as text. Making a video takes some seconds, and the bot answers other students after it
-* /check works while Card Studio is open and connected, for the students of the loaded list. The phone is found only when the list has a phone column (Phone, Tel, Mobile…)
-* /message sends text only: the bot tells the student that a picture, voice message or file was not sent. One student can send 30 messages an hour
-* /message is read while Card Studio is open and connected. Telegram keeps what students write meanwhile for at most 24 hours
-* /photo: the bot cannot know who is writing, so anyone who knows a student's NPIC-ID can send a photo for them. Compare the two photos before you use one
-* /photo takes .jpg and .png, at least 300 pixels on the shorter side and at most 15 MB. One chat can send 5 photos an hour, and a newer photo for the same student from the same chat replaces the one waiting
-* /photo is read while Card Studio is open and connected. Telegram keeps what students send meanwhile for at most 24 hours
-* Student Messages shows the Telegram name of who wrote, and the NPIC-ID of their last /update when there is one. It does not verify who the student is
 * A student is told on Telegram only for requests the bot read: not for those from an imported chat export
 * Create Topic needs Topics turned on in the group, and the bot must be a group admin with the Manage topics right
 * Import Chat Export leaves out messages without text (photos, voice messages, stickers…), as the bot does
