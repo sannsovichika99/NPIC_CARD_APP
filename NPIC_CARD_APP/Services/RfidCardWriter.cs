@@ -259,22 +259,24 @@ namespace NPIC_CARD_APP.Services
                 text = reader.ReadToEnd();
 
             List<string> header;
-            foreach (Dictionary<string, string> row in Parse(text, path, out header))
-            {
-                list.Add(new RfidRecord
-                {
-                    StudentId = Get(row, "StudentId"),
-                    RfidUid = Get(row, "RfidUid"),
-                    NameKh = Get(row, "NameKh"),
-                    NameEn = Get(row, "NameEn"),
-                    Generation = GenColumns.Select(c => Get(row, c)).FirstOrDefault(v => v.Length > 0) ?? "",
-                    PrintedAt = ParseDate(Get(row, "PrintedAt")),
-                    UploadedAt = ParseDate(Get(row, "UploadedAt")),
-                    UploadedBy = Get(row, "UploadedBy"),
-                    Computer = Get(row, "Computer")
-                });
-            }
+            foreach (Dictionary<string, string> row in Parse(text, path, out header)) list.Add(ToRecord(row));
             return list;
+        }
+
+        private static RfidRecord ToRecord(Dictionary<string, string> row)
+        {
+            return new RfidRecord
+            {
+                StudentId = Get(row, "StudentId"),
+                RfidUid = Get(row, "RfidUid"),
+                NameKh = Get(row, "NameKh"),
+                NameEn = Get(row, "NameEn"),
+                Generation = GenColumns.Select(c => Get(row, c)).FirstOrDefault(v => v.Length > 0) ?? "",
+                PrintedAt = ParseDate(Get(row, "PrintedAt")),
+                UploadedAt = ParseDate(Get(row, "UploadedAt")),
+                UploadedBy = Get(row, "UploadedBy"),
+                Computer = Get(row, "Computer")
+            };
         }
 
         /// <summary>
@@ -315,6 +317,91 @@ namespace NPIC_CARD_APP.Services
                 }
                 return count;
             }, cancel);
+        }
+
+        // ===================== Team =====================
+
+        /// <summary>One change of the RFID file made on another PC of the team (<see cref="TeamLink"/>).</summary>
+        internal sealed class TeamCard
+        {
+            public string StudentId;
+            /// <summary>The student's card now; null = the card was deleted.</summary>
+            public RfidRecord Card;
+            /// <summary>True when the row in the file is still the one the team knows; a row changed here meanwhile is left alone.</summary>
+            public Func<RfidRecord, bool> StillKnown;
+        }
+
+        /// <summary>
+        /// Writes the card changes made on other PCs of the team. Their card history rows come first, as for a card changed here,
+        /// so a card reported lost on one PC is blocked on every PC. Columns added by hand in Excel are kept.
+        /// </summary>
+        internal static void MergeTeam(string path, IList<TeamCard> cards, IList<RfidHistoryRecord> history)
+        {
+            if (history.Count > 0) MergeHistory(HistoryPath(path), history);
+            if (cards.Count == 0) return;
+            Update(path, CancellationToken.None, (List<string> header, List<Dictionary<string, string>> rows, out bool write) =>
+            {
+                write = false;
+                string genColumn = GenColumn(header);
+                var byId = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+                foreach (Dictionary<string, string> r in rows)
+                    if (!byId.ContainsKey(Get(r, "StudentId"))) byId[Get(r, "StudentId")] = r;
+                var gone = new HashSet<Dictionary<string, string>>();
+                foreach (TeamCard c in cards)
+                {
+                    Dictionary<string, string> row;
+                    byId.TryGetValue(c.StudentId, out row);
+                    if (!c.StillKnown(row == null ? null : ToRecord(row))) continue;
+                    if (c.Card == null)
+                    {
+                        if (row == null) continue;
+                        gone.Add(row);
+                        byId.Remove(c.StudentId);
+                        write = true;
+                        continue;
+                    }
+                    if (row == null)
+                    {
+                        row = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        rows.Add(row);
+                        byId[c.StudentId] = row;
+                    }
+                    row["StudentId"] = c.StudentId;
+                    row["RfidUid"] = c.Card.RfidUid ?? "";
+                    row["NameKh"] = c.Card.NameKh ?? "";
+                    row["NameEn"] = c.Card.NameEn ?? "";
+                    row[genColumn] = c.Card.Generation ?? "";
+                    row["PrintedAt"] = FormatDate(c.Card.PrintedAt);
+                    row["UploadedAt"] = FormatDate(c.Card.UploadedAt);
+                    row["UploadedBy"] = c.Card.UploadedBy ?? "";
+                    row["Computer"] = c.Card.Computer ?? "";
+                    write = true;
+                }
+                if (gone.Count > 0) rows.RemoveAll(gone.Contains);
+                return true;
+            });
+        }
+
+        /// <summary>
+        /// Adds history rows of other PCs. Rows newer than the whole file go at the end; older ones go in their place by date,
+        /// because the last row about a card decides whether it is blocked (<see cref="BlockedCards(string)"/>).
+        /// </summary>
+        private static void MergeHistory(string path, IEnumerable<RfidHistoryRecord> records)
+        {
+            List<Dictionary<string, string>> added = records.OrderBy(r => r.ChangedAt ?? DateTime.MaxValue).Select(r =>
+            {
+                Dictionary<string, string> row = HistoryRow(r.StudentId, r.NameKh, r.NameEn, r.OldUid, r.NewUid, r.Reason, r.Note);
+                row["ChangedAt"] = r.ChangedAt.HasValue ? FormatDate(r.ChangedAt) : r.ChangedAtText ?? "";
+                row["ChangedBy"] = r.ChangedBy ?? "";
+                row["Computer"] = r.Computer ?? "";
+                return row;
+            }).ToList();
+            AppendHistory(path, added, CancellationToken.None, true);
+        }
+
+        private static string FormatDate(DateTime? at)
+        {
+            return at.HasValue ? at.Value.ToString(DateFormat, CultureInfo.InvariantCulture) : "";
         }
 
         // ===================== Save =====================
@@ -632,8 +719,11 @@ namespace NPIC_CARD_APP.Services
         /// <summary>
         /// Adds rows to the card history file, creating it with its header when missing. Earlier rows are kept exactly as
         /// they are; columns added by hand in Excel are kept, and missing standard columns are added to the header.
+        /// <paramref name="byDate"/>: a new row older than rows of the file goes before the first newer one (rows of other PCs
+        /// of the team); otherwise the new rows go at the end.
         /// </summary>
-        private static void AppendHistory(string path, IList<Dictionary<string, string>> newRows, CancellationToken cancel)
+        private static void AppendHistory(string path, IList<Dictionary<string, string>> newRows, CancellationToken cancel,
+            bool byDate = false)
         {
             using (FileStream file = OpenLocked(path, cancel, true))
             {
@@ -664,9 +754,27 @@ namespace NPIC_CARD_APP.Services
                 if (rest.Trim().Length == 0) rest = "";
                 else if (!rest.EndsWith("\n", StringComparison.Ordinal)) rest += "\r\n";
 
-                var sb = new StringBuilder(string.Join(",", header.Select(Escape))).Append("\r\n").Append(rest);
-                foreach (Dictionary<string, string> row in newRows)
-                    sb.Append(string.Join(",", header.Select(h => Escape(Get(row, h))))).Append("\r\n");
+                Func<Dictionary<string, string>, string> line = row => string.Join(",", header.Select(h => Escape(Get(row, h)))) + "\r\n";
+                var sb = new StringBuilder(string.Join(",", header.Select(Escape))).Append("\r\n");
+                if (byDate && rest.Length > 0)
+                {
+                    int dateColumn = header.FindIndex(h => Same(h, "ChangedAt")), next = 0;
+                    foreach (string old in rest.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        List<string> cells = CsvStudentLoader.ParseLine(old);
+                        DateTime? at = dateColumn < cells.Count ? ParseDate(cells[dateColumn].Trim()) : null;
+                        // A row without a date stays with the row before it.
+                        while (at.HasValue && next < newRows.Count && ParseDate(Get(newRows[next], "ChangedAt")) < at)
+                            sb.Append(line(newRows[next++]));
+                        sb.Append(old).Append("\r\n");
+                    }
+                    while (next < newRows.Count) sb.Append(line(newRows[next++]));
+                }
+                else
+                {
+                    sb.Append(rest);
+                    foreach (Dictionary<string, string> row in newRows) sb.Append(line(row));
+                }
 
                 cancel.ThrowIfCancellationRequested();
                 try

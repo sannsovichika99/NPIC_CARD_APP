@@ -110,6 +110,7 @@ namespace NPIC_CARD_APP
         private readonly ToolTip _tip = new ToolTip();
         private PillTabs _sideTabs;
         private Label _lblPage, _lblStatus, _lblStatusDot;
+        private Label _lblTeam;                               // "● Team: 3 PC(s) online" beside it (MainForm.Team.cs)
         private Label _lblPhone;                              // "● Phone connected: …" at the right of the status bar
         private Label _sumStudents, _sumSelected, _sumPrinted;   // summary line under the greeting
         private TableLayoutPanel _dashboard;
@@ -234,6 +235,7 @@ namespace NPIC_CARD_APP
             StartMobileLinkQuietly();
             StartTelegramReaderQuietly();
             StartAdminAgent();
+            StartTeam();               // print history, tags and RFID cards shared with other PCs (MainForm.Team.cs)
             StartSystemTags();         // rfid / printed / success / today (MainForm.SystemTags.cs)
             AutoLoadOnlineQuietly();   // last list from the web API, SQL Server or Google Sheets
             // First start of a new data prefix: no students yet, so go straight to importing them.
@@ -258,6 +260,7 @@ namespace NPIC_CARD_APP
             StopAdminAgent();
             StopSystemTags();
             StopMobileLink();
+            StopTeam();
             StopTelegramReader();
             SaveSettings(false);
             foreach (PreviewTile tile in _tiles) ReplaceImage(tile, null);
@@ -428,6 +431,8 @@ namespace NPIC_CARD_APP
             ToolStripMenuItem app = TopMenu("App");
             AddCommand(app, "Mobile App…", Theme.IcoPhone, ShowMobileLink, "Ctrl+Shift+M",
                 "Connect the Card Studio phone app over Wi-Fi: browse data, take student photos, check printed cards (Ctrl+Shift+M)");
+            AddCommand(app, "Team…", Theme.IcoPeople, ShowTeam, null,
+                "Share print history, student tags and RFID cards with Card Studio on other PCs of this network");
             AddCommand(app, "Full Screen", Theme.IcoFullScreen, () => ShowFullScreen(PreviewSide.Both), "F11",
                 "Full-screen card preview (F11)");
             app.DropDownItems.Add(new ToolStripSeparator());
@@ -1658,9 +1663,17 @@ namespace NPIC_CARD_APP
                 Padding = new Padding(12, 0, 0, 0)
             };
             _lblPhone.Click += (s, e) => ShowMobileLink();
+            _lblTeam = new Label
+            {
+                Dock = DockStyle.Right, AutoSize = true, Visible = false, TextAlign = ContentAlignment.MiddleRight,
+                ForeColor = Success, Font = Theme.Small, BackColor = Color.Transparent, Cursor = Cursors.Hand,
+                Padding = new Padding(12, 0, 0, 0)
+            };
+            _lblTeam.Click += (s, e) => ShowTeam();
             bar.Controls.Add(_lblStatus);       // Fill: added first so it takes the space the docked labels leave
             bar.Controls.Add(_lblStatusDot);
             bar.Controls.Add(_lblPhone);
+            bar.Controls.Add(_lblTeam);
             return bar;
         }
 
@@ -3990,6 +4003,7 @@ namespace NPIC_CARD_APP
 
             bool front = PrintFront;
             string side = front ? "FRONT" : "BACK";
+            if (!ConfirmNotPrintedByTeam(list, side)) { SetStatus("Printing cancelled."); return; }   // MainForm.Team.cs
             string slotReason;
             int perLoad = printer.CardsPerLoad(list.Count, out slotReason);
             int totalLoads = (list.Count + perLoad - 1) / perLoad;
@@ -4258,6 +4272,7 @@ namespace NPIC_CARD_APP
             try
             {
                 PrintHistory.Add(records);
+                if (_team != null) _team.SyncNow();   // the other PCs should know before they print the same card
                 return null;
             }
             catch (Exception ex)

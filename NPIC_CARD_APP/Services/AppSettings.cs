@@ -277,6 +277,56 @@ namespace NPIC_CARD_APP.Services
 
         private static readonly byte[] MobileTokenEntropy = Encoding.UTF8.GetBytes("NPIC_CARD_APP.MobileLinkToken");
 
+        // ---- Team (App › Team…): PCs of the same network that share print history, student tags and RFID cards ----
+        /// <summary>"Host" = this PC keeps the team, "Member" = it joined the team of another PC, empty = in no team.</summary>
+        public string TeamRole { get; set; }
+
+        /// <summary>Id of the team (a GUID), made with the team.</summary>
+        public string TeamId { get; set; }
+        public string TeamName { get; set; }
+
+        /// <summary>Id of this PC in the team (a GUID), made when it creates or joins one.</summary>
+        public string TeamMemberId { get; set; }
+
+        /// <summary>Address and computer name of the team's host PC, for a Member. The address is found again when it changes.</summary>
+        public string TeamHostAddress { get; set; }
+        public string TeamHostName { get; set; }
+
+        /// <summary>TCP and UDP port of the team's host (default 8767).</summary>
+        public int TeamPort { get; set; }
+
+        /// <summary>The team code, DPAPI-encrypted. Use <see cref="TeamCode"/>.</summary>
+        public string TeamCodeProtected { get; set; }
+
+        [XmlIgnore]
+        public string TeamCode
+        {
+            get { return Unprotect(TeamCodeProtected, TeamCodeEntropy); }
+            set { TeamCodeProtected = Protect(value, TeamCodeEntropy); }
+        }
+
+        private static readonly byte[] TeamCodeEntropy = Encoding.UTF8.GetBytes("NPIC_CARD_APP.TeamCode");
+
+        /// <summary>In no team any more. Also for a copy of the settings that another PC or data workspace will use.</summary>
+        public void ClearTeam()
+        {
+            TeamRole = TeamId = TeamName = TeamMemberId = TeamHostAddress = TeamHostName = TeamCodeProtected = "";
+            TeamPort = 0;
+        }
+
+        /// <summary>Stays in the team of <paramref name="other"/> (Import Settings… does not change the team of this PC).</summary>
+        public void CopyTeamFrom(AppSettings other)
+        {
+            TeamRole = other.TeamRole;
+            TeamId = other.TeamId;
+            TeamName = other.TeamName;
+            TeamMemberId = other.TeamMemberId;
+            TeamHostAddress = other.TeamHostAddress;
+            TeamHostName = other.TeamHostName;
+            TeamPort = other.TeamPort;
+            TeamCodeProtected = other.TeamCodeProtected;
+        }
+
         // ---- Telegram › Group Message Reader ----
         /// <summary>Connect the Telegram group reader when Card Studio starts (turned on by Connect, off by Disconnect).</summary>
         public bool TelegramReaderEnabled { get; set; }
@@ -599,6 +649,7 @@ namespace NPIC_CARD_APP.Services
             MobileLinkEnabled = false;
             MobileLinkPort = 8765;
             MobileLinkTokenProtected = "";
+            ClearTeam();
             TelegramReaderEnabled = false;
             TelegramBotTokenProtected = "";
             TelegramNameMarkers = TelegramNameFinder.JoinMarkers(TelegramNameFinder.DefaultMarkers);
@@ -763,6 +814,7 @@ namespace NPIC_CARD_APP.Services
             copy.OneDriveRefreshTokenProtected = "";
             copy.OneDriveAccount = "";
             copy.MobileLinkTokenProtected = "";   // each PC pairs its own phones
+            copy.ClearTeam();                      // and joins a team itself, with the team code
             copy.TelegramBotTokenProtected = "";   // a bot token is a secret: type it again on the other PC
             copy.TelegramReaderEnabled = false;    // only one reader per bot may poll at a time
             // The default folders are under this Windows user's AppData: the PC that imports the file uses its own defaults.

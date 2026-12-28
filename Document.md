@@ -56,6 +56,14 @@ This version adds user accounts: everyone signs in to Card Studio as an Admin, w
 * Telegram messages: Khmer text is put in one Unicode order when it is saved and sent, so a name typed on a phone (e.g. ស + ី + ុ) matches the same name in the student list (ស + ៊ + ី). Accents typed as separate marks and Thai / Lao vowels are joined the same way
 * SQL filters: new RFID and HasRfid columns in Data › SQL Data Filter…, SQL Scripts and the PDF Designer's SQL filter, as in the Student list with RFID filter. RFID is the card number in the RFID file: RFID IS NULL keeps the students without a card, RFID IS NOT NULL the ones with a card, RFID = '0012345678' one card
 * SQL Scripts: four new sample scripts, added at the first start: RFID – No card saved, RFID – Card saved, RFID – Printed but no card saved and RFID – Chosen cards. Sample scripts deleted before do not come back
+* App › Team…: PCs on the same network share their print history, student tags and RFID cards. One PC creates the team and is its host; the others choose it in the list (or type its address) and join with the team code. New prints, tags and cards show on the other PCs within a few seconds
+* Team: before Print Selected, a warning names the students whose card (the same side) another PC of the team has already printed, with the PC and the time
+* Team: every PC keeps its own files and goes on working while the host PC is off or Card Studio is closed there. What changed meanwhile is synced when the host is back. When two PCs changed the same thing, the newest change is kept
+* Team: a card reported lost on one PC is blocked on every PC. When two PCs save the same RFID card for two students, it stays with the student it was saved for last, and the team's activity list and the card history say so
+* Team: print history deleted on one PC stays on the others. Student lists, photos, card designs, settings and users are not shared
+* Team: the window shows the PCs in the team, who works on them, which are online, and what was synced. The host can remove a PC, make a new team code, and allow the team in Windows Firewall (TCP and UDP port 8767). The status bar shows how many PCs are online
+* Team: what the PCs send each other is encrypted with the team code. The team belongs to the data workspace in use
+* New permission Team (Administration): create, join or leave a team. Members do not have it unless the administrator ticks it
 * Khmer translations for all of the above
 
 ## Admin tool
@@ -67,6 +75,7 @@ This version adds user accounts: everyone signs in to Card Studio as an Admin, w
 * The password is never sent to the PC, only its salted hash
 
 ## Change
+* Print History: Delete Selected and Clear History… delete only the entries shown in the window; a card printed meanwhile is kept
 * Ctrl+P prints the front of the selected students (the tip and the user guide now say so). Ctrl+Shift+P still prints card backs
 * The language button is removed from the header. Use Settings & Help › Language or Ctrl+Shift+L
 * Group Message Reader: the bot token and the Name after phrases are set in Bot Settings… instead of on the reader page

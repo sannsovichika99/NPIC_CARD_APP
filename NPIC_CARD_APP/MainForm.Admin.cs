@@ -74,7 +74,10 @@ namespace NPIC_CARD_APP
                     DateTime stamp = File.Exists(file) ? File.GetLastWriteTimeUtc(file) : DateTime.MinValue;
                     if (stamp != _adminCountsStamp || _adminCountsDay != DateTime.Today)
                     {
+                        // In a team the history has the prints of every PC: the administrator's list counts them per PC.
                         List<PrintRecord> all = PrintHistory.Load();
+                        if (_team != null && _team.Role != TeamRole.None)
+                            all = all.Where(r => string.Equals(r.Computer, Environment.MachineName, StringComparison.OrdinalIgnoreCase)).ToList();
                         _adminPrintedToday = all.Count(r => r.PrintedAt.Date == DateTime.Today);
                         _adminPrintedTotal = all.Count;
                         _adminLastPrint = all.Count == 0 ? (DateTime?)null : all.Max(r => r.PrintedAt);

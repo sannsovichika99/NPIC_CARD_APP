@@ -36,6 +36,7 @@ namespace NPIC_CARD_APP
             Activation();
             Services();
             Mobile();
+            Team();
             Telegram();
             Corrections();
             Reports();

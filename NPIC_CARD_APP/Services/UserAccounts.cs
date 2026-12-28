@@ -162,6 +162,11 @@ namespace NPIC_CARD_APP.Services
         /// <summary>Mobile App… (pairing the phone app).</summary>
         MobileApp,
         /// <summary>
+        /// App › Team…: create, join or leave the team this PC shares its print history, student tags and RFID cards with. Not
+        /// given to Members unless the administrator ticks it. The sharing itself goes on whoever is signed in.
+        /// </summary>
+        Team,
+        /// <summary>
         /// App › Add Member…: create Member accounts on this PC (never Admins). Changing roles, disabling and deleting users
         /// stay in Card Studio Admin. Not given to Members unless the administrator ticks it.
         /// </summary>
@@ -208,7 +213,7 @@ namespace NPIC_CARD_APP.Services
             new PermissionGroup("Telegram & Phone",
                 Permission.TelegramReader, Permission.Telegram, Permission.MobileApp),
             new PermissionGroup("Administration",
-                Permission.CreateMembers, Permission.ManageSettings, Permission.ManageWorkspaces));
+                Permission.CreateMembers, Permission.Team, Permission.ManageSettings, Permission.ManageWorkspaces));
 
         private static PermissionGroup[] BuildGroups(params PermissionGroup[] groups)
         {
@@ -252,6 +257,7 @@ namespace NPIC_CARD_APP.Services
                 case Permission.TelegramReader: return "Group Message Reader";
                 case Permission.Telegram: return "Telegram Bot & Corrections";
                 case Permission.MobileApp: return "Mobile App";
+                case Permission.Team: return "Team";
                 case Permission.CreateMembers: return "Create Members";
                 case Permission.ManageSettings: return "App Settings";
                 case Permission.ManageWorkspaces: return "Data Workspaces";
@@ -325,6 +331,8 @@ namespace NPIC_CARD_APP.Services
                 case Permission.Telegram:
                     return "Connect the bot, Bot Settings, the messages file, Create Topic, delete messages, Student Corrections, Messages and Photos";
                 case Permission.MobileApp: return "Connect the Card Studio phone app";
+                case Permission.Team:
+                    return "App › Team…: create, join or leave the team of PCs that share print history, student tags and RFID cards";
                 case Permission.CreateMembers:
                     return "App › Add Member…: create new Member accounts on this PC (not Admins; roles and deleting users stay with the administrator)";
                 case Permission.ManageSettings:

@@ -677,6 +677,84 @@ namespace NPIC_CARD_APP.Services
             return count;
         }
 
+        // ===================== Team =====================
+
+        /// <summary>A tag put on or taken off a student on another PC of the team (<see cref="TeamLink"/>).</summary>
+        internal sealed class TeamTag
+        {
+            public string StudentId, NameKh, NameEn, Tag, ChangedBy;
+            public bool Present;
+            public DateTime? ChangedAt;
+        }
+
+        /// <summary>Writes tag changes made on other PCs of the team; the student's other tags stay as they are here.</summary>
+        internal static void MergeTeam(IList<TeamTag> changes)
+        {
+            if (changes.Count == 0) return;
+            Update(entries =>
+            {
+                bool changed = false;
+                foreach (TeamTag c in changes)
+                {
+                    StudentTagEntry e;
+                    if (!entries.TryGetValue(c.StudentId, out e))
+                    {
+                        if (!c.Present) continue;
+                        entries[c.StudentId] = e = new StudentTagEntry { StudentId = c.StudentId, Tags = new List<string>() };
+                    }
+                    int at = e.Tags.FindIndex(x => string.Equals(x, c.Tag, StringComparison.OrdinalIgnoreCase));
+                    if (c.Present ? at >= 0 && e.Tags[at] == c.Tag : at < 0) continue;
+                    if (!c.Present) e.Tags.RemoveAt(at);
+                    else if (at >= 0) e.Tags[at] = c.Tag;   // the same tag, spelled otherwise
+                    else e.Tags.Add(c.Tag);
+                    if (string.IsNullOrEmpty(e.NameKh)) e.NameKh = c.NameKh;
+                    if (string.IsNullOrEmpty(e.NameEn)) e.NameEn = c.NameEn;
+                    if (c.ChangedAt.HasValue && (!e.UpdatedAt.HasValue || e.UpdatedAt.Value < c.ChangedAt.Value))
+                    {
+                        e.UpdatedAt = c.ChangedAt;
+                        e.UpdatedBy = c.ChangedBy ?? "";
+                    }
+                    changed = true;
+                }
+                return changed;
+            });
+        }
+
+        /// <summary>
+        /// Writes changes of the tag list made on other PCs of the team: description, colour and Active of each tag. IDs and the
+        /// order of the buttons are this PC's own; a tag not in the list yet goes at the end.
+        /// </summary>
+        internal static void MergeTeamDefinitions(IList<TagDefinition> changes)
+        {
+            if (changes.Count == 0) return;
+            UpdateDefinitions(list =>
+            {
+                foreach (TagDefinition c in changes)
+                {
+                    TagDefinition d = list.FirstOrDefault(x => x.Is(c.TagName));
+                    if (d == null)
+                    {
+                        d = new TagDefinition { TagId = NextId(list), CreatedAt = c.UpdatedAt, CreatedBy = c.UpdatedBy };
+                        list.Add(d);
+                    }
+                    d.TagName = c.TagName;
+                    d.TagDescription = c.TagDescription;
+                    d.TagColor = c.TagColor;
+                    d.IsActive = c.IsActive;
+                    if (!c.UpdatedAt.HasValue) continue;
+                    d.UpdatedAt = c.UpdatedAt;
+                    d.UpdatedBy = c.UpdatedBy;
+                }
+                return true;
+            });
+        }
+
+        internal static Color? ParseColor(string hex)
+        {
+            Color color;
+            return TryParseHex(hex, out color) ? color : (Color?)null;
+        }
+
         /// <summary>Locked read → change → write. <paramref name="change"/> returns true when the file must be rewritten.</summary>
         private static Dictionary<string, StudentTagEntry> Update(Func<Dictionary<string, StudentTagEntry>, bool> change)
         {

@@ -413,6 +413,7 @@ namespace NPIC_CARD_APP
                 // An exported file has no API token or SQL password: keep the ones saved on this PC.
                 string token = _settings.ApiTokenProtected;
                 string sqlPassword = _settings.SqlPasswordProtected;
+                imported.CopyTeamFrom(_settings);
                 _settings.CopyFrom(imported);
                 if (string.IsNullOrEmpty(_settings.ApiTokenProtected)) _settings.ApiTokenProtected = token;
                 if (string.IsNullOrEmpty(_settings.SqlPasswordProtected)) _settings.SqlPasswordProtected = sqlPassword;

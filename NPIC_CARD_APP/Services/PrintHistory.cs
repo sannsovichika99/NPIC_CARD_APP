@@ -67,6 +67,9 @@ namespace NPIC_CARD_APP.Services
 
         private static readonly Encoding Utf8Bom = new UTF8Encoding(true);
 
+        /// <summary>One reader or writer at a time: a print is recorded on the UI thread while a team sync may read or add records.</summary>
+        private static readonly object Gate = new object();
+
         /// <summary>print-history.csv in the data folder of the workspace in use (%AppData%\NPIC_CARD_APP for the default one).</summary>
         public static string FilePath
         {
@@ -80,21 +83,68 @@ namespace NPIC_CARD_APP.Services
             foreach (PrintRecord r in records) sb.Append(ToLine(r)).Append("\r\n");
             if (sb.Length == 0) return;
 
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-            if (!File.Exists(FilePath) || new FileInfo(FilePath).Length == 0)
-                sb.Insert(0, HeaderLine() + "\r\n");
-            // StreamWriter only writes the BOM when the file is empty.
-            using (var writer = new StreamWriter(FilePath, true, Utf8Bom))
-                writer.Write(sb.ToString());
+            lock (Gate)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
+                if (!File.Exists(FilePath) || new FileInfo(FilePath).Length == 0)
+                    sb.Insert(0, HeaderLine() + "\r\n");
+                // StreamWriter only writes the BOM when the file is empty.
+                using (var writer = new StreamWriter(FilePath, true, Utf8Bom))
+                    writer.Write(sb.ToString());
+            }
+        }
+
+        /// <summary>
+        /// Adds the records of other PCs of the team (<see cref="TeamLink"/>) that are not in the log yet, in their place by
+        /// date (<see cref="Load"/> gives the oldest first).
+        /// </summary>
+        internal static void Merge(IEnumerable<PrintRecord> records)
+        {
+            lock (Gate)
+            {
+                List<PrintRecord> all = Load();
+                var known = new HashSet<string>(all.Select(ToLine), StringComparer.Ordinal);
+                List<PrintRecord> added = records.Where(r => known.Add(ToLine(r))).ToList();
+                if (added.Count == 0) return;
+                bool atEnd = all.Count == 0 || added.Min(r => r.PrintedAt) >= all.Max(r => r.PrintedAt);
+                if (atEnd) Add(added.OrderBy(r => r.PrintedAt));
+                else Save(all.Concat(added));   // Save sorts by date
+            }
+        }
+
+        /// <summary>
+        /// Takes <paramref name="records"/> out of the log and returns what is left. The log is read again first, so a card
+        /// printed meanwhile (here or on another PC of the team) is kept.
+        /// </summary>
+        public static List<PrintRecord> Remove(IEnumerable<PrintRecord> records)
+        {
+            lock (Gate)
+            {
+                Dictionary<string, int> doomed = records.GroupBy(ToLine, StringComparer.Ordinal)
+                    .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+                var left = new List<PrintRecord>();
+                foreach (PrintRecord r in Load())
+                {
+                    int count;
+                    string line = ToLine(r);
+                    if (doomed.TryGetValue(line, out count) && count > 0) doomed[line] = count - 1;
+                    else left.Add(r);
+                }
+                Save(left);
+                return left;
+            }
         }
 
         /// <summary>All records, oldest first. Empty when there is no log yet; damaged lines are skipped.</summary>
         public static List<PrintRecord> Load()
         {
             var records = new List<PrintRecord>();
-            if (!File.Exists(FilePath)) return records;
-
-            string[] lines = File.ReadAllLines(FilePath, Encoding.UTF8);
+            string[] lines;
+            lock (Gate)
+            {
+                if (!File.Exists(FilePath)) return records;
+                lines = File.ReadAllLines(FilePath, Encoding.UTF8);
+            }
             Dictionary<string, int> map = null;
             foreach (string line in lines)
             {
@@ -143,16 +193,19 @@ namespace NPIC_CARD_APP.Services
         /// <summary>Rewrites the whole log (used after deleting records).</summary>
         public static void Save(IEnumerable<PrintRecord> records)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             var sb = new StringBuilder(HeaderLine()).Append("\r\n");
             foreach (PrintRecord r in records.OrderBy(r => r.PrintedAt))
                 sb.Append(ToLine(r)).Append("\r\n");
 
-            // Write a temp file first so a crash half-way never loses the history.
-            string temp = FilePath + ".tmp";
-            File.WriteAllText(temp, sb.ToString(), Utf8Bom);
-            if (File.Exists(FilePath)) File.Replace(temp, FilePath, null);
-            else File.Move(temp, FilePath);
+            lock (Gate)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
+                // Write a temp file first so a crash half-way never loses the history.
+                string temp = FilePath + ".tmp";
+                File.WriteAllText(temp, sb.ToString(), Utf8Bom);
+                if (File.Exists(FilePath)) File.Replace(temp, FilePath, null);
+                else File.Move(temp, FilePath);
+            }
         }
 
         /// <summary>Writes any table as a UTF-8 CSV that Excel opens directly.</summary>

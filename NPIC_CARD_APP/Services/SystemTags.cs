@@ -32,6 +32,11 @@ namespace NPIC_CARD_APP.Services
             return new TagDefinition { TagName = name, TagDescription = Lang.T(description), TagColor = Color.FromArgb(r, g, b) };
         }
 
+        internal static bool IsDefault(string tag)
+        {
+            return new[] { Rfid, Success, Printed, Today }.Contains(tag, StringComparer.OrdinalIgnoreCase);
+        }
+
         /// <summary>Adds those of <paramref name="tags"/> that are active in the tag list to the students.</summary>
         public static void Add(IEnumerable<StudentTagTarget> students, params string[] tags)
         {

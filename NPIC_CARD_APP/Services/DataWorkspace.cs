@@ -241,6 +241,7 @@ namespace NPIC_CARD_APP.Services
             s.ExcelFolder = "";
             s.RfidCsvPath = "";
             s.DataFilterOn = false;
+            s.ClearTeam();   // the new workspace must not share its data with the team of the old one
             AppSettings.WriteFile(newSettings, s);
         }
 

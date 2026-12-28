@@ -152,7 +152,8 @@ namespace NPIC_CARD_APP.Services
 
         /// <summary>Files of the app data folder that never go into a backup (relative paths).</summary>
         // workspace.txt picks the data workspace (DataWorkspace): restoring the default workspace's backup must not switch it.
-        private static readonly string[] ExcludedDataFiles = { "license.txt", "lang-missing-km.txt", "workspace.txt" };
+        // The team sync file describes the data as it is now, not as it was at the backup.
+        private static readonly string[] ExcludedDataFiles = { "license.txt", "lang-missing-km.txt", "workspace.txt", TeamState.FileName };
 
         private static readonly XmlSerializer InfoSerializer = new XmlSerializer(typeof(BackupInfo));
         private static int _busy;
@@ -399,6 +400,11 @@ namespace NPIC_CARD_APP.Services
                 result.SafetyBackup = CreateCore(current, BackupKind.BeforeRestore, progress, ct);
                 Prune(BeforeRestorePrefix, BeforeRestoreKeep);
 
+                // The team must not take the older files for changes made here: no sync until the app has restarted, and then
+                // this PC starts again from what the team has.
+                TeamLink.StopForRestore();
+                AppSettings before = AppSettings.Load();
+
                 using (var fs = new FileStream(zipPath, FileMode.Open, FileAccess.Read, FileShare.Read))
                 using (var zip = new ZipArchive(fs, ZipArchiveMode.Read))
                 {
@@ -425,7 +431,8 @@ namespace NPIC_CARD_APP.Services
 
                     // 3. The restored settings say where photos, CSV / Excel files and the RFID file belong on this PC.
                     AppSettings restored = AppSettings.Load();
-                    bool changed = false;
+                    restored.CopyTeamFrom(before);   // still in the team it is in now, not the one at the time of the backup
+                    bool changed = true;
 
                     List<ZipArchiveEntry> photos = Under(entries, PhotosPrefix).ToList();
                     if (photos.Count > 0)

@@ -381,8 +381,7 @@ namespace NPIC_CARD_APP
                     MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 return;
 
-            var remove = new HashSet<PrintRecord>(selected);
-            SaveAndShow(_all.Where(r => !remove.Contains(r)).ToList());
+            RemoveAndShow(selected);
         }
 
         private void ClearAll()
@@ -394,15 +393,14 @@ namespace NPIC_CARD_APP
                     "Use Export CSV… first if you want to keep a copy. This cannot be undone.",
                     Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 return;
-            SaveAndShow(new List<PrintRecord>());
+            RemoveAndShow(_all);
         }
 
-        private void SaveAndShow(List<PrintRecord> records)
+        private void RemoveAndShow(List<PrintRecord> records)
         {
             try
             {
-                PrintHistory.Save(records);
-                _all = records;
+                _all = PrintHistory.Remove(records);
             }
             catch (Exception ex)
             {

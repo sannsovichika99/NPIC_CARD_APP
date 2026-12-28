@@ -68,6 +68,7 @@ namespace NPIC_CARD_APP
             { "Student Photos…", Permission.Telegram },
             // App
             { "Mobile App…", Permission.MobileApp },
+            { "Team…", Permission.Team },
             { "Add Member…", Permission.CreateMembers },
         };
 
