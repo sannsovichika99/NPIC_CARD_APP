@@ -14,6 +14,7 @@ ADMIN_CARD is built from **Card Studio's own UI kit**: it compiles `UiKit.cs`, `
   - Collapsible sidebar with the logo. Its sections are *PCs* (All / Online / Needs Attention, with counts), *Actions*, *Network* and *App*.
   - Greeting header with the notification bell.
   - Four gradient tiles: PCs online, phones connected, printed today, needs attention.
+  - The **Apps** strip: open Card Studio and the Serial Generator from here (see below).
   - Two shadow cards: **Computers** (search and grid) and **Details** (facts and command buttons for the selection).
 - **Popups:** every popup is a Card Studio `ModalForm` (accent strip, icon badge, pill buttons, dimmed backdrop). Messages use `AppDialog`.
 - **Theme:** follows Card Studio on this PC. Dark mode and the primary colour are read from `%AppData%\NPIC_CARD_APP\settings.xml`. The *Dark Mode / Light Mode* item in the sidebar overrides the theme for ADMIN_CARD only, saved in `%AppData%\CardStudio.Admin\settings.xml` (ADMIN_CARD restarts to apply it).
@@ -27,6 +28,8 @@ ADMIN_CARD is built from **Card Studio's own UI kit**: it compiles `UiKit.cs`, `
   | Ctrl+M | Send Message |
   | Ctrl+U | Check for Updates |
   | Ctrl+E | Export CSV |
+  | Ctrl+1 | Card Studio: open, or bring to the front |
+  | Ctrl+2 | Serial Generator: open, or bring to the front |
   | Ctrl+Shift+N | Notifications |
   | Ctrl+Shift+V | Versions page |
   | Ctrl+Shift+U | Users & Permissions |
@@ -34,6 +37,17 @@ ADMIN_CARD is built from **Card Studio's own UI kit**: it compiles `UiKit.cs`, `
   | Delete | Remove from the list |
 
   Double-click a PC to send it a message. Right-click a PC for the menu.
+
+## Apps strip: every admin app in one place
+
+| App | What the button does |
+|---|---|
+| **Card Studio** | Starts Card Studio on this PC. When it is already open, **Switch To** brings its window to the front instead of starting a second one. It still asks for its own serial and Sign In. |
+| **Serial Generator** | Opens the Serial Generator in its own window, so it can stay beside the PC list. It is **built into ADMIN_CARD.exe**: nothing else to install. Closing ADMIN_CARD closes it too. |
+
+- **Finding Card Studio:** the file you chose with **…**, then the installed copy, then `NPIC_CARD_APP\bin\Release` or `Debug` in the repo. The **…** button opens its folder, chooses another `NPIC_CARD_APP.exe`, or goes back to finding it automatically.
+- **Serial key:** the Serial Generator needs `serial-private.key`. It shares the remembered location with the separate Serial Generator, and shows *Needs serial-private.key* until one is opened with **Open Key…**. The key is never built in.
+- **Code:** `AppsPanel.cs`. The Serial Generator's files are linked from `Tools\SerialGenerator`, so a change there shows up here at the next build. To add another app, add one more `AppTile`.
 
 ## What it shows
 

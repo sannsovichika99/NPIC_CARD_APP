@@ -395,10 +395,12 @@ default) and registers *Card Studio Admin* in Settings > Apps. It updates in pla
 Serial Generator's setup (section 11). Log: `%TEMP%\CardStudioAdmin-Setup.log`.
 
 - **The private key is not in the setup.** After installing, click **Admin Key… → Open Key…** and choose your copy of
-  `admin-private.key`. The build leaves out any `*.key`, `devices.xml` or `key-path.txt` found in `ADMIN_CARD\bin`, and warns.
+  `admin-private.key`. The build leaves out any `*.key`, `serials*.csv`, `devices.xml` or `key-path.txt` found in `ADMIN_CARD\bin`, and warns.
 - **Never attach it to a Card Studio GitHub release.** Check for Updates downloads the first `.exe` with "setup" in its
   name, so users' PCs could download the admin tool instead of the Card Studio update.
 - **Uninstall** keeps the PC list, labels and settings (`%AppData%\CardStudio.Admin`) unless the checkbox (`/purge`) is
   ticked. It never deletes the key file.
+- **The Serial Generator is built in** (Apps strip), so it needs no setup of its own on that PC. It asks for
+  `serial-private.key` the first time, unless the separate Serial Generator already remembers one.
 - **Version:** `ADMIN_CARD\AdminVersion.cs`. Rebuild this setup after each Card Studio release (the release notes are
   embedded in ADMIN_CARD) and whenever the admin key is replaced.

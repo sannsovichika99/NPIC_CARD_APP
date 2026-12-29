@@ -19,6 +19,9 @@ namespace CardStudio.Admin
         /// <summary>Administrator account typed last time on the install page (the password is never saved).</summary>
         public string InstallUser { get; set; }
 
+        /// <summary>NPIC_CARD_APP.exe chosen in the Apps strip; null = found automatically (see AppsPanel).</summary>
+        public string CardStudioPath { get; set; }
+
         private static AdminSettings _current;
 
         /// <summary>The settings, read once.</summary>

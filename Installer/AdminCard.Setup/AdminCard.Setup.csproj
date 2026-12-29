@@ -120,7 +120,7 @@
     </PropertyGroup>
     <Error Condition="!Exists('$(AppOutputDir)$(AppExeName)')" Text="Card Studio Admin build output not found: $(AppOutputDir)$(AppExeName)" />
     <ItemGroup>
-      <SecretFile Include="$(AppOutputDir)**\*.key;$(AppOutputDir)**\devices.xml;$(AppOutputDir)**\key-path.txt" />
+      <SecretFile Include="$(AppOutputDir)**\*.key;$(AppOutputDir)**\devices.xml;$(AppOutputDir)**\serials*.csv;$(AppOutputDir)**\key-path.txt" />
       <PayloadFile Include="$(AppOutputDir)**\*" Exclude="$(AppOutputDir)**\*.pdb;$(AppOutputDir)**\*.vshost.*;@(SecretFile)" />
     </ItemGroup>
     <Warning Condition="'@(SecretFile)' != ''" Text="Left out of the setup (never ship the key or the PC list): @(SecretFile)" />

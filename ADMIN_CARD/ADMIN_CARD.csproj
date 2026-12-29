@@ -92,6 +92,18 @@
     <Compile Include="Kit\BrandBlock.cs">
       <SubType>Component</SubType>
     </Compile>
+    <!-- The Serial Generator's window, opened from the Apps strip (AppsPanel.cs). Same files as Tools\SerialGenerator, so a
+         change there shows up here at the next build. serial-private.key is never built in. -->
+    <Compile Include="..\Tools\SerialGenerator\GeneratorForm.cs">
+      <Link>SerialGenerator\GeneratorForm.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="..\Tools\SerialGenerator\SigningKey.cs">
+      <Link>SerialGenerator\SigningKey.cs</Link>
+    </Compile>
+    <Compile Include="..\Tools\SerialGenerator\SerialLog.cs">
+      <Link>SerialGenerator\SerialLog.cs</Link>
+    </Compile>
     <Compile Include="AdminSettings.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="AdminVersion.cs" />
@@ -103,6 +115,9 @@
     </Compile>
     <Compile Include="AdminForm.cs">
       <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="AppsPanel.cs">
+      <SubType>Component</SubType>
     </Compile>
     <Compile Include="ReleaseNotes.cs" />
     <Compile Include="NetworkScanner.cs" />

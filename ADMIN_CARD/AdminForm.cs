@@ -23,6 +23,7 @@ namespace CardStudio.Admin
     //  ┌──────────┬────────────────────────────────────────────────────────────────┐
     //  │ brand    │ Good afternoon, …                  bell │ Refresh  Send Message… │
     //  │ PCS      │ [PCs online] [Phones] [Printed today] [Needs attention]        │
+    //  │          │ Apps  Card Studio [Open]          Serial Generator [Open]      │
     //  │ ACTIONS  │ ┌ Computers ── search ─────────────────┐ ┌ Details ─────────┐   │
     //  │ NETWORK  │ │ grid                                 │ │ facts + actions  │   │
     //  │ APP      │ └──────────────────────────────────────┘ └──────────────────┘   │
@@ -77,6 +78,7 @@ namespace CardStudio.Admin
         private bool _sidebarCompact;
 
         // Dashboard
+        private AppsPanel _apps;
         private StatCard _statOnline, _statPhones, _statPrinted, _statAttention;
         private SearchField _search;
         private DataGridView _grid;
@@ -114,7 +116,7 @@ namespace CardStudio.Admin
             StartPosition = FormStartPosition.CenterScreen;
             Rectangle work = Screen.FromPoint(Cursor.Position).WorkingArea;
             Size = new Size(Math.Min(1380, work.Width), Math.Min(860, work.Height));
-            MinimumSize = new Size(Math.Min(1100, work.Width), Math.Min(680, work.Height));
+            MinimumSize = new Size(Math.Min(1100, work.Width), Math.Min(740, work.Height));
             Font = UiFont;
             BackColor = AppBack;
             ForeColor = TextMain;
@@ -128,7 +130,7 @@ namespace CardStudio.Admin
             _poll = new Timer { Interval = PollMs };
             _poll.Tick += (s, e) => Discover(false);
             _tick = new Timer { Interval = 5000 };    // online → offline, "last seen", saving
-            _tick.Tick += (s, e) => { RefreshList(); SaveIfDirty(); };
+            _tick.Tick += (s, e) => { RefreshList(); _apps.RefreshState(); SaveIfDirty(); };
             _relist = new Timer { Interval = 300 };   // replies come in bursts: one redraw per burst
             _relist.Tick += (s, e) => { _relist.Stop(); RefreshList(); };
 
@@ -144,6 +146,12 @@ namespace CardStudio.Admin
             _poll.Start();
             _tick.Start();
             Discover(true);
+        }
+
+        protected override void OnActivated(EventArgs e)
+        {
+            base.OnActivated(e);
+            _apps.Locate();   // Card Studio may have been installed, opened or closed meanwhile
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
@@ -166,6 +174,8 @@ namespace CardStudio.Admin
                 case Keys.Control | Keys.M: SendMessage(); return true;
                 case Keys.Control | Keys.U: CheckUpdates(); return true;
                 case Keys.Control | Keys.E: ExportCsv(); return true;
+                case Keys.Control | Keys.D1: _apps.OpenCardStudio(); return true;
+                case Keys.Control | Keys.D2: _apps.OpenSerialGenerator(); return true;
                 case Keys.Control | Keys.Shift | Keys.V: ShowVersions(); return true;
                 case Keys.Control | Keys.Shift | Keys.D: ShowNetwork(); return true;
                 case Keys.Control | Keys.Shift | Keys.N: ShowNotifications(); return true;
@@ -332,22 +342,26 @@ namespace CardStudio.Admin
             }
         }
 
-        /// <summary>Greeting row, stat tiles, computers + details cards, status line (Card Studio's dashboard grid).</summary>
+        /// <summary>Greeting row, stat tiles, apps strip, computers + details cards, status line (Card Studio's dashboard grid).</summary>
         private Control BuildDashboard()
         {
             var grid = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, BackColor = Color.Transparent, Margin = new Padding(0)
+                Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, BackColor = Color.Transparent, Margin = new Padding(0)
             };
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 66f));    // greeting + main actions
             grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 126f));   // stat tiles
+            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, AppsPanel.StripHeight));   // apps
             grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));    // computers | details
             grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 26f));    // status line
             grid.Controls.Add(BuildHeader(), 0, 0);
             grid.Controls.Add(BuildStats(), 0, 1);
-            grid.Controls.Add(BuildBody(), 0, 2);
-            grid.Controls.Add(BuildStatusBar(), 0, 3);
+            _apps = new AppsPanel();
+            _apps.Status += (text, problem) => SetStatus(text, problem ? Danger : (Color?)null);
+            grid.Controls.Add(_apps, 0, 2);
+            grid.Controls.Add(BuildBody(), 0, 3);
+            grid.Controls.Add(BuildStatusBar(), 0, 4);
             return grid;
         }
 
@@ -638,7 +652,7 @@ namespace CardStudio.Admin
         }
 
         /// <summary>Card Studio's themed menu colours (CardDesignerForm.MenuColors).</summary>
-        private sealed class MenuColors : ProfessionalColorTable
+        internal sealed class MenuColors : ProfessionalColorTable
         {
             public override Color ToolStripDropDownBackground { get { return Theme.Surface; } }
             public override Color MenuBorder { get { return Theme.Border; } }
