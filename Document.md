@@ -1,6 +1,34 @@
-### v1.0.2.1
+### v1.0.2.2
 
 Release date: not released yet
+
+This version adds Team Photos: the PCs of a team can download the student photos of the host PC into their own photo folder. Card Studio Admin has its own setup now, and opens Card Studio and the Serial Generator from its main window.
+
+## Feature
+* Team Photos… (Card › Photo Folder…, or the Team window): a PC of the team downloads the student photos of the host PC into its own photo folder. It lists them first and downloads only the new and changed ones when you click Download
+* Team Photos: a photo that is newer on this PC, or was edited here, is kept. A photo that is replaced is kept in _replaced. Photos go from the host to the other PCs only
+* Team Photos: the photos are encrypted with the team code, like everything else the PCs send each other. It needs the Upload & Edit Photos permission
+* The user guide (F1) explains Team Photos
+* Khmer translations for all of the above
+
+## Admin tool
+* Card Studio Admin 1.1.0 has its own setup, CardStudioAdmin-Setup.exe, for the administrator's PC. It installs, updates and uninstalls separately from Card Studio. The administrator's key is not in it: open it once with Admin Key… › Open Key…
+* Apps, a new strip on the main window: Card Studio and the Serial Generator, each with its state and a button to open it
+* Apps › Card Studio (Ctrl+1): starts Card Studio on this PC, or brings its window to the front when it is already open. The … button opens its folder or chooses another copy
+* Apps › Serial Generator (Ctrl+2): opens in its own window beside the list of PCs. It is built into Card Studio Admin, so it needs no setup of its own there. serial-private.key is not built in: choose it once with Open Key…
+
+## Known issue
+* Team Photos needs this version on the host PC too, and Card Studio open there. With an older version on the host, it asks to update it
+* Team Photos are not downloaded by themselves: open Team Photos… and scan again to get new ones
+* Team Photos sends .jpg and .png files up to 20 MB. Clothes are not added to the downloaded photos, even when that is turned on for new photos
+* Do not attach CardStudioAdmin-Setup.exe to a Card Studio release on GitHub: Check for Updates could download it instead of the Card Studio setup
+* Closing Card Studio Admin closes its Serial Generator window too
+
+---
+
+### v1.0.2.1
+
+Release date: 2026-12-28
 
 This version adds Team: PCs on the same network share their print history, student tags and RFID cards. Lost RFID cards are now blocked, and every replaced or deleted card is kept in a card history. The phone app reads RFID cards and checks whether a card is valid, and the PC shows each check in the new Card Check tab. In Telegram, students can see their card with /check or /video, write to the administrator with /message and send a new photo with /photo. Settings is now a tab of the main window.
 
@@ -9,9 +37,7 @@ This version adds Team: PCs on the same network share their print history, stude
 * Team: before Print Selected, a warning names the students whose card (the same side) another PC of the team has already printed, with the PC and the time
 * Team: every PC keeps its own files and goes on working while the host PC is off or Card Studio is closed there. What changed meanwhile is synced when the host is back. When two PCs changed the same thing, the newest change is kept
 * Team: a card reported lost on one PC is blocked on every PC. When two PCs save the same RFID card for two students, it stays with the student it was saved for last, and the team's activity list and the card history say so
-* Team: print history deleted on one PC stays on the others. Student lists, card designs, settings and users are not shared
-* Team Photos… (Card › Photo Folder…, or the Team window): a PC of the team downloads the student photos of the host PC into its own photo folder. It lists them first and downloads only the new and changed ones when you click Download
-* Team Photos: a photo that is newer on this PC, or was edited here, is kept. A photo that is replaced is kept in _replaced. Photos go from the host to the other PCs only
+* Team: print history deleted on one PC stays on the others. Student lists, photos, card designs, settings and users are not shared
 * Team: the window shows the PCs in the team, who works on them, which are online, and what was synced. The host can remove a PC, make a new team code, and allow the team in Windows Firewall (TCP and UDP port 8767). The status bar shows how many PCs are online
 * Team: what the PCs send each other is encrypted with the team code. The team belongs to the data workspace in use
 * New permission Team (Administration): create, join or leave a team. Members do not have it unless the administrator ticks it
