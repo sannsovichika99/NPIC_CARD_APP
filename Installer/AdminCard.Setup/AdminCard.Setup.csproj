@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  CardStudioAdmin-Setup.exe: single-file installer for Card Studio Admin (ADMIN_CARD).
+
+  Same setup engine as CardStudio-Setup.exe: every .cs file of Installer\CardStudio.Setup is compiled here too, except
+  ProductInfo.cs, which this folder replaces with the admin tool's name, paths and texts. Fix the engine once, every setup gets it.
+
+  For the administrator's PC only. It does NOT contain the private key (admin-private.key) or a saved PC list:
+  the payload refuses them (see BuildPayload).
+-->
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Release</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{C27E9B53-1D84-4F6A-8E30-5A9D7B4C2F18}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>CardStudio.Setup</RootNamespace>
+    <AssemblyName>CardStudioAdmin-Setup</AssemblyName>
+    <!-- 4.8 like CardStudio-Setup: starts on Windows 10 and explains that .NET Framework 4.8.1 is needed. -->
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <LangVersion>7.3</LangVersion>
+    <FileAlignment>512</FileAlignment>
+    <Deterministic>true</Deterministic>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationIcon>..\..\NPIC_CARD_APP\Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>..\CardStudio.Setup\app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <!-- The program this setup packages. -->
+  <PropertyGroup>
+    <AppOutputDir>$(MSBuildThisFileDirectory)..\..\ADMIN_CARD\bin\$(Configuration)\</AppOutputDir>
+    <AppExeName>ADMIN_CARD.exe</AppExeName>
+    <!-- dist\admin\, not dist\: dist\ is what gets published as a Card Studio release; this tool is not for users. -->
+    <DistDir>$(MSBuildThisFileDirectory)..\..\dist\admin\</DistDir>
+    <EngineDir>..\CardStudio.Setup\</EngineDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="ProductInfo.cs" />
+    <Compile Include="..\..\ADMIN_CARD\AdminVersion.cs">
+      <Link>AdminVersion.cs</Link>
+    </Compile>
+    <!-- The shared setup engine (all of CardStudio.Setup except its ProductInfo.cs). -->
+    <Compile Include="..\CardStudio.Setup\FontSetup.cs">
+      <Link>Engine\FontSetup.cs</Link>
+    </Compile>
+    <Compile Include="..\CardStudio.Setup\InstallEngine.cs">
+      <Link>Engine\InstallEngine.cs</Link>
+    </Compile>
+    <Compile Include="..\CardStudio.Setup\Program.cs">
+      <Link>Engine\Program.cs</Link>
+    </Compile>
+    <Compile Include="..\CardStudio.Setup\SetupForm.cs">
+      <Link>Engine\SetupForm.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="..\CardStudio.Setup\SetupOptions.cs">
+      <Link>Engine\SetupOptions.cs</Link>
+    </Compile>
+    <Compile Include="..\CardStudio.Setup\SetupUi.cs">
+      <Link>Engine\SetupUi.cs</Link>
+    </Compile>
+    <Compile Include="..\CardStudio.Setup\Shortcut.cs">
+      <Link>Engine\Shortcut.cs</Link>
+    </Compile>
+    <Compile Include="..\CardStudio.Setup\UninstallEngine.cs">
+      <Link>Engine\UninstallEngine.cs</Link>
+    </Compile>
+    <Compile Include="..\CardStudio.Setup\UninstallForm.cs">
+      <Link>Engine\UninstallForm.cs</Link>
+      <SubType>Form</SubType>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\NPIC_CARD_APP\Assets\app_logo.png">
+      <LogicalName>CardStudio.Setup.logo.png</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <!-- Builds the admin tool first (same Configuration) without referencing its assembly. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\ADMIN_CARD\ADMIN_CARD.csproj">
+      <Project>{B6F3A2D9-4E71-4C08-9D5A-3E8C2F1B7A60}</Project>
+      <Name>ADMIN_CARD</Name>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <!--
+    Payload: ADMIN_CARD's build output, zipped and embedded. A private key, PC list or remembered key path that
+    was dropped into the output folder (e.g. to test "key next to the exe") is LEFT OUT, with a warning, so the setup
+    can never hand out the key.
+  -->
+  <Target Name="BuildPayload" AfterTargets="ResolveProjectReferences">
+    <PropertyGroup>
+      <PayloadStageDir>$(MSBuildThisFileDirectory)$(IntermediateOutputPath)payload\</PayloadStageDir>
+      <PayloadZip>$(MSBuildThisFileDirectory)$(IntermediateOutputPath)payload.zip</PayloadZip>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(AppOutputDir)$(AppExeName)')" Text="Card Studio Admin build output not found: $(AppOutputDir)$(AppExeName)" />
+    <ItemGroup>
+      <SecretFile Include="$(AppOutputDir)**\*.key;$(AppOutputDir)**\devices.xml;$(AppOutputDir)**\key-path.txt" />
+      <PayloadFile Include="$(AppOutputDir)**\*" Exclude="$(AppOutputDir)**\*.pdb;$(AppOutputDir)**\*.vshost.*;@(SecretFile)" />
+    </ItemGroup>
+    <Warning Condition="'@(SecretFile)' != ''" Text="Left out of the setup (never ship the key or the PC list): @(SecretFile)" />
+    <RemoveDir Directories="$(PayloadStageDir)" />
+    <Copy SourceFiles="@(PayloadFile)" DestinationFiles="@(PayloadFile->'$(PayloadStageDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+    <ZipDirectory SourceDirectory="$(PayloadStageDir)" DestinationFile="$(PayloadZip)" Overwrite="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(PayloadZip)">
+        <LogicalName>CardStudio.Setup.payload.zip</LogicalName>
+      </EmbeddedResource>
+    </ItemGroup>
+    <Message Importance="high" Text="Payload: @(PayloadFile-&gt;Count()) files -&gt; $(PayloadZip)" />
+  </Target>
+  <!-- Release builds also drop the single-file setup into <repo>\dist\admin\. -->
+  <Target Name="CopyToDist" AfterTargets="Build" Condition=" '$(Configuration)' == 'Release' ">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(DistDir)" />
+    <Message Importance="high" Text="Setup: $(DistDir)$(TargetFileName)" />
+  </Target>
+</Project>

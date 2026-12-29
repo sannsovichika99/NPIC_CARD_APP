@@ -220,4 +220,5 @@ To replace the key (it was lost or leaked):
 ## Build
 
 Open `NPIC_CARD_APP.sln` and build **ADMIN_CARD**. The output is `ADMIN_CARD\bin\<Configuration>\ADMIN_CARD.exe` (.NET Framework 4.8.1).
-ADMIN_CARD is not part of `CardStudio-Setup.exe`.
+ADMIN_CARD is not part of `CardStudio-Setup.exe`. It has its own setup, `dist\admin\CardStudioAdmin-Setup.exe`, made by
+`Installer\build-admin-card.ps1` (see `Installer\README.md`, section 12). The private key is not inside.

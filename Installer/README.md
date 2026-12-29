@@ -53,16 +53,21 @@ Installer\
   SerialGenerator.Setup\
     SerialGenerator.Setup.csproj     ← same engine files as CardStudio.Setup, generator payload, never the private key
     ProductInfo.cs                   ← the generator's name, paths, texts (replaces CardStudio.Setup\ProductInfo.cs)
+  build-admin-card.ps1               ← builds Card Studio Admin's setup (admin tool, see section 12)
+  AdminCard.Setup\
+    AdminCard.Setup.csproj           ← same engine files, ADMIN_CARD payload, never the private key
+    ProductInfo.cs                   ← the admin tool's name, paths, texts
 Tools\SerialGenerator\               ← the Serial Generator (GeneratorVersion.cs = its own version number)
 dist\
   CardStudio-Setup.exe               ← build output (git-ignored)
   update.json                        ← version + SHA-256 + notes, read by the app's Check for Updates
   admin\SerialGenerator-Setup.exe    ← Serial Generator setup: NOT for the Card Studio release
+  admin\CardStudioAdmin-Setup.exe    ← Card Studio Admin setup: NOT for the Card Studio release
 ```
 
-Both setups share one engine: `SerialGenerator.Setup` compiles every `.cs` file of `CardStudio.Setup` except
-`ProductInfo.cs`. Anything that differs between the two products (name, paths, shortcut text, fonts, the Assets folder,
-uninstall texts) belongs in `ProductInfo.cs`. Keep the members of the two `ProductInfo` classes the same.
+All setups share one engine: `SerialGenerator.Setup` and `AdminCard.Setup` compile every `.cs` file of `CardStudio.Setup` except
+`ProductInfo.cs`. Anything that differs between the products (name, paths, shortcut text, fonts, the Assets folder,
+uninstall texts) belongs in `ProductInfo.cs`. Keep the members of the `ProductInfo` classes the same.
 
 ---
 
@@ -373,3 +378,27 @@ signed text, so it cannot be edited; changing it makes the serial invalid.
 | Status | System Info (Ctrl+Shift+I) → **License** shows the status, expiry date, Machine ID and license file; **Settings & Help → License…** shows the expiry date and takes a renewal |
 | Log | `serials.csv` columns: Date, MachineId, Name, Expires (`yyyy-MM-dd` or `never`), Serial. Logs from before expiry dates get the Expires column added the next time a serial is made |
 | Deactivate a PC | Delete `license.txt` (in `%ProgramData%\NPIC_CARD_APP` or `%AppData%\NPIC_CARD_APP`) |
+
+---
+
+## 12. Installing Card Studio Admin (ADMIN_CARD)
+
+For the administrator's PC only, not for Card Studio users.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Installer\build-admin-card.ps1                  # -> dist\admin\CardStudioAdmin-Setup.exe
+powershell -ExecutionPolicy Bypass -File Installer\build-admin-card.ps1 -Version 1.1.0   # also stamps AdminVersion.cs
+```
+
+It installs to `C:\Program Files\Card Studio Admin`, adds a Start Menu shortcut (the desktop one is optional, off by
+default) and registers *Card Studio Admin* in Settings > Apps. It updates in place and takes the same options as the
+Serial Generator's setup (section 11). Log: `%TEMP%\CardStudioAdmin-Setup.log`.
+
+- **The private key is not in the setup.** After installing, click **Admin Key… → Open Key…** and choose your copy of
+  `admin-private.key`. The build leaves out any `*.key`, `devices.xml` or `key-path.txt` found in `ADMIN_CARD\bin`, and warns.
+- **Never attach it to a Card Studio GitHub release.** Check for Updates downloads the first `.exe` with "setup" in its
+  name, so users' PCs could download the admin tool instead of the Card Studio update.
+- **Uninstall** keeps the PC list, labels and settings (`%AppData%\CardStudio.Admin`) unless the checkbox (`/purge`) is
+  ticked. It never deletes the key file.
+- **Version:** `ADMIN_CARD\AdminVersion.cs`. Rebuild this setup after each Card Studio release (the release notes are
+  embedded in ADMIN_CARD) and whenever the admin key is replaced.
