@@ -339,6 +339,7 @@
     </Compile>
     <Compile Include="GoogleDrivePhotoSource.cs" />
     <Compile Include="OneDrivePhotoSource.cs" />
+    <Compile Include="TeamPhotoSource.cs" />
     <Compile Include="GoogleSheetForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -429,6 +430,9 @@
     <Compile Include="Printing\PrintJobWatcher.cs" />
     <Compile Include="Services\MobileLinkServer.cs" />
     <Compile Include="Services\TeamLink.cs" />
+    <Compile Include="Services\TeamLink.Photos.cs">
+      <DependentUpon>TeamLink.cs</DependentUpon>
+    </Compile>
     <Compile Include="Services\TeamProtocol.cs" />
     <Compile Include="Services\TeamSync.cs" />
     <Compile Include="Services\TelegramChatExportReader.cs" />

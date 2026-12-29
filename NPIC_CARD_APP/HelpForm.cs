@@ -743,6 +743,8 @@ namespace NPIC_CARD_APP
                        "**Google Drive Photos…** (Ctrl+Shift+D) — ចម្លងរូបថតពីថត Google Drive ដែលបានចែករំលែក មកក្នុងថតរូបថត។"));
             w.Bullet(T("**OneDrive Photos…** (Ctrl+Shift+O) — copies photos from a OneDrive folder (synced on this PC, or by link after signing in).",
                        "**OneDrive Photos…** (Ctrl+Shift+O) — ចម្លងរូបថតពីថត OneDrive (ដែលធ្វើសមកាលកម្មលើកុំព្យូទ័រនេះ ឬតាមតំណភ្ជាប់ក្រោយពេលចូលគណនី)។"));
+            w.Bullet(T("**Team Photos…** (Card → Photo Folder…) — copies photos from the host PC of your team (App → Team…).",
+                       "**រូបថតក្រុម…** (Card → ថតរូបថត…) — ចម្លងរូបថតពីកុំព្យូទ័រមេនៃក្រុមរបស់អ្នក (App → ក្រុម…)។"));
 
             w.Heading(T("Remove the background", "លុបផ្ទៃខាងក្រោយ"));
             w.Para(T("Select a student, then menu **Card → Remove Background…** (Ctrl+B). Crop the photo and remove the wall or " +

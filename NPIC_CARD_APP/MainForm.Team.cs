@@ -51,9 +51,35 @@ namespace NPIC_CARD_APP
         {
             if (!Allow(Permission.Team)) return;   // MainForm.Roles.cs
             if (_team == null) return;
+            bool photos;
             using (var form = new TeamForm(_team, _settings, () => SaveSettings(false)))
+            {
                 form.ShowDialog(this);
+                photos = form.PhotosChosen;
+            }
             UpdateTeamLabel();
+            if (photos) ShowTeamPhotos();
+        }
+
+        /// <summary>Opens the Team Photos page: downloads student photos from the host PC. In no team, or on the host, says what to do.</summary>
+        private void ShowTeamPhotos()
+        {
+            if (!Allow(Permission.EditPhotos)) return;   // MainForm.Roles.cs
+            if (_team == null) return;
+            switch (_team.Role)
+            {
+                case TeamRole.Member:
+                    ShowPhotoSync(new TeamPhotoSource(_team, _settings));   // MainForm.cs
+                    break;
+                case TeamRole.Host:
+                    AppDialog.Show(this, "This PC is the host of the team: the other PCs download the photos of its photo folder.\n\n" +
+                                         "Open Photo Folder… › Team Photos… on the other PCs.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    break;
+                default:
+                    if (AppDialog.Show(this, "This PC is not in a team yet. Join the team of the PC that has the photos first.\n\nOpen the Team window now?",
+                            Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes) ShowTeam();
+                    break;
+            }
         }
 
         /// <summary>Prints, tags or RFID cards of other PCs were written to the files here: shows them.</summary>

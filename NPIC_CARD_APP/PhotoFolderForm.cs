@@ -10,11 +10,11 @@ using NPIC_CARD_APP.Rendering;
 namespace NPIC_CARD_APP
 {
     /// <summary>What was picked on the <see cref="PhotoFolderForm"/>.</summary>
-    public enum PhotoFolderAction { None, Choose, Open, GoogleDrive, OneDrive }
+    public enum PhotoFolderAction { None, Choose, Open, GoogleDrive, OneDrive, Team }
 
     /// <summary>
     /// "Photo Folder" page: shows the current photo folder (how many photos, how many students have none) and lets the
-    /// user choose another folder, open it in Explorer, or download photos into it from Google Drive / OneDrive. Picking closes the page and sets <see cref="Choice"/>;
+    /// user choose another folder, open it in Explorer, or download photos into it from Google Drive / OneDrive / the team's host PC. Picking closes the page and sets <see cref="Choice"/>;
     /// the main window then runs that action, so choosing / opening itself is unchanged.
     /// </summary>
     public class PhotoFolderForm : ModalForm
@@ -35,8 +35,8 @@ namespace NPIC_CARD_APP
             Glyph = Theme.IcoFolder;
             KeyPreview = true;
             Rectangle work = Screen.FromPoint(Cursor.Position).WorkingArea;
-            Size = new Size(Math.Min(760, work.Width), Math.Min(560, work.Height));
-            MinimumSize = new Size(Math.Min(600, work.Width), Math.Min(500, work.Height));
+            Size = new Size(Math.Min(760, work.Width), Math.Min(680, work.Height));
+            MinimumSize = new Size(Math.Min(600, work.Width), Math.Min(620, work.Height));
 
             // ---- Current folder ----
             bool ok;
@@ -51,15 +51,14 @@ namespace NPIC_CARD_APP
             // ---- Choice cards ----
             var grid = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, BackColor = Theme.Surface,
+                Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3, BackColor = Theme.Surface,
                 Padding = new Padding(16, 4, 16, 12)
             };
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-            grid.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
-            grid.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
+            for (int i = 0; i < 3; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 3));
 
-            // Row 1: the folder on this PC.   Row 2: fill it from the cloud.
+            // Row 1: the folder on this PC.   Row 2: fill it from the cloud.   Row 3: from the team.
             ImportOptionCard choose = Card(PhotoFolderAction.Choose, "Choose Photo Folder…", Theme.IcoFolder, null,
                 "Pick the folder with photos named {StudentId}.jpg / .png. The cards show the new photos straight away.");
             ImportOptionCard open = Card(PhotoFolderAction.Open, "Open Photo Folder", Theme.IcoOpenFolder, null,
@@ -70,6 +69,10 @@ namespace NPIC_CARD_APP
                 "Download student photos from a shared Google Drive folder into the photo folder."), 0, 1);
             grid.Controls.Add(Card(PhotoFolderAction.OneDrive, "OneDrive Photos…", Theme.IcoCloud, "Ctrl+Shift+O",
                 "Download student photos from a OneDrive folder link (Microsoft sign-in) or a synced OneDrive folder."), 1, 1);
+            ImportOptionCard team = Card(PhotoFolderAction.Team, "Team Photos…", Theme.IcoPeople, null,
+                "Download student photos from the host PC of your team (App › Team…) into the photo folder.");
+            grid.Controls.Add(team, 0, 2);
+            grid.SetColumnSpan(team, 2);
             // With a usable folder, opening it is the usual next step; without one, choosing is.
             _first = ok ? open : choose;
 

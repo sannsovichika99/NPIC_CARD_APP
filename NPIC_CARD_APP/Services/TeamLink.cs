@@ -38,10 +38,11 @@ namespace NPIC_CARD_APP.Services
     /// The team of this PC (App › Team…): PCs of one network that share the print history, the student tags and the RFID cards.
     /// One PC, the host, keeps the team; the others join it with the team code and ask it for news every few seconds. Every PC
     /// keeps its own files and goes on working while the host is off; what was changed meanwhile is sent when it is back.
-    /// <see cref="TeamProtocol"/> is how they talk, <see cref="TeamSync"/> what they exchange.
+    /// <see cref="TeamProtocol"/> is how they talk, <see cref="TeamSync"/> what they exchange. The members can also download the
+    /// student photos of the host (TeamLink.Photos.cs).
     /// <para>The team belongs to the data workspace in use. The events come from worker threads.</para>
     /// </summary>
-    public sealed class TeamLink : IDisposable
+    public sealed partial class TeamLink : IDisposable
     {
         public const string HostRole = "Host", MemberRole = "Member";
         private const int PageItems = 1000;
@@ -494,23 +495,30 @@ namespace NPIC_CARD_APP.Services
             return welcome;
         }
 
+        /// <summary>Hello and welcome with the host of this PC's team, on a new connection.</summary>
+        private TeamProtocol.Channel GreetHost(LinkRun session, TcpClient tcp, out Dictionary<string, object> welcome)
+        {
+            TeamProtocol.Channel channel = TeamProtocol.Channel.Answer(tcp.GetStream());
+            if (channel.TeamId != session.TeamId)
+                throw new TeamException(TeamException.OtherTeam, Lang.F("{0} is the host of another team now. Leave this team, then join the new one.",
+                    _settings.TeamHostName));
+            channel.Keys = session.Keys;
+            try { welcome = Greet(channel, _settings.TeamMemberId, false); }
+            catch (TeamException ex) when (ex.Code == TeamException.WrongCode)
+            {
+                throw new TeamException(ex.Code, Lang.T("The host changed the team code. Leave the team, then join it again with the new code."));
+            }
+            return channel;
+        }
+
         private void SyncWithHost(LinkRun session)
         {
             using (TcpClient tcp = ConnectToHost(session))
             {
                 session.Client = tcp;
                 if (session.Stopped) return;
-                TeamProtocol.Channel channel = TeamProtocol.Channel.Answer(tcp.GetStream());
-                if (channel.TeamId != session.TeamId)
-                    throw new TeamException(TeamException.OtherTeam, Lang.F("{0} is the host of another team now. Leave this team, then join the new one.",
-                        _settings.TeamHostName));
-                channel.Keys = session.Keys;
                 Dictionary<string, object> welcome;
-                try { welcome = Greet(channel, _settings.TeamMemberId, false); }
-                catch (TeamException ex) when (ex.Code == TeamException.WrongCode)
-                {
-                    throw new TeamException(ex.Code, Lang.T("The host changed the team code. Leave the team, then join it again with the new code."));
-                }
+                TeamProtocol.Channel channel = GreetHost(session, tcp, out welcome);
                 WarnAboutClock(TeamProtocol.Str(welcome, "time"));
 
                 var total = new TeamChanges();
@@ -718,6 +726,11 @@ namespace NPIC_CARD_APP.Services
                 Dictionary<string, object> request;
                 while (!session.Stopped && (request = channel.Receive(TeamProtocol.MaxFrameBytes)) != null)
                 {
+                    if (AsksForPhotos(request))   // TeamLink.Photos.cs
+                    {
+                        channel.Send(AnswerPhotos(request));
+                        continue;
+                    }
                     var reply = new Dictionary<string, object>();
                     lock (_syncLock)
                     {

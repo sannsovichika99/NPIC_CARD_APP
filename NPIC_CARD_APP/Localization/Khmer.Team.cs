@@ -35,8 +35,10 @@ namespace NPIC_CARD_APP
             A("What the team shares", "អ្វីដែលក្រុមចែករំលែក");
             A("Print history, student tags with the tag list, and RFID cards with their history (lost cards are blocked on every PC).",
                 "ប្រវត្តិបោះពុម្ព ស្លាកនិស្សិតព្រមទាំងបញ្ជីស្លាក និងកាត RFID ព្រមទាំងប្រវត្តិ (កាតបាត់ត្រូវបានបិទលើគ្រប់កុំព្យូទ័រ)។");
-            A("Not shared: student lists, photos, card designs, settings and users.",
-                "មិនចែករំលែក៖ បញ្ជីនិស្សិត រូបថត រចនាប័ទ្មកាត ការកំណត់ និងអ្នកប្រើ។");
+            A("Student photos: the other PCs download them from the host PC with Team Photos…, when they choose to.",
+                "រូបថតនិស្សិត៖ កុំព្យូទ័រផ្សេងទាញយកពីកុំព្យូទ័រមេដោយ រូបថតក្រុម… នៅពេលពួកគេជ្រើសរើស។");
+            A("Not shared: student lists, card designs, settings and users.",
+                "មិនចែករំលែក៖ បញ្ជីនិស្សិត រចនាប័ទ្មកាត ការកំណត់ និងអ្នកប្រើ។");
             A("When two PCs change the same thing, the newest change is kept. Print history deleted on one PC stays on the others.",
                 "ពេលកុំព្យូទ័រពីរកែរបស់តែមួយ ការកែថ្មីបំផុតត្រូវបានរក្សាទុក។ ប្រវត្តិបោះពុម្ពដែលលុបលើកុំព្យូទ័រមួយ នៅតែមានលើកុំព្យូទ័រផ្សេង។");
             A("Choose a team in the list, or type the address of the host PC.", "ជ្រើសរើសក្រុមក្នុងបញ្ជី ឬវាយអាសយដ្ឋានកុំព្យូទ័រមេ។");
@@ -114,6 +116,41 @@ namespace NPIC_CARD_APP
             A("The clock of this PC differs from the clock of {0} by more than 5 minutes. Set the date and time on both PCs.",
                 "នាឡិកាកុំព្យូទ័រនេះខុសពីនាឡិការបស់ {0} លើសពី 5 នាទី។ សូមកំណត់កាលបរិច្ឆេទ និងម៉ោងលើកុំព្យូទ័រទាំងពីរ។");
             A("This PC was removed from the team. It keeps the data it has.", "កុំព្យូទ័រនេះត្រូវបានដកចេញពីក្រុម។ វារក្សាទិន្នន័យដែលមាន។");
+
+            // ---- Team Photos (TeamPhotoSource.cs, Services\TeamLink.Photos.cs) ----
+            A("Team Photos…", "រូបថតក្រុម…");
+            A("Team Photos", "រូបថតក្រុម");
+            A("Team Settings", "ការកំណត់ក្រុម");
+            A("Open Team Settings", "បើកការកំណត់ក្រុម");
+            A("Download student photos from the host PC of your team (App › Team…) into the photo folder.",
+                "ទាញយករូបថតនិស្សិតពីកុំព្យូទ័រមេនៃក្រុមរបស់អ្នក (App › ក្រុម…) ចូលថតរូបថត។");
+            A("Download student photos from the host PC of the team", "ទាញយករូបថតនិស្សិតពីកុំព្យូទ័រមេនៃក្រុម");
+            A("Photo folder of {0}", "ថតរូបថតរបស់ {0}");
+            A("1.  Card Studio must be open on the host PC, with the photos in its photo folder.",
+                "1.  Card Studio ត្រូវតែបើកនៅលើកុំព្យូទ័រមេ ដោយមានរូបថតក្នុងថតរូបថតរបស់វា។");
+            A("2.  Click Scan Folder (F5), check the Student Photos tab, then Download.",
+                "2.  ចុច ស្កេនថត (F5) ពិនិត្យផ្ទាំង រូបថតនិស្សិត រួច ទាញយក។");
+            A("Only new and changed photos are downloaded. A photo that is newer on this PC, or was edited here, is kept.",
+                "មានតែរូបថតថ្មី និងរូបថតដែលបានផ្លាស់ប្ដូរប៉ុណ្ណោះដែលត្រូវទាញយក។ រូបថតដែលថ្មីជាងលើកុំព្យូទ័រនេះ ឬបានកែនៅទីនេះ ត្រូវរក្សាទុក។");
+            A("A photo that is replaced is kept in _replaced in the photo folder. Photos of this PC are not sent to the host.",
+                "រូបថតដែលត្រូវជំនួសរក្សាទុកក្នុង _replaced ក្នុងថតរូបថត។ រូបថតរបស់កុំព្យូទ័រនេះមិនត្រូវបានផ្ញើទៅកុំព្យូទ័រមេទេ។");
+            A("The photo folder of the host PC has no pictures.", "ថតរូបថតរបស់កុំព្យូទ័រមេគ្មានរូបភាពទេ។");
+            A("Add the photos there, then scan again.", "បន្ថែមរូបថតនៅទីនោះ រួចស្កេនម្ដងទៀត។");
+            A("This PC is not connected to a team.", "កុំព្យូទ័រនេះមិនបានភ្ជាប់ទៅក្រុមទេ។");
+            A("The team is still connecting. Try again in a moment.", "ក្រុមកំពុងភ្ជាប់នៅឡើយ។ សូមព្យាយាមម្ដងទៀតបន្តិចទៀត។");
+            A("Kept — newer on this PC", "រក្សាទុក — ថ្មីជាងលើកុំព្យូទ័រនេះ");
+            A("{0} newer here", "{0} ថ្មីជាងនៅទីនេះ");
+            A("{0} has no photo folder, or the folder is not available now.", "{0} គ្មានថតរូបថតទេ ឬថតមិនអាចប្រើបាននៅពេលនេះ។");
+            A("The photo is no longer on {0}. Scan again.", "រូបថតលែងមាននៅលើ {0} ទៀតហើយ។ សូមស្កេនម្ដងទៀត។");
+            A("The photo is larger than {0} MB.", "រូបថតធំជាង {0} MB។");
+            A("Card Studio on {0} is too old to share its photos. Update it.",
+                "Card Studio លើ {0} ចាស់ពេកមិនអាចចែករំលែករូបថតបានទេ។ សូមធ្វើបច្ចុប្បន្នភាពវា។");
+            A("This PC is the host of the team: the other PCs download the photos of its photo folder.",
+                "កុំព្យូទ័រនេះជាមេនៃក្រុម៖ កុំព្យូទ័រផ្សេងទាញយករូបថតពីថតរូបថតរបស់វា។");
+            A("Open Photo Folder… › Team Photos… on the other PCs.", "បើក ថតរូបថត… › រូបថតក្រុម… លើកុំព្យូទ័រផ្សេង។");
+            A("This PC is not in a team yet. Join the team of the PC that has the photos first.",
+                "កុំព្យូទ័រនេះមិនទាន់នៅក្នុងក្រុមទេ។ សូមចូលរួមក្រុមរបស់កុំព្យូទ័រដែលមានរូបថតជាមុន។");
+            A("Open the Team window now?", "បើកបង្អួចក្រុមឥឡូវនេះ?");
 
             // ---- Main window ----
             A("Team: {0} PC(s) online", "ក្រុម៖ កុំព្យូទ័រ {0} លើបណ្ដាញ");

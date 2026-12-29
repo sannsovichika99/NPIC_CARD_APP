@@ -9,7 +9,9 @@ This version adds Team: PCs on the same network share their print history, stude
 * Team: before Print Selected, a warning names the students whose card (the same side) another PC of the team has already printed, with the PC and the time
 * Team: every PC keeps its own files and goes on working while the host PC is off or Card Studio is closed there. What changed meanwhile is synced when the host is back. When two PCs changed the same thing, the newest change is kept
 * Team: a card reported lost on one PC is blocked on every PC. When two PCs save the same RFID card for two students, it stays with the student it was saved for last, and the team's activity list and the card history say so
-* Team: print history deleted on one PC stays on the others. Student lists, photos, card designs, settings and users are not shared
+* Team: print history deleted on one PC stays on the others. Student lists, card designs, settings and users are not shared
+* Team Photos… (Card › Photo Folder…, or the Team window): a PC of the team downloads the student photos of the host PC into its own photo folder. It lists them first and downloads only the new and changed ones when you click Download
+* Team Photos: a photo that is newer on this PC, or was edited here, is kept. A photo that is replaced is kept in _replaced. Photos go from the host to the other PCs only
 * Team: the window shows the PCs in the team, who works on them, which are online, and what was synced. The host can remove a PC, make a new team code, and allow the team in Windows Firewall (TCP and UDP port 8767). The status bar shows how many PCs are online
 * Team: what the PCs send each other is encrypted with the team code. The team belongs to the data workspace in use
 * New permission Team (Administration): create, join or leave a team. Members do not have it unless the administrator ticks it

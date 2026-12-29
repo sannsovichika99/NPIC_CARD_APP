@@ -31,6 +31,9 @@ namespace NPIC_CARD_APP
         private readonly FlowLayoutPanel _footer;
         private readonly Timer _timer;   // "2 min ago", and a PC that went quiet
 
+        /// <summary>Team Photos… was clicked: the window closed for that page, which the main window opens.</summary>
+        public bool PhotosChosen { get; private set; }
+
         private TeamRole _shownRole;
         private bool _built, _busy;
         private bool _refreshQueued;
@@ -199,7 +202,8 @@ namespace NPIC_CARD_APP
             create.Controls.Add(_btnCreate);
             create.Controls.Add(Head("What the team shares"));
             create.Controls.Add(Note("Print history, student tags with the tag list, and RFID cards with their history (lost cards are blocked on every PC)."));
-            create.Controls.Add(Note("Not shared: student lists, photos, card designs, settings and users."));
+            create.Controls.Add(Note("Student photos: the other PCs download them from the host PC with Team Photos…, when they choose to."));
+            create.Controls.Add(Note("Not shared: student lists, card designs, settings and users."));
             create.Controls.Add(Note("When two PCs change the same thing, the newest change is kept. Print history deleted on one PC stays on the others."));
 
             columns.Controls.Add(join, 0, 0);
@@ -348,6 +352,11 @@ namespace NPIC_CARD_APP
             {
                 _btnRemove = null;
                 _footer.Controls.Add(ModalUi.Button("Sync Now", PillKind.Primary, (s, e) => _team.SyncNow()));
+                _footer.Controls.Add(ModalUi.Button("Team Photos…", PillKind.Secondary, (s, e) =>
+                {
+                    PhotosChosen = true;
+                    DialogResult = DialogResult.OK;
+                }));
                 _footer.Controls.Add(ModalUi.Button("Leave Team", PillKind.Ghost, (s, e) => LeaveTeam()));
             }
         }

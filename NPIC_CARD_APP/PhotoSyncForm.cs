@@ -14,7 +14,8 @@ using NPIC_CARD_APP.Services;
 namespace NPIC_CARD_APP
 {
     /// <summary>
-    /// "Google Drive Photos" / "OneDrive Photos" page: copies student photos from a cloud folder into the Photo Folder.
+    /// "Google Drive Photos" / "OneDrive Photos" / "Team Photos" page: copies student photos from a cloud folder, or from the
+    /// host PC of the team, into the Photo Folder.
     ///   Scan Folder (F5) = list the photos and compare them with the Photo Folder (nothing is written).
     ///   Download = save the new (and, when ticked, changed) photos as {StudentId}.jpg / .png.
     /// Everything that depends on where the photos come from is in the <see cref="PhotoSource"/>.
@@ -416,7 +417,7 @@ namespace NPIC_CARD_APP
             if (_files == null) return;
             List<DriveFile> files = _files;
             string folder = _settings.PhotoFolder ?? "";
-            _items = await Task.Run(() => GoogleDrivePhotoSync.Plan(files, folder, _students));
+            _items = await Task.Run(() => GoogleDrivePhotoSync.Plan(files, folder, _students, _source.KeepNewer));
             _items = _items.OrderBy(i => SortOrder(i.Status)).ThenBy(i => i.File.Name, StringComparer.OrdinalIgnoreCase).ToList();
             FillGrid();
             ShowSummary();
@@ -656,6 +657,7 @@ namespace NPIC_CARD_APP
                     return replaceChanged ? "Changed — will replace" : "Changed on " + _source.ShortName + " — kept";
                 case PhotoSyncStatus.UpToDate: color = TextMuted; return "Up to date";
                 case PhotoSyncStatus.KeptEdited: color = TextMuted; return "Kept — edited in the app";
+                case PhotoSyncStatus.KeptNewer: color = TextMuted; return "Kept — newer on this PC";
                 case PhotoSyncStatus.NotMatched: color = Warning; return "No student with this ID";
                 case PhotoSyncStatus.Unsupported: color = Danger; return "Not JPG/PNG — skipped";
                 case PhotoSyncStatus.Duplicate: color = TextMuted; return "Older copy — newer one used";
@@ -691,6 +693,7 @@ namespace NPIC_CARD_APP
             part(count(PhotoSyncStatus.Changed), "changed");
             part(count(PhotoSyncStatus.UpToDate), "up to date");
             part(count(PhotoSyncStatus.KeptEdited), "edited here");
+            part(count(PhotoSyncStatus.KeptNewer), "newer here");
             part(count(PhotoSyncStatus.NotMatched), "not matched");
             part(count(PhotoSyncStatus.Unsupported), "not JPG/PNG");
             part(count(PhotoSyncStatus.Duplicate), "older copies");
@@ -832,6 +835,8 @@ namespace NPIC_CARD_APP
         public abstract string NotConnectedText { get; }
         /// <summary>Empty-state text when the scanned folder has no pictures.</summary>
         public abstract string NoPicturesText { get; }
+        /// <summary>Photos are also made on this PC: one changed here after the source's copy is kept, not replaced.</summary>
+        public virtual bool KeepNewer { get { return false; } }
 
         /// <summary>The connection rows, top to bottom; the form adds "Save to" below them. Called once.</summary>
         public abstract IList<SourceRow> CreateRows();

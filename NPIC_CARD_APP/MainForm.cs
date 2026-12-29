@@ -3026,6 +3026,7 @@ namespace NPIC_CARD_APP
                 case PhotoFolderAction.Open: OpenPhotoFolder(); break;
                 case PhotoFolderAction.GoogleDrive: ShowGoogleDrivePhotos(); break;
                 case PhotoFolderAction.OneDrive: ShowOneDrivePhotos(); break;
+                case PhotoFolderAction.Team: ShowTeamPhotos(); break;   // MainForm.Team.cs
             }
         }
 

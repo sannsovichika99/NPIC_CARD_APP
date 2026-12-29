@@ -29,7 +29,7 @@ namespace NPIC_CARD_APP.Services
         public string ResourceKey { get; set; }
     }
 
-    public enum PhotoSyncStatus { New, Changed, UpToDate, KeptEdited, NotMatched, Unsupported, Duplicate, Downloaded, Failed }
+    public enum PhotoSyncStatus { New, Changed, UpToDate, KeptEdited, KeptNewer, NotMatched, Unsupported, Duplicate, Downloaded, Failed }
 
     /// <summary>A Drive file and what the sync does with it.</summary>
     public sealed class PhotoSyncItem
@@ -179,7 +179,8 @@ namespace NPIC_CARD_APP.Services
         /// re-saved files are not downloaded again). Reads the local photos: run it off the UI thread.
         /// </summary>
         /// <param name="students">The loaded student list; when empty, the file name itself is taken as the StudentId.</param>
-        public static List<PhotoSyncItem> Plan(IList<DriveFile> files, string photoFolder, IList<Student> students)
+        /// <param name="keepNewer">A photo of this PC that was changed after the other one is kept (<see cref="PhotoSyncStatus.KeptNewer"/>).</param>
+        public static List<PhotoSyncItem> Plan(IList<DriveFile> files, string photoFolder, IList<Student> students, bool keepNewer = false)
         {
             var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // id → name
             foreach (Student s in students ?? new Student[0])
@@ -195,7 +196,7 @@ namespace NPIC_CARD_APP.Services
 
                 if (Array.IndexOf(PhotoExtensions, Extension(f.Name)) < 0) item.Status = PhotoSyncStatus.Unsupported;
                 else if (item.StudentId == null) item.Status = PhotoSyncStatus.NotMatched;
-                else item.Status = CompareWithLocal(f, photoFolder, item.StudentId);
+                else item.Status = CompareWithLocal(f, photoFolder, item.StudentId, keepNewer);
                 items.Add(item);
             }
 
@@ -240,14 +241,17 @@ namespace NPIC_CARD_APP.Services
             return best;
         }
 
-        private static PhotoSyncStatus CompareWithLocal(DriveFile f, string photoFolder, string studentId)
+        private static PhotoSyncStatus CompareWithLocal(DriveFile f, string photoFolder, string studentId, bool keepNewer)
         {
             string original = BackgroundRemovalForm.FindOriginal(photoFolder, studentId);
             string local = original ?? CardRenderer.FindPhoto(photoFolder, studentId);
             if (local == null) return PhotoSyncStatus.New;
             bool same = SameContent(f, local);
             if (original != null) return same ? PhotoSyncStatus.UpToDate : PhotoSyncStatus.KeptEdited;
-            return same ? PhotoSyncStatus.UpToDate : PhotoSyncStatus.Changed;
+            if (same) return PhotoSyncStatus.UpToDate;
+            // Some drives keep the time to 2 seconds only.
+            return keepNewer && f.Modified.HasValue && File.GetLastWriteTime(local) > f.Modified.Value.AddSeconds(2)
+                ? PhotoSyncStatus.KeptNewer : PhotoSyncStatus.Changed;
         }
 
         private static bool SameContent(DriveFile f, string path)
@@ -282,8 +286,11 @@ namespace NPIC_CARD_APP.Services
         /// Fetches the bytes of each planned photo with <paramref name="fetch"/> and saves it as {StudentId}.jpg / .png,
         /// <see cref="ParallelDownloads"/> at a time. Shared by every photo source; failures are recorded per item.
         /// </summary>
+        /// <param name="fromTeam">Photos of the team's host PC: they are finished, so no clothes are added, and a photo they
+        /// replace was perhaps taken on this PC, so it is kept in _replaced.</param>
         internal static async Task SaveAllAsync(IList<PhotoSyncItem> items, string photoFolder,
-            Func<DriveFile, CancellationToken, Task<byte[]>> fetch, IProgress<int> progress, CancellationToken cancel)
+            Func<DriveFile, CancellationToken, Task<byte[]>> fetch, IProgress<int> progress, CancellationToken cancel,
+            bool fromTeam = false)
         {
             Directory.CreateDirectory(photoFolder);
             int done = 0;
@@ -299,8 +306,8 @@ namespace NPIC_CARD_APP.Services
                         try
                         {
                             byte[] bytes = await fetch(item.File, cancel).ConfigureAwait(false);
-                            SavePhoto(item, bytes, photoFolder);
-                            PhotoDresser.TryAutoDress(photoFolder, item.StudentId);   // clothes on new photos, when turned on
+                            SavePhoto(item, bytes, photoFolder, fromTeam);
+                            if (!fromTeam) PhotoDresser.TryAutoDress(photoFolder, item.StudentId);   // clothes on new photos, when turned on
                             item.Status = PhotoSyncStatus.Downloaded;
                         }
                         catch (Exception ex) when (!(ex is OperationCanceledException))
@@ -321,8 +328,21 @@ namespace NPIC_CARD_APP.Services
             cancel.ThrowIfCancellationRequested();
         }
 
+        /// <summary>Copies the student's photo to "_replaced\" with the time in its name, as an upload does.</summary>
+        private static void KeepReplaced(string photoFolder, string studentId)
+        {
+            string old = CardRenderer.FindPhoto(photoFolder, studentId);
+            if (old == null) return;
+            string folder = Path.Combine(photoFolder, MobileLinkServer.ReplacedFolderName);
+            Directory.CreateDirectory(folder);
+            string name = studentId + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture), ext = Path.GetExtension(old);
+            string target = Path.Combine(folder, name + ext);
+            for (int n = 2; File.Exists(target); n++) target = Path.Combine(folder, name + "-" + n + ext);
+            File.Copy(old, target);
+        }
+
         /// <summary>Checks that the bytes are a picture, then writes them as the student's only photo.</summary>
-        private static void SavePhoto(PhotoSyncItem item, byte[] bytes, string photoFolder)
+        private static void SavePhoto(PhotoSyncItem item, byte[] bytes, string photoFolder, bool keepReplaced)
         {
             DriveFile f = item.File;
             try
@@ -335,6 +355,7 @@ namespace NPIC_CARD_APP.Services
                 throw new InvalidDataException("Not a readable JPG/PNG picture.");
             }
 
+            if (keepReplaced) KeepReplaced(photoFolder, item.StudentId);
             string ext = Extension(f.Name);
             string target = Path.Combine(photoFolder, item.StudentId + ext);
             string temp = target + ".part";

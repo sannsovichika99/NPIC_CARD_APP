@@ -35,7 +35,8 @@ namespace NPIC_CARD_APP.Services
     /// <list type="number">
     /// <item><description>host → member: "CSTEAM1\n", the team id (16 bytes), a random challenge (16 bytes);</description></item>
     /// <item><description>member → host: hello; host → member: welcome or refusal;</description></item>
-    /// <item><description>member → host: its changes; host → member: the changes of the others; again until both have everything.</description></item>
+    /// <item><description>member → host: its changes; host → member: the changes of the others; again until both have everything. Or a member asks for
+    /// photos of the host instead (TeamLink.Photos.cs).</description></item>
     /// </list>
     /// Every message is a frame: a type byte ('D' = sealed message, 'E' = refused, not sealed), the length (4 bytes), the content.
     /// Messages are JSON, encrypted (AES-256-CBC) and signed (HMAC-SHA256) with keys made from the team code, so without the code
